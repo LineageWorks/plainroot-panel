@@ -1,0 +1,223 @@
+#include "panel_config.hpp"
+
+#include <lattice/config/config.hpp>
+
+#include <cstdlib>
+#include <filesystem>
+#include <iterator>
+#include <set>
+#include <string_view>
+#include <utility>
+
+namespace lattice::panel {
+namespace {
+
+constexpr std::string_view kSharedMonitor = "all";
+
+const lattice_config_schema_node_v1 &configuration_schema() {
+  static const lattice_config_schema_node_v1 id_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "id",
+      LATTICE_CONFIG_VALUE_STRING,
+      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      1,
+      63,
+      nullptr,
+      0,
+      nullptr,
+  };
+  static const lattice_config_schema_node_v1 monitor_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "monitor",
+      LATTICE_CONFIG_VALUE_STRING,
+      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      1,
+      127,
+      nullptr,
+      0,
+      nullptr,
+  };
+  static const lattice_config_schema_node_v1 background_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "background",
+      LATTICE_CONFIG_VALUE_STRING,
+      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      7,
+      7,
+      nullptr,
+      0,
+      nullptr,
+  };
+  static const lattice_config_schema_node_v1 panel_members[]{
+      id_schema,
+      monitor_schema,
+      background_schema,
+  };
+  static const lattice_config_schema_node_v1 panel_schema{
+      sizeof(lattice_config_schema_node_v1),
+      nullptr,
+      LATTICE_CONFIG_VALUE_OBJECT,
+      0,
+      0.0,
+      0.0,
+      0,
+      0,
+      panel_members,
+      std::size(panel_members),
+      nullptr,
+  };
+  static const lattice_config_schema_node_v1 panels_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "panels",
+      LATTICE_CONFIG_VALUE_ARRAY,
+      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      1,
+      32,
+      nullptr,
+      0,
+      &panel_schema,
+  };
+  static const lattice_config_schema_node_v1 root_members[]{panels_schema};
+  static const lattice_config_schema_node_v1 root_schema{
+      sizeof(lattice_config_schema_node_v1),
+      nullptr,
+      LATTICE_CONFIG_VALUE_OBJECT,
+      0,
+      0.0,
+      0.0,
+      0,
+      0,
+      root_members,
+      std::size(root_members),
+      nullptr,
+  };
+  return root_schema;
+}
+
+int hex_digit(char value) {
+  if (value >= '0' && value <= '9') return value - '0';
+  if (value >= 'a' && value <= 'f') return value - 'a' + 10;
+  if (value >= 'A' && value <= 'F') return value - 'A' + 10;
+  return -1;
+}
+
+bool parse_color(std::string_view value, std::array<float, 4> *color) {
+  if (color == nullptr || value.size() != 7 || value.front() != '#')
+    return false;
+  std::array<float, 3> channels{};
+  for (size_t index = 0; index < channels.size(); ++index) {
+    const int high = hex_digit(value[1 + index * 2]);
+    const int low = hex_digit(value[2 + index * 2]);
+    if (high < 0 || low < 0) return false;
+    channels[index] = static_cast<float>(high * 16 + low) / 255.0F;
+  }
+  *color = {channels[0], channels[1], channels[2], 1.0F};
+  return true;
+}
+
+bool valid_id(std::string_view value) {
+  if (value.empty() || value.size() > 63) return false;
+  for (const char character : value) {
+    const bool valid =
+        (character >= 'a' && character <= 'z') ||
+        (character >= 'A' && character <= 'Z') ||
+        (character >= '0' && character <= '9') || character == '-' ||
+        character == '_';
+    if (!valid) return false;
+  }
+  return true;
+}
+
+void format_diagnostics(const lattice::config::Diagnostics &diagnostics,
+                       std::string *error) {
+  if (error == nullptr) return;
+  for (size_t index = 0; index < diagnostics.size(); ++index) {
+    const auto [path, message] = diagnostics.at(index);
+    if (!error->empty()) *error += "\n";
+    *error += std::string(path) + ": " + std::string(message);
+  }
+}
+
+}  // namespace
+
+std::string default_config_path() {
+  std::filesystem::path config_home;
+  if (const char *xdg = std::getenv("XDG_CONFIG_HOME");
+      xdg != nullptr && xdg[0] == '/') {
+    config_home = xdg;
+  } else if (const char *home = std::getenv("HOME");
+             home != nullptr && home[0] != '\0') {
+    config_home = std::filesystem::path(home) / ".config";
+  } else {
+    return {};
+  }
+  return (config_home / "lattice-panel" / "config.lua").string();
+}
+
+bool load_configuration(const std::string &path,
+                        PanelConfiguration *configuration,
+                        std::string *error) {
+  if (configuration == nullptr || error == nullptr) return false;
+  error->clear();
+
+  lattice::config::Document document;
+  if (!lattice::config::Document::load_lua(path, &document, error))
+    return false;
+
+  lattice::config::Diagnostics diagnostics;
+  if (!document.validate(configuration_schema(), &diagnostics)) {
+    format_diagnostics(diagnostics, error);
+    return false;
+  }
+
+  PanelConfiguration parsed;
+  std::set<std::string> ids;
+  const auto panels = document.root().get("panels");
+  parsed.panels.reserve(panels.size());
+  for (size_t index = 0; index < panels.size(); ++index) {
+    const auto panel_value = panels.at(index);
+    PanelDefinition panel;
+    panel.id = panel_value.get("id").string();
+    panel.monitor = panel_value.get("monitor").string();
+    const auto background = panel_value.get("background");
+    panel.background = background.valid() ? std::string(background.string())
+                                         : "#000000";
+
+    if (!valid_id(panel.id)) {
+      *error = "panels[" + std::to_string(index + 1) +
+               "].id must use only letters, digits, '-' or '_'";
+      return false;
+    }
+    if (!ids.insert(panel.id).second) {
+      *error = "panel id is duplicated: " + panel.id;
+      return false;
+    }
+    if (panel.monitor != kSharedMonitor && panel.monitor.size() > 127) {
+      *error = "panels[" + std::to_string(index + 1) +
+               "].monitor must be 'all' or a monitor name up to 127 bytes";
+      return false;
+    }
+    if (!parse_color(panel.background, &panel.clear_color)) {
+      *error = "panels[" + std::to_string(index + 1) +
+               "].background must be a #RRGGBB color";
+      return false;
+    }
+    parsed.panels.push_back(std::move(panel));
+  }
+  *configuration = std::move(parsed);
+  return true;
+}
+
+}  // namespace lattice::panel

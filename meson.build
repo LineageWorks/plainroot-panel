@@ -12,11 +12,22 @@ project(
   ],
 )
 
-toolkit_dep = dependency('lattice-toolkit', version: '>= 0.3.0')
+toolkit_dep = dependency('lattice-toolkit', version: '>= 0.4.0')
+config_dep = dependency('lattice-config', version: '>= 0.1.0')
 
 executable(
   'lattice-panel',
-  'src/main.cpp',
-  dependencies: toolkit_dep,
+  ['src/main.cpp', 'src/panel_config.cpp'],
+  dependencies: [toolkit_dep, config_dep],
   install: true,
+)
+
+install_data(
+  'examples/config.lua',
+  install_dir: get_option('datadir') / 'lattice-panel/examples',
+)
+install_data(
+  'examples/config.lua',
+  install_dir: '/etc/lattice',
+  rename: 'panels.lua',
 )

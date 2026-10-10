@@ -1,27 +1,66 @@
 # lattice-panel
 
-`lattice-panel` is the first panel process for LatticeDesktop. It creates an
-opaque black layer surface at the top of every output available when it
-starts. Each panel is 36 logical units tall and reserves that space from
-maximized windows. The initial panel is intentionally empty.
+lattice-panel creates an empty top layer surface for each configured panel.
+The default is one opaque black panel, 36 logical units tall, on every output.
+Panels are listed in configuration order and stack from the top on each
+monitor. Each one reserves its height from maximized windows.
 
-The application uses `lattice-toolkit` for its application loop, Wayland layer
-surfaces, and Vulkan rendering. Positioning, per-output options, configuration,
-and panel widgets will be added in later steps.
+The application uses lattice-toolkit for its application loop, Wayland layer
+surfaces, and Vulkan rendering. Configuration is loaded through
+lattice-config; the panel owns its schema and the toolkit stays independent
+of panel settings.
+
+## Configuration
+
+The user config at
+$XDG_CONFIG_HOME/lattice-panel/config.lua, or
+$HOME/.config/lattice-panel/config.lua when XDG_CONFIG_HOME is unset or
+relative, takes precedence over /etc/lattice/panels.lua. If neither exists,
+the default black shared panel is used. Pass --config PATH to select a file.
+The example is installed at /usr/share/lattice-panel/examples/config.lua and
+the staged system config is placed at /etc/lattice/panels.lua.
+
+    return {
+      panels = {
+        {
+          id = "main",
+          monitor = "all",
+          background = "#000000",
+        },
+        {
+          id = "external",
+          monitor = "DP-1",
+          background = "#18202a",
+        },
+      },
+    }
+
+monitor = "all" creates a shared instance on each connected output. Any other
+monitor value matches that output's exact Wayland name. Multiple panel
+definitions can target the same monitor; they stack in list order. Each panel
+requires a unique id, which is also used as its layer-shell namespace.
+Background colors use opaque #RRGGBB hex notation.
 
 ## Build and run
 
-From the `lattice-desktop` development root:
+From the lattice-desktop development root:
 
-```sh
-just build
-just run-panel
-```
+    just build
+    just run-panel
+    just stage
 
-The compositor must provide the `wlr-layer-shell` protocol. The panel reports
+To select a particular configuration, pass it to the executable:
+
+    ./build/lattice-panel/lattice-panel --config /path/to/config.lua
+
+The staged runner loads .stage/etc/lattice/panels.lua automatically:
+
+    ./scripts/run-staged.sh ./build/lattice-panel/lattice-panel
+
+The compositor must provide the wlr-layer-shell protocol. The panel reports
 an error and exits when that capability is unavailable.
 
 ## License
 
 This project is licensed under the GNU General Public License, version 3 or any
-later version. See [LICENSE](LICENSE).
+later version. See LICENSE.
