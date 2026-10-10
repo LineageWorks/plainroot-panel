@@ -17,7 +17,7 @@ config_dep = dependency('lattice-config', version: '>= 0.1.0')
 
 executable(
   'lattice-panel',
-  ['src/main.cpp', 'src/panel_config.cpp'],
+  ['src/main.cpp', 'src/panel_config.cpp', 'src/panel_monitor_selection.cpp'],
   dependencies: [toolkit_dep, config_dep],
   install: true,
 )

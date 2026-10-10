@@ -1,16 +1,18 @@
 -- Shared panels appear on every connected monitor.
--- A monitor name such as "eDP-1" targets one monitor.
+-- Use a monitor name or list of names to target selected monitors.
+-- deny_monitors is applied after monitors and uses the same syntax.
 -- Panels stack from the top in the order listed.
 return {
   panels = {
     {
       id = "main",
-      monitor = "all",
+      monitors = "all",
+      -- deny_monitors = { "DP-2" },
       background = "#000000",
     },
     -- {
     --   id = "external",
-    --   monitor = "DP-1",
+    --   monitors = "DP-1",
     --   background = "#18202a",
     -- },
   },

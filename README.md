@@ -24,21 +24,25 @@ the staged system config is placed at /etc/lattice/panels.lua.
       panels = {
         {
           id = "main",
-          monitor = "all",
+          monitors = "all",
+          -- deny_monitors = { "DP-2" },
           background = "#000000",
         },
         {
           id = "external",
-          monitor = "DP-1",
+          monitors = "DP-1",
           background = "#18202a",
         },
       },
     }
 
-monitor = "all" creates a shared instance on each connected output. Any other
-monitor value matches that output's exact Wayland name. Multiple panel
-definitions can target the same monitor; they stack in list order. Each panel
-requires a unique id, which is also used as its layer-shell namespace.
+monitors accepts "all", one exact Wayland monitor name, or a list of exact
+monitor names. deny_monitors accepts the same forms and removes matching
+outputs after the allow selection; "all" excludes every output for that panel.
+For example, monitors = "all" with deny_monitors = { "DP-2" } creates a shared
+panel everywhere except DP-2. Multiple panel definitions can target the same
+monitor; they stack in list order. Each panel requires a unique id, which is
+also used as its layer-shell namespace.
 Background colors use opaque #RRGGBB hex notation.
 
 ## Build and run

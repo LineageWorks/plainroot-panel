@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -42,6 +43,7 @@ void print_usage() {
   std::puts("Usage: lattice-panel [--config PATH]");
   std::puts("Default: $XDG_CONFIG_HOME/lattice-panel/config.lua");
   std::puts("Fallback: $HOME/.config/lattice-panel/config.lua");
+  std::puts("System config: /etc/lattice/panels.lua");
 }
 
 }  // namespace
@@ -90,7 +92,11 @@ int main(int argc, char **argv) {
       return 1;
     }
   } else {
-    configuration.panels.push_back({"main", "all", "#000000"});
+    lattice::panel::PanelDefinition panel;
+    panel.id = "main";
+    panel.monitors.all = true;
+    panel.background = "#000000";
+    configuration.panels.push_back(std::move(panel));
   }
 
   char error[512]{};
@@ -127,20 +133,22 @@ int main(int argc, char **argv) {
   std::vector<lattice_toolkit_window *> panels;
   panels.reserve(output_count * configuration.panels.size());
   for (const auto &definition : configuration.panels) {
-    if (definition.monitor == "all") continue;
-    const auto target = std::find_if(
-        outputs.begin(), outputs.end(), [&definition](const auto &output) {
-          return definition.monitor == output.name;
-        });
-    if (target == outputs.end())
-      std::fprintf(stderr,
-                   "lattice-panel: panel %s targets disconnected monitor %s; skipping\n",
-                   definition.id.c_str(), definition.monitor.c_str());
+    for (const auto &monitor_name : definition.monitors.names) {
+      const auto target = std::find_if(
+          outputs.begin(), outputs.end(), [&monitor_name](const auto &output) {
+            return monitor_name == output.name;
+          });
+      if (target == outputs.end())
+        std::fprintf(stderr,
+                     "lattice-panel: panel %s targets disconnected monitor %s; skipping\n",
+                     definition.id.c_str(), monitor_name.c_str());
+    }
   }
   for (const auto &output : outputs) {
     uint32_t top_offset = 0;
     for (const auto &definition : configuration.panels) {
-      if (definition.monitor != "all" && definition.monitor != output.name)
+      if (!definition.monitors.matches(output.name) ||
+          definition.deny_monitors.matches(output.name))
         continue;
 
       const std::string namespace_name = "org.lattice.Panel." + definition.id;

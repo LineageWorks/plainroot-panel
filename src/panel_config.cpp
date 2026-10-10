@@ -1,4 +1,5 @@
 #include "panel_config.hpp"
+#include "panel_monitor_selection.hpp"
 
 #include <lattice/config/config.hpp>
 
@@ -12,8 +13,6 @@
 namespace lattice::panel {
 namespace {
 
-constexpr std::string_view kSharedMonitor = "all";
-
 const lattice_config_schema_node_v1 &configuration_schema() {
   static const lattice_config_schema_node_v1 id_schema{
       sizeof(lattice_config_schema_node_v1),
@@ -25,20 +24,6 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0.0,
       1,
       63,
-      nullptr,
-      0,
-      nullptr,
-  };
-  static const lattice_config_schema_node_v1 monitor_schema{
-      sizeof(lattice_config_schema_node_v1),
-      "monitor",
-      LATTICE_CONFIG_VALUE_STRING,
-      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
-      0.0,
-      0.0,
-      1,
-      127,
       nullptr,
       0,
       nullptr,
@@ -59,14 +44,13 @@ const lattice_config_schema_node_v1 &configuration_schema() {
   };
   static const lattice_config_schema_node_v1 panel_members[]{
       id_schema,
-      monitor_schema,
       background_schema,
   };
   static const lattice_config_schema_node_v1 panel_schema{
       sizeof(lattice_config_schema_node_v1),
       nullptr,
       LATTICE_CONFIG_VALUE_OBJECT,
-      0,
+      LATTICE_CONFIG_SCHEMA_ALLOW_UNKNOWN_KEYS,
       0.0,
       0.0,
       0,
@@ -190,7 +174,23 @@ bool load_configuration(const std::string &path,
     const auto panel_value = panels.at(index);
     PanelDefinition panel;
     panel.id = panel_value.get("id").string();
-    panel.monitor = panel_value.get("monitor").string();
+    const std::string panel_path = "panels[" + std::to_string(index + 1) + "]";
+    for (size_t key_index = 0; key_index < panel_value.size(); ++key_index) {
+      const auto key = panel_value.key_at(key_index);
+      if (key != "id" && key != "monitors" && key != "deny_monitors" &&
+          key != "background") {
+        *error = panel_path + "." + std::string(key) +
+                 " is not a recognized key";
+        return false;
+      }
+    }
+    if (!parse_monitor_selection(panel_value.get("monitors"),
+                                 panel_path + ".monitors", true,
+                                 &panel.monitors, error) ||
+        !parse_monitor_selection(panel_value.get("deny_monitors"),
+                                 panel_path + ".deny_monitors", false,
+                                 &panel.deny_monitors, error))
+      return false;
     const auto background = panel_value.get("background");
     panel.background = background.valid() ? std::string(background.string())
                                          : "#000000";
@@ -202,11 +202,6 @@ bool load_configuration(const std::string &path,
     }
     if (!ids.insert(panel.id).second) {
       *error = "panel id is duplicated: " + panel.id;
-      return false;
-    }
-    if (panel.monitor != kSharedMonitor && panel.monitor.size() > 127) {
-      *error = "panels[" + std::to_string(index + 1) +
-               "].monitor must be 'all' or a monitor name up to 127 bytes";
       return false;
     }
     if (!parse_color(panel.background, &panel.clear_color)) {

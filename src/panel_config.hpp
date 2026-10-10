@@ -3,13 +3,22 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace lattice::panel {
 
+struct MonitorSelection final {
+  bool all = false;
+  std::vector<std::string> names;
+
+  bool matches(std::string_view name) const;
+};
+
 struct PanelDefinition final {
   std::string id;
-  std::string monitor;
+  MonitorSelection monitors;
+  MonitorSelection deny_monitors;
   std::string background;
   std::array<float, 4> clear_color{0.0F, 0.0F, 0.0F, 1.0F};
 };
