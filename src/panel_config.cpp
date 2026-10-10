@@ -42,9 +42,39 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       nullptr,
   };
+  static const lattice_config_schema_node_v1 anchor_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "anchor",
+      LATTICE_CONFIG_VALUE_STRING,
+      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      3,
+      6,
+      nullptr,
+      0,
+      nullptr,
+  };
+  static const lattice_config_schema_node_v1 direction_schema{
+      sizeof(lattice_config_schema_node_v1),
+      "direction",
+      LATTICE_CONFIG_VALUE_STRING,
+      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      0.0,
+      0.0,
+      3,
+      3,
+      nullptr,
+      0,
+      nullptr,
+  };
   static const lattice_config_schema_node_v1 panel_members[]{
       id_schema,
       background_schema,
+      anchor_schema,
+      direction_schema,
   };
   static const lattice_config_schema_node_v1 panel_schema{
       sizeof(lattice_config_schema_node_v1),
@@ -178,7 +208,7 @@ bool load_configuration(const std::string &path,
     for (size_t key_index = 0; key_index < panel_value.size(); ++key_index) {
       const auto key = panel_value.key_at(key_index);
       if (key != "id" && key != "monitors" && key != "deny_monitors" &&
-          key != "background") {
+          key != "background" && key != "anchor" && key != "direction") {
         *error = panel_path + "." + std::string(key) +
                  " is not a recognized key";
         return false;
@@ -191,6 +221,35 @@ bool load_configuration(const std::string &path,
                                  panel_path + ".deny_monitors", false,
                                  &panel.deny_monitors, error))
       return false;
+    const auto anchor = panel_value.get("anchor");
+    if (anchor.valid()) {
+      const auto value = anchor.string();
+      if (value == "top")
+        panel.anchor = PanelAnchor::kTop;
+      else if (value == "bottom")
+        panel.anchor = PanelAnchor::kBottom;
+      else if (value == "start")
+        panel.anchor = PanelAnchor::kStart;
+      else if (value == "end")
+        panel.anchor = PanelAnchor::kEnd;
+      else {
+        *error = panel_path +
+                 ".anchor must be 'top', 'bottom', 'start', or 'end'";
+        return false;
+      }
+    }
+    const auto direction = panel_value.get("direction");
+    if (direction.valid()) {
+      const auto value = direction.string();
+      if (value == "ltr")
+        panel.direction = LayoutDirection::kLtr;
+      else if (value == "rtl")
+        panel.direction = LayoutDirection::kRtl;
+      else {
+        *error = panel_path + ".direction must be 'ltr' or 'rtl'";
+        return false;
+      }
+    }
     const auto background = panel_value.get("background");
     panel.background = background.valid() ? std::string(background.string())
                                          : "#000000";

@@ -1,8 +1,10 @@
 #include <lattice/toolkit/toolkit.h>
 
 #include "panel_config.hpp"
+#include "panel_placement.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -11,8 +13,6 @@
 #include <vector>
 
 namespace {
-
-constexpr uint32_t kPanelHeight = 36;
 
 enum class ArgumentResult {
   kOk,
@@ -145,25 +145,26 @@ int main(int argc, char **argv) {
     }
   }
   for (const auto &output : outputs) {
-    uint32_t top_offset = 0;
+    std::array<uint32_t, 4> edge_offsets{};
     for (const auto &definition : configuration.panels) {
       if (!definition.monitors.matches(output.name) ||
           definition.deny_monitors.matches(output.name))
         continue;
 
+      const auto placement = lattice::panel::make_panel_placement(
+          definition.anchor, definition.direction, edge_offsets);
       const std::string namespace_name = "org.lattice.Panel." + definition.id;
       lattice_toolkit_layer_window_options_v1 panel_options{};
       panel_options.struct_size = sizeof(panel_options);
       panel_options.output_id = output.output_id;
       panel_options.namespace_name = namespace_name.c_str();
       panel_options.layer = LATTICE_TOOLKIT_LAYER_TOP;
-      panel_options.anchors = LATTICE_TOOLKIT_LAYER_ANCHOR_TOP |
-                              LATTICE_TOOLKIT_LAYER_ANCHOR_LEFT |
-                              LATTICE_TOOLKIT_LAYER_ANCHOR_RIGHT;
-      panel_options.height = kPanelHeight;
-      panel_options.margins[0] = static_cast<int32_t>(top_offset);
-      panel_options.exclusive_zone =
-          static_cast<int32_t>(top_offset + kPanelHeight);
+      panel_options.anchors = placement.anchors;
+      panel_options.width = placement.width;
+      panel_options.height = placement.height;
+      std::copy(placement.margins.begin(), placement.margins.end(),
+                panel_options.margins);
+      panel_options.exclusive_zone = placement.exclusive_zone;
       panel_options.keyboard_interactivity =
           LATTICE_TOOLKIT_LAYER_KEYBOARD_NONE;
       std::copy(definition.clear_color.begin(), definition.clear_color.end(),
@@ -181,7 +182,8 @@ int main(int argc, char **argv) {
         return 1;
       }
       panels.push_back(panel);
-      top_offset += kPanelHeight;
+      edge_offsets[placement.edge_index] +=
+          lattice::panel::kPanelThickness;
     }
   }
   if (panels.empty()) {

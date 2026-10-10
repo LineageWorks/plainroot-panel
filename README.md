@@ -1,9 +1,9 @@
 # lattice-panel
 
-lattice-panel creates an empty top layer surface for each configured panel.
-The default is one opaque black panel, 36 logical units tall, on every output.
-Panels are listed in configuration order and stack from the top on each
-monitor. Each one reserves its height from maximized windows.
+lattice-panel creates an empty layer surface for each configured panel. The
+default is one opaque black panel, 36 logical units thick, at the top of every
+output. Panels that share an edge stack inward in configuration order and
+reserve their space from maximized windows.
 
 The application uses lattice-toolkit for its application loop, Wayland layer
 surfaces, and Vulkan rendering. Configuration is loaded through
@@ -26,11 +26,14 @@ the staged system config is placed at /etc/lattice/panels.lua.
           id = "main",
           monitors = "all",
           -- deny_monitors = { "DP-2" },
+          anchor = "top",
           background = "#000000",
         },
         {
           id = "external",
           monitors = "DP-1",
+          anchor = "start",
+          direction = "rtl",
           background = "#18202a",
         },
       },
@@ -40,9 +43,13 @@ monitors accepts "all", one exact Wayland monitor name, or a list of exact
 monitor names. deny_monitors accepts the same forms and removes matching
 outputs after the allow selection; "all" excludes every output for that panel.
 For example, monitors = "all" with deny_monitors = { "DP-2" } creates a shared
-panel everywhere except DP-2. Multiple panel definitions can target the same
-monitor; they stack in list order. Each panel requires a unique id, which is
-also used as its layer-shell namespace.
+panel everywhere except DP-2. The optional anchor is "top", "bottom", "start",
+or "end" and defaults to "top". Top and bottom create horizontal panels;
+start and end create vertical panels. The optional direction is "ltr" or "rtl"
+and defaults to "ltr"; it determines which physical edge start and end use.
+Multiple panel definitions can target the same monitor and edge; they stack
+inward in list order. Each panel requires a unique id, which is also used as
+its layer-shell namespace.
 Background colors use opaque #RRGGBB hex notation.
 
 ## Build and run
