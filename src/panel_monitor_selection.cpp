@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace lattice::panel {
+namespace plainroot::panel {
 namespace {
 
 constexpr size_t kMaximumMonitorNames = 32;
@@ -33,7 +33,7 @@ bool MonitorSelection::matches(std::string_view name) const {
          std::find(names.begin(), names.end(), name) != names.end();
 }
 
-bool parse_monitor_selection(lattice::config::ValueView value,
+bool parse_monitor_selection(plainroot::config::ValueView value,
                              std::string_view path, bool required,
                              MonitorSelection *selection, std::string *error) {
   if (selection == nullptr || error == nullptr) return false;
@@ -44,7 +44,7 @@ bool parse_monitor_selection(lattice::config::ValueView value,
     return false;
   }
 
-  if (value.type() == LATTICE_CONFIG_VALUE_STRING) {
+  if (value.type() == PLAINROOT_CONFIG_VALUE_STRING) {
     const std::string_view name = value.string();
     if (name == "all") {
       selection->all = true;
@@ -53,7 +53,7 @@ bool parse_monitor_selection(lattice::config::ValueView value,
     return append_name(name, path, selection, error);
   }
 
-  if (value.type() != LATTICE_CONFIG_VALUE_ARRAY || value.size() == 0 ||
+  if (value.type() != PLAINROOT_CONFIG_VALUE_ARRAY || value.size() == 0 ||
       value.size() > kMaximumMonitorNames) {
     *error = std::string(path) +
              " must be 'all', a monitor name, or a nonempty list of up to 32 "
@@ -64,7 +64,7 @@ bool parse_monitor_selection(lattice::config::ValueView value,
     const auto item = value.at(index);
     const std::string item_path = std::string(path) + "[" +
                                   std::to_string(index + 1) + "]";
-    if (item.type() != LATTICE_CONFIG_VALUE_STRING) {
+    if (item.type() != PLAINROOT_CONFIG_VALUE_STRING) {
       *error = item_path + " must be a monitor name string";
       return false;
     }
@@ -73,4 +73,4 @@ bool parse_monitor_selection(lattice::config::ValueView value,
   return true;
 }
 
-}  // namespace lattice::panel
+}  // namespace plainroot::panel

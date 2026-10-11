@@ -1,24 +1,24 @@
-# lattice-panel
+# plainroot-panel
 
-lattice-panel creates an empty layer surface for each configured panel. The
+plainroot-panel creates an empty layer surface for each configured panel. The
 default is one opaque black panel, 36 logical units thick, at the top of every
 output. Panels that share an edge stack inward in configuration order and
 reserve their space from maximized windows.
 
-The application uses lattice-toolkit for its application loop, Wayland layer
+The application uses plainroot-toolkit for its application loop, Wayland layer
 surfaces, and Vulkan rendering. Configuration is loaded through
-lattice-config; the panel owns its schema and the toolkit stays independent
+plainroot-config; the panel owns its schema and the toolkit stays independent
 of panel settings.
 
 ## Configuration
 
 The user config at
-$XDG_CONFIG_HOME/lattice-panel/config.lua, or
-$HOME/.config/lattice-panel/config.lua when XDG_CONFIG_HOME is unset or
-relative, takes precedence over /etc/lattice/panels.lua. If neither exists,
+$XDG_CONFIG_HOME/plainroot/panel/config.lua, or
+$HOME/.config/plainroot/panel/config.lua when XDG_CONFIG_HOME is unset or
+relative, takes precedence over /etc/plainroot/panels.lua. If neither exists,
 the default black shared panel is used. Pass --config PATH to select a file.
-The example is installed at /usr/share/lattice-panel/examples/config.lua and
-the staged system config is placed at /etc/lattice/panels.lua.
+The example is installed at /usr/share/plainroot-panel/examples/config.lua and
+the staged system config is placed at /etc/plainroot/panels.lua.
 
     return {
       panels = {
@@ -54,7 +54,7 @@ Background colors use opaque #RRGGBB hex notation.
 
 ## Build and run
 
-From the lattice-desktop development root:
+From the plainroot-desktop development root:
 
     just build
     just run-panel
@@ -62,11 +62,11 @@ From the lattice-desktop development root:
 
 To select a particular configuration, pass it to the executable:
 
-    ./build/lattice-panel/lattice-panel --config /path/to/config.lua
+    ./build/plainroot-panel/plainroot-panel --config /path/to/config.lua
 
-The staged runner loads .stage/etc/lattice/panels.lua automatically:
+The staged runner loads .stage/etc/plainroot/panels.lua automatically:
 
-    ./scripts/run-staged.sh ./build/lattice-panel/lattice-panel
+    ./scripts/run-staged.sh ./build/plainroot-panel/plainroot-panel
 
 The compositor must provide the wlr-layer-shell protocol. The panel reports
 an error and exits when that capability is unavailable.

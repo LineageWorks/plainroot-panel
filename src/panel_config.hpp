@@ -1,12 +1,12 @@
-#ifndef LATTICE_PANEL_CONFIG_HPP
-#define LATTICE_PANEL_CONFIG_HPP
+#ifndef PLAINROOT_PANEL_CONFIG_HPP
+#define PLAINROOT_PANEL_CONFIG_HPP
 
 #include <array>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace lattice::panel {
+namespace plainroot::panel {
 
 struct MonitorSelection final {
   bool all = false;
@@ -46,6 +46,6 @@ bool load_configuration(const std::string &path,
                         PanelConfiguration *configuration,
                         std::string *error);
 
-}  // namespace lattice::panel
+}  // namespace plainroot::panel
 
 #endif

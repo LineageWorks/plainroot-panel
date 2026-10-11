@@ -1,8 +1,8 @@
 #include "panel_placement.hpp"
 
-#include <lattice/toolkit/toolkit.h>
+#include <plainroot/toolkit/toolkit.h>
 
-namespace lattice::panel {
+namespace plainroot::panel {
 namespace {
 
 enum class PhysicalEdge : size_t {
@@ -44,31 +44,31 @@ PanelPlacement make_panel_placement(PanelAnchor anchor,
 
   switch (edge) {
     case PhysicalEdge::kTop:
-      placement.anchors = LATTICE_TOOLKIT_LAYER_ANCHOR_TOP |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_LEFT |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_RIGHT;
+      placement.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_RIGHT;
       placement.height = kPanelThickness;
       break;
     case PhysicalEdge::kRight:
-      placement.anchors = LATTICE_TOOLKIT_LAYER_ANCHOR_RIGHT |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_TOP |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_BOTTOM;
+      placement.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_RIGHT |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_BOTTOM;
       placement.width = kPanelThickness;
       break;
     case PhysicalEdge::kBottom:
-      placement.anchors = LATTICE_TOOLKIT_LAYER_ANCHOR_BOTTOM |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_LEFT |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_RIGHT;
+      placement.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_BOTTOM |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_RIGHT;
       placement.height = kPanelThickness;
       break;
     case PhysicalEdge::kLeft:
-      placement.anchors = LATTICE_TOOLKIT_LAYER_ANCHOR_LEFT |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_TOP |
-                          LATTICE_TOOLKIT_LAYER_ANCHOR_BOTTOM;
+      placement.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP |
+                          PLAINROOT_TOOLKIT_LAYER_ANCHOR_BOTTOM;
       placement.width = kPanelThickness;
       break;
   }
   return placement;
 }
 
-}  // namespace lattice::panel
+}  // namespace plainroot::panel

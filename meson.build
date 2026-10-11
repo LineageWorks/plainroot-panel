@@ -1,5 +1,5 @@
 project(
-  'lattice-panel',
+  'plainroot-panel',
   'cpp',
   version: '0.1.0',
   license: 'GPL-3.0-or-later',
@@ -12,11 +12,11 @@ project(
   ],
 )
 
-toolkit_dep = dependency('lattice-toolkit', version: '>= 0.4.0')
-config_dep = dependency('lattice-config', version: '>= 0.1.0')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.4.0')
+config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 
 executable(
-  'lattice-panel',
+  'plainroot-panel',
   [
     'src/main.cpp',
     'src/panel_config.cpp',
@@ -29,10 +29,10 @@ executable(
 
 install_data(
   'examples/config.lua',
-  install_dir: get_option('datadir') / 'lattice-panel/examples',
+  install_dir: get_option('datadir') / 'plainroot-panel/examples',
 )
 install_data(
   'examples/config.lua',
-  install_dir: '/etc/lattice',
+  install_dir: '/etc/plainroot',
   rename: 'panels.lua',
 )

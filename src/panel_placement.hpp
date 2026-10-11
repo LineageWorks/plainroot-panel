@@ -1,5 +1,5 @@
-#ifndef LATTICE_PANEL_PLACEMENT_HPP
-#define LATTICE_PANEL_PLACEMENT_HPP
+#ifndef PLAINROOT_PANEL_PLACEMENT_HPP
+#define PLAINROOT_PANEL_PLACEMENT_HPP
 
 #include "panel_config.hpp"
 
@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace lattice::panel {
+namespace plainroot::panel {
 
 constexpr uint32_t kPanelThickness = 36;
 
@@ -24,6 +24,6 @@ PanelPlacement make_panel_placement(PanelAnchor anchor,
                                     LayoutDirection direction,
                                     const std::array<uint32_t, 4> &edge_offsets);
 
-}  // namespace lattice::panel
+}  // namespace plainroot::panel
 
 #endif

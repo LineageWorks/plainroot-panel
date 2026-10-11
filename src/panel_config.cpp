@@ -1,7 +1,7 @@
 #include "panel_config.hpp"
 #include "panel_monitor_selection.hpp"
 
-#include <lattice/config/config.hpp>
+#include <plainroot/config/config.hpp>
 
 #include <cstdlib>
 #include <filesystem>
@@ -10,16 +10,16 @@
 #include <string_view>
 #include <utility>
 
-namespace lattice::panel {
+namespace plainroot::panel {
 namespace {
 
-const lattice_config_schema_node_v1 &configuration_schema() {
-  static const lattice_config_schema_node_v1 id_schema{
-      sizeof(lattice_config_schema_node_v1),
+const plainroot_config_schema_node_v1 &configuration_schema() {
+  static const plainroot_config_schema_node_v1 id_schema{
+      sizeof(plainroot_config_schema_node_v1),
       "id",
-      LATTICE_CONFIG_VALUE_STRING,
-      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      PLAINROOT_CONFIG_VALUE_STRING,
+      PLAINROOT_CONFIG_SCHEMA_REQUIRED | PLAINROOT_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          PLAINROOT_CONFIG_SCHEMA_HAS_MAX_COUNT,
       0.0,
       0.0,
       1,
@@ -28,12 +28,12 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       nullptr,
   };
-  static const lattice_config_schema_node_v1 background_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 background_schema{
+      sizeof(plainroot_config_schema_node_v1),
       "background",
-      LATTICE_CONFIG_VALUE_STRING,
-      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      PLAINROOT_CONFIG_VALUE_STRING,
+      PLAINROOT_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          PLAINROOT_CONFIG_SCHEMA_HAS_MAX_COUNT,
       0.0,
       0.0,
       7,
@@ -42,12 +42,12 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       nullptr,
   };
-  static const lattice_config_schema_node_v1 anchor_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 anchor_schema{
+      sizeof(plainroot_config_schema_node_v1),
       "anchor",
-      LATTICE_CONFIG_VALUE_STRING,
-      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      PLAINROOT_CONFIG_VALUE_STRING,
+      PLAINROOT_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          PLAINROOT_CONFIG_SCHEMA_HAS_MAX_COUNT,
       0.0,
       0.0,
       3,
@@ -56,12 +56,12 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       nullptr,
   };
-  static const lattice_config_schema_node_v1 direction_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 direction_schema{
+      sizeof(plainroot_config_schema_node_v1),
       "direction",
-      LATTICE_CONFIG_VALUE_STRING,
-      LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      PLAINROOT_CONFIG_VALUE_STRING,
+      PLAINROOT_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          PLAINROOT_CONFIG_SCHEMA_HAS_MAX_COUNT,
       0.0,
       0.0,
       3,
@@ -70,17 +70,17 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       nullptr,
   };
-  static const lattice_config_schema_node_v1 panel_members[]{
+  static const plainroot_config_schema_node_v1 panel_members[]{
       id_schema,
       background_schema,
       anchor_schema,
       direction_schema,
   };
-  static const lattice_config_schema_node_v1 panel_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 panel_schema{
+      sizeof(plainroot_config_schema_node_v1),
       nullptr,
-      LATTICE_CONFIG_VALUE_OBJECT,
-      LATTICE_CONFIG_SCHEMA_ALLOW_UNKNOWN_KEYS,
+      PLAINROOT_CONFIG_VALUE_OBJECT,
+      PLAINROOT_CONFIG_SCHEMA_ALLOW_UNKNOWN_KEYS,
       0.0,
       0.0,
       0,
@@ -89,12 +89,12 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       std::size(panel_members),
       nullptr,
   };
-  static const lattice_config_schema_node_v1 panels_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 panels_schema{
+      sizeof(plainroot_config_schema_node_v1),
       "panels",
-      LATTICE_CONFIG_VALUE_ARRAY,
-      LATTICE_CONFIG_SCHEMA_REQUIRED | LATTICE_CONFIG_SCHEMA_HAS_MIN_COUNT |
-          LATTICE_CONFIG_SCHEMA_HAS_MAX_COUNT,
+      PLAINROOT_CONFIG_VALUE_ARRAY,
+      PLAINROOT_CONFIG_SCHEMA_REQUIRED | PLAINROOT_CONFIG_SCHEMA_HAS_MIN_COUNT |
+          PLAINROOT_CONFIG_SCHEMA_HAS_MAX_COUNT,
       0.0,
       0.0,
       1,
@@ -103,11 +103,11 @@ const lattice_config_schema_node_v1 &configuration_schema() {
       0,
       &panel_schema,
   };
-  static const lattice_config_schema_node_v1 root_members[]{panels_schema};
-  static const lattice_config_schema_node_v1 root_schema{
-      sizeof(lattice_config_schema_node_v1),
+  static const plainroot_config_schema_node_v1 root_members[]{panels_schema};
+  static const plainroot_config_schema_node_v1 root_schema{
+      sizeof(plainroot_config_schema_node_v1),
       nullptr,
-      LATTICE_CONFIG_VALUE_OBJECT,
+      PLAINROOT_CONFIG_VALUE_OBJECT,
       0,
       0.0,
       0.0,
@@ -154,7 +154,7 @@ bool valid_id(std::string_view value) {
   return true;
 }
 
-void format_diagnostics(const lattice::config::Diagnostics &diagnostics,
+void format_diagnostics(const plainroot::config::Diagnostics &diagnostics,
                        std::string *error) {
   if (error == nullptr) return;
   for (size_t index = 0; index < diagnostics.size(); ++index) {
@@ -177,7 +177,7 @@ std::string default_config_path() {
   } else {
     return {};
   }
-  return (config_home / "lattice-panel" / "config.lua").string();
+  return (config_home / "plainroot" / "panel" / "config.lua").string();
 }
 
 bool load_configuration(const std::string &path,
@@ -186,11 +186,11 @@ bool load_configuration(const std::string &path,
   if (configuration == nullptr || error == nullptr) return false;
   error->clear();
 
-  lattice::config::Document document;
-  if (!lattice::config::Document::load_lua(path, &document, error))
+  plainroot::config::Document document;
+  if (!plainroot::config::Document::load_lua(path, &document, error))
     return false;
 
-  lattice::config::Diagnostics diagnostics;
+  plainroot::config::Diagnostics diagnostics;
   if (!document.validate(configuration_schema(), &diagnostics)) {
     format_diagnostics(diagnostics, error);
     return false;
@@ -274,4 +274,4 @@ bool load_configuration(const std::string &path,
   return true;
 }
 
-}  // namespace lattice::panel
+}  // namespace plainroot::panel

@@ -1,4 +1,4 @@
-#include <lattice/toolkit/toolkit.h>
+#include <plainroot/toolkit/toolkit.h>
 
 #include "panel_config.hpp"
 #include "panel_placement.hpp"
@@ -29,7 +29,7 @@ ArgumentResult parse_arguments(int argc, char **argv, std::string *config_path,
     if (argument == "--help" || argument == "-h")
       return ArgumentResult::kHelp;
     if (argument != "--config" || index + 1 >= argc) {
-      std::fprintf(stderr, "lattice-panel: unknown or incomplete option: %s\n",
+      std::fprintf(stderr, "plainroot-panel: unknown or incomplete option: %s\n",
                    argv[index]);
       return ArgumentResult::kError;
     }
@@ -40,10 +40,10 @@ ArgumentResult parse_arguments(int argc, char **argv, std::string *config_path,
 }
 
 void print_usage() {
-  std::puts("Usage: lattice-panel [--config PATH]");
-  std::puts("Default: $XDG_CONFIG_HOME/lattice-panel/config.lua");
-  std::puts("Fallback: $HOME/.config/lattice-panel/config.lua");
-  std::puts("System config: /etc/lattice/panels.lua");
+  std::puts("Usage: plainroot-panel [--config PATH]");
+  std::puts("Default: $XDG_CONFIG_HOME/plainroot/panel/config.lua");
+  std::puts("Fallback: $HOME/.config/plainroot/panel/config.lua");
+  std::puts("System config: /etc/plainroot/panels.lua");
 }
 
 }  // namespace
@@ -61,11 +61,11 @@ int main(int argc, char **argv) {
     print_usage();
     return 2;
   }
-  lattice::panel::PanelConfiguration configuration;
+  plainroot::panel::PanelConfiguration configuration;
   if (!explicit_config) {
     const std::vector<std::string> candidates = {
-        lattice::panel::default_config_path(),
-        "/etc/lattice/panels.lua",
+        plainroot::panel::default_config_path(),
+        "/etc/plainroot/panels.lua",
     };
     for (const auto &candidate : candidates) {
       if (candidate.empty()) continue;
@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
       const bool exists = std::filesystem::exists(candidate, filesystem_error);
       if (filesystem_error) {
         std::fprintf(stderr,
-                     "lattice-panel: unable to inspect config file %s: %s\n",
+                     "plainroot-panel: unable to inspect config file %s: %s\n",
                      candidate.c_str(), filesystem_error.message().c_str());
         return 1;
       }
@@ -85,14 +85,14 @@ int main(int argc, char **argv) {
   }
   if (explicit_config || !config_path.empty()) {
     std::string error;
-    if (!lattice::panel::load_configuration(config_path, &configuration,
+    if (!plainroot::panel::load_configuration(config_path, &configuration,
                                             &error)) {
-      std::fprintf(stderr, "lattice-panel: config %s: %s\n",
+      std::fprintf(stderr, "plainroot-panel: config %s: %s\n",
                    config_path.c_str(), error.c_str());
       return 1;
     }
   } else {
-    lattice::panel::PanelDefinition panel;
+    plainroot::panel::PanelDefinition panel;
     panel.id = "main";
     panel.monitors.all = true;
     panel.background = "#000000";
@@ -100,37 +100,37 @@ int main(int argc, char **argv) {
   }
 
   char error[512]{};
-  lattice_toolkit_application_options_v1 application_options{};
+  plainroot_toolkit_application_options_v1 application_options{};
   application_options.struct_size = sizeof(application_options);
-  auto *application = lattice_toolkit_application_create_v1(
+  auto *application = plainroot_toolkit_application_create_v1(
       &application_options, error, sizeof(error));
   if (application == nullptr) {
-    std::fprintf(stderr, "lattice-panel: %s\n", error);
+    std::fprintf(stderr, "plainroot-panel: %s\n", error);
     return 1;
   }
 
   const size_t output_count =
-      lattice_toolkit_application_output_count_v1(application);
+      plainroot_toolkit_application_output_count_v1(application);
   if (output_count == 0) {
-    std::fprintf(stderr, "lattice-panel: no Wayland outputs are available\n");
-    lattice_toolkit_application_destroy(application);
+    std::fprintf(stderr, "plainroot-panel: no Wayland outputs are available\n");
+    plainroot_toolkit_application_destroy(application);
     return 1;
   }
 
-  std::vector<lattice_toolkit_output_v1> outputs(output_count);
+  std::vector<plainroot_toolkit_output_v1> outputs(output_count);
   for (size_t index = 0; index < output_count; ++index) {
     auto &output = outputs[index];
     output.struct_size = sizeof(output);
-    if (lattice_toolkit_application_get_output_v1(application, index,
+    if (plainroot_toolkit_application_get_output_v1(application, index,
                                                   &output) !=
-        LATTICE_TOOLKIT_RESULT_OK) {
-      std::fprintf(stderr, "lattice-panel: unable to read output %zu\n", index);
-      lattice_toolkit_application_destroy(application);
+        PLAINROOT_TOOLKIT_RESULT_OK) {
+      std::fprintf(stderr, "plainroot-panel: unable to read output %zu\n", index);
+      plainroot_toolkit_application_destroy(application);
       return 1;
     }
   }
 
-  std::vector<lattice_toolkit_window *> panels;
+  std::vector<plainroot_toolkit_window *> panels;
   panels.reserve(output_count * configuration.panels.size());
   for (const auto &definition : configuration.panels) {
     for (const auto &monitor_name : definition.monitors.names) {
@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
           });
       if (target == outputs.end())
         std::fprintf(stderr,
-                     "lattice-panel: panel %s targets disconnected monitor %s; skipping\n",
+                     "plainroot-panel: panel %s targets disconnected monitor %s; skipping\n",
                      definition.id.c_str(), monitor_name.c_str());
     }
   }
@@ -151,14 +151,14 @@ int main(int argc, char **argv) {
           definition.deny_monitors.matches(output.name))
         continue;
 
-      const auto placement = lattice::panel::make_panel_placement(
+      const auto placement = plainroot::panel::make_panel_placement(
           definition.anchor, definition.direction, edge_offsets);
-      const std::string namespace_name = "org.lattice.Panel." + definition.id;
-      lattice_toolkit_layer_window_options_v1 panel_options{};
+      const std::string namespace_name = "org.plainroot.Panel." + definition.id;
+      plainroot_toolkit_layer_window_options_v1 panel_options{};
       panel_options.struct_size = sizeof(panel_options);
       panel_options.output_id = output.output_id;
       panel_options.namespace_name = namespace_name.c_str();
-      panel_options.layer = LATTICE_TOOLKIT_LAYER_TOP;
+      panel_options.layer = PLAINROOT_TOOLKIT_LAYER_TOP;
       panel_options.anchors = placement.anchors;
       panel_options.width = placement.width;
       panel_options.height = placement.height;
@@ -166,38 +166,38 @@ int main(int argc, char **argv) {
                 panel_options.margins);
       panel_options.exclusive_zone = placement.exclusive_zone;
       panel_options.keyboard_interactivity =
-          LATTICE_TOOLKIT_LAYER_KEYBOARD_NONE;
+          PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE;
       std::copy(definition.clear_color.begin(), definition.clear_color.end(),
                 panel_options.clear_color);
 
-      lattice_toolkit_window *panel = nullptr;
-      if (lattice_toolkit_window_create_layer_v1(
+      plainroot_toolkit_window *panel = nullptr;
+      if (plainroot_toolkit_window_create_layer_v1(
               application, &panel_options, nullptr, nullptr, &panel, error,
-              sizeof(error)) != LATTICE_TOOLKIT_RESULT_OK) {
-        std::fprintf(stderr, "lattice-panel: panel %s on %s: %s\n",
+              sizeof(error)) != PLAINROOT_TOOLKIT_RESULT_OK) {
+        std::fprintf(stderr, "plainroot-panel: panel %s on %s: %s\n",
                      definition.id.c_str(), output.name, error);
         for (auto *created : panels)
-          lattice_toolkit_window_destroy(created);
-        lattice_toolkit_application_destroy(application);
+          plainroot_toolkit_window_destroy(created);
+        plainroot_toolkit_application_destroy(application);
         return 1;
       }
       panels.push_back(panel);
       edge_offsets[placement.edge_index] +=
-          lattice::panel::kPanelThickness;
+          plainroot::panel::kPanelThickness;
     }
   }
   if (panels.empty()) {
     std::fprintf(stderr,
-                 "lattice-panel: no configured panels match connected outputs\n");
-    lattice_toolkit_application_destroy(application);
+                 "plainroot-panel: no configured panels match connected outputs\n");
+    plainroot_toolkit_application_destroy(application);
     return 1;
   }
 
-  const auto result = lattice_toolkit_application_run_v1(
+  const auto result = plainroot_toolkit_application_run_v1(
       application, error, sizeof(error));
-  if (result != LATTICE_TOOLKIT_RESULT_OK)
-    std::fprintf(stderr, "lattice-panel: %s\n", error);
-  for (auto *panel : panels) lattice_toolkit_window_destroy(panel);
-  lattice_toolkit_application_destroy(application);
-  return result == LATTICE_TOOLKIT_RESULT_OK ? 0 : 1;
+  if (result != PLAINROOT_TOOLKIT_RESULT_OK)
+    std::fprintf(stderr, "plainroot-panel: %s\n", error);
+  for (auto *panel : panels) plainroot_toolkit_window_destroy(panel);
+  plainroot_toolkit_application_destroy(application);
+  return result == PLAINROOT_TOOLKIT_RESULT_OK ? 0 : 1;
 }
