@@ -46,7 +46,8 @@ For example, monitors = "all" with deny_monitors = { "DP-2" } creates a shared
 panel everywhere except DP-2. The optional anchor is "top", "bottom", "start",
 or "end" and defaults to "top". Top and bottom create horizontal panels;
 start and end create vertical panels. The optional direction is "ltr" or "rtl"
-and defaults to "ltr"; it determines which physical edge start and end use.
+and defaults to the active locale direction from plainroot-i18n; it determines
+which physical edge start and end use.
 Multiple panel definitions can target the same monitor and edge; they stack
 inward in list order. Each panel requires a unique id, which is also used as
 its layer-shell namespace.

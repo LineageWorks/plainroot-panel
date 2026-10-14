@@ -2,7 +2,8 @@
 -- Use a monitor name or list of names to target selected monitors.
 -- deny_monitors is applied after monitors and uses the same syntax.
 -- anchor accepts top, bottom, start, or end; start/end follow direction.
--- direction is ltr by default; set it to rtl for right-to-left layouts.
+-- direction defaults to the active locale (from plainroot-i18n). Set it only
+-- to override the locale-derived direction for this panel.
 -- Panels sharing an edge stack inward in the order listed.
 return {
   panels = {

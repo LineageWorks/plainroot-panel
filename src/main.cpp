@@ -1,4 +1,5 @@
 #include <plainroot/toolkit/toolkit.h>
+#include <plainroot/i18n/i18n.h>
 
 #include "panel_config.hpp"
 #include "panel_placement.hpp"
@@ -61,6 +62,20 @@ int main(int argc, char **argv) {
     print_usage();
     return 2;
   }
+  plainroot_i18n_options_v1 i18n_options{};
+  i18n_options.struct_size = sizeof(i18n_options);
+  i18n_options.fallback_language_tag = "en-US";
+  char error[512]{};
+  if (plainroot_i18n_initialize_v1(&i18n_options, error, sizeof(error)) !=
+      PLAINROOT_I18N_RESULT_OK) {
+    std::fprintf(stderr, "plainroot-panel: unable to initialize locale: %s\n",
+                 error);
+    return 1;
+  }
+  const auto direction = plainroot_i18n_get_layout_direction_v1() ==
+                                 PLAINROOT_I18N_LAYOUT_DIRECTION_RTL
+                             ? plainroot::panel::LayoutDirection::kRtl
+                             : plainroot::panel::LayoutDirection::kLtr;
   plainroot::panel::PanelConfiguration configuration;
   if (!explicit_config) {
     const std::vector<std::string> candidates = {
@@ -84,22 +99,23 @@ int main(int argc, char **argv) {
     }
   }
   if (explicit_config || !config_path.empty()) {
-    std::string error;
+    std::string config_error;
     if (!plainroot::panel::load_configuration(config_path, &configuration,
-                                            &error)) {
+                                             &config_error, direction)) {
       std::fprintf(stderr, "plainroot-panel: config %s: %s\n",
-                   config_path.c_str(), error.c_str());
+                   config_path.c_str(), config_error.c_str());
       return 1;
     }
   } else {
     plainroot::panel::PanelDefinition panel;
     panel.id = "main";
     panel.monitors.all = true;
+    panel.direction = direction;
     panel.background = "#000000";
     configuration.panels.push_back(std::move(panel));
   }
 
-  char error[512]{};
+  error[0] = '\0';
   plainroot_toolkit_application_options_v1 application_options{};
   application_options.struct_size = sizeof(application_options);
   auto *application = plainroot_toolkit_application_create_v1(

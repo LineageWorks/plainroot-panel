@@ -182,7 +182,8 @@ std::string default_config_path() {
 
 bool load_configuration(const std::string &path,
                         PanelConfiguration *configuration,
-                        std::string *error) {
+                        std::string *error,
+                        LayoutDirection default_direction) {
   if (configuration == nullptr || error == nullptr) return false;
   error->clear();
 
@@ -203,6 +204,7 @@ bool load_configuration(const std::string &path,
   for (size_t index = 0; index < panels.size(); ++index) {
     const auto panel_value = panels.at(index);
     PanelDefinition panel;
+    panel.direction = default_direction;
     panel.id = panel_value.get("id").string();
     const std::string panel_path = "panels[" + std::to_string(index + 1) + "]";
     for (size_t key_index = 0; key_index < panel_value.size(); ++key_index) {

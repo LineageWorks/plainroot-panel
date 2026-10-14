@@ -44,7 +44,9 @@ struct PanelConfiguration final {
 std::string default_config_path();
 bool load_configuration(const std::string &path,
                         PanelConfiguration *configuration,
-                        std::string *error);
+                        std::string *error,
+                        LayoutDirection default_direction =
+                            LayoutDirection::kLtr);
 
 }  // namespace plainroot::panel
 
