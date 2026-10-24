@@ -15,6 +15,7 @@ project(
 toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.4.0')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
+core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 
 executable(
   'plainroot-panel',
@@ -24,7 +25,7 @@ executable(
     'src/panel_monitor_selection.cpp',
     'src/panel_placement.cpp',
   ],
-  dependencies: [toolkit_dep, config_dep, i18n_dep],
+  dependencies: [toolkit_dep, config_dep, i18n_dep, core_dep],
   install: true,
 )
 

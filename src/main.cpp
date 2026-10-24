@@ -1,5 +1,6 @@
 #include <plainroot/toolkit/toolkit.h>
 #include <plainroot/i18n/i18n.h>
+#include <plainroot/core/filesystem.hpp>
 
 #include "panel_config.hpp"
 #include "panel_placement.hpp"
@@ -7,9 +8,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -84,18 +85,24 @@ int main(int argc, char **argv) {
     };
     for (const auto &candidate : candidates) {
       if (candidate.empty()) continue;
-      std::error_code filesystem_error;
-      const bool exists = std::filesystem::exists(candidate, filesystem_error);
-      if (filesystem_error) {
+      plainroot::core::filesystem::Metadata metadata;
+      int32_t native_error = 0;
+      const auto stat_result = plainroot::core::filesystem::stat(
+          candidate, metadata, true, &native_error);
+      if (stat_result == PLAINROOT_CORE_FS_NOT_FOUND) continue;
+      if (stat_result != PLAINROOT_CORE_FS_OK) {
+        const auto filesystem_error = std::error_code(
+            native_error, std::generic_category());
+        const auto error_message = native_error != 0
+                                       ? filesystem_error.message()
+                                       : "unable to inspect config path";
         std::fprintf(stderr,
                      "plainroot-panel: unable to inspect config file %s: %s\n",
-                     candidate.c_str(), filesystem_error.message().c_str());
+                     candidate.c_str(), error_message.c_str());
         return 1;
       }
-      if (exists) {
-        config_path = candidate;
-        break;
-      }
+      config_path = candidate;
+      break;
     }
   }
   if (explicit_config || !config_path.empty()) {
