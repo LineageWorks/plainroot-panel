@@ -4,6 +4,7 @@
 #include "tray_strip.hpp"
 #include "tray_icon_lookup.hpp"
 #include "panel_popup.hpp"
+#include "title_tooltip.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -40,10 +41,12 @@ std::string clock_field(unsigned value) {
 struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider,
              StatusNotifierHost *host)
-      : application(app), hyprland(provider), tray_host(host), popup(app) {}
+      : application(app), hyprland(provider), tray_host(host), popup(app),
+        title_tooltip(app) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
+    title_tooltip.close();
     popup.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
@@ -95,6 +98,20 @@ struct BarSurface {
                     }, this);
     tray.set_position(output.x, output.y);
     tray.resize(width);
+    title_tooltip.attach(window, view.title, output.output_id, output.height_logical);
+    if (plainroot_ui_label_set_overflow_tooltip_v1(view.title, 1) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_context_set_overflow_tooltip_callback_v1(context,
+            [](void *data, const plainroot_ui_widget *label, const char *text,
+               uint32_t length, uint32_t pointer_triggered) {
+              auto &tooltip = *static_cast<TitleTooltip *>(data);
+              try {
+                tooltip.request(text == nullptr ? std::string_view{}
+                    : std::string_view(text, length), pointer_triggered != 0,
+                    label != nullptr && pointer_triggered != 0);
+              } catch (...) {
+              }
+            }, &title_tooltip) != PLAINROOT_UI_RESULT_OK)
+      return false;
     const plainroot_toolkit_shortcut_v1 leave_shortcut{
         sizeof(leave_shortcut), "panel.leave-keyboard", nullptr,
         PLAINROOT_TOOLKIT_KEY_ESCAPE, 0, 0,
@@ -125,6 +142,7 @@ struct BarSurface {
           if (surface.width == state->width) return;
           const auto old_width = surface.width;
           surface.width = state->width;
+          surface.title_tooltip.close();
           if (surface.popup.is_open(PanelPopup::Kind::workspace) &&
               (old_width < 600) != (surface.width < 600))
             surface.popup.close();
@@ -175,6 +193,7 @@ struct BarSurface {
     if (!keyboard_active) return;
     keyboard_active = false;
     restore_action_id = 0;
+    title_tooltip.close();
     popup.close();
     (void)plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
         window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE);
@@ -257,6 +276,7 @@ struct BarSurface {
         (next.workspaces != compositor.workspaces ||
          next.active_workspace != compositor.active_workspace))
       popup.close();
+    if (next.active_title != compositor.active_title) title_tooltip.close();
     compositor = next;
     keyboard = snapshot.keyboard_layout;
     if (view.set_compositor_labels(compositor.active_title,
@@ -282,6 +302,7 @@ struct BarSurface {
   }
 
   void show_workspaces(plainroot_ui_widget *anchor) {
+    title_tooltip.close();
     auto workspaces = compositor.workspaces;
     std::vector<PanelPopup::Entry> entries;
     entries.reserve(workspaces.size());
@@ -325,6 +346,7 @@ struct BarSurface {
   plainroot_ui_context *context = nullptr;
   StatusBarView view;
   PanelPopup popup;
+  TitleTooltip title_tooltip;
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
@@ -502,6 +524,7 @@ bool PanelSession::reconcile_outputs() {
   for (const auto &[id, output] : eligible) {
     if (const auto old = surfaces_.find(id); old != surfaces_.end()) {
       old->second->tray.set_position(output.x, output.y);
+      old->second->title_tooltip.set_output_height(output.height_logical);
       continue;
     }
     auto surface = std::make_unique<BarSurface>(application_, &hyprland_, &tray_host_);

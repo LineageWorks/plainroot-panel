@@ -78,6 +78,10 @@ one, and Escape to return to the previous app. Inside a popup, Escape first
 closes that menu. Activating a workspace or tray application also releases
 the bar's keyboard focus.
 
+When the window title is truncated, hover or Tab to it to see the full
+title in a wrapped tooltip. Escape dismisses the tooltip and keeps focus
+on the title.
+
 The keyboard probe runs the complete entry and exit flow in an isolated
 session with a temporary compositor binding:
 
@@ -85,6 +89,12 @@ session with a temporary compositor binding:
       python3 plainroot-panel/tests/keyboard_focus_live_test.py build/plainroot-panel ar
 
 ## Live output and menu checks
+
+The title probe checks hover, keyboard focus, and title changes in the
+isolated session.
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/title_tooltip_live_test.py build/plainroot-panel ar
 
 The hotplug probe runs in an isolated nested Hyprland session:
 

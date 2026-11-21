@@ -12,8 +12,8 @@ project(
   ],
 )
 
-toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.9')
-ui_dep = dependency('plainroot-ui', version: '>= 0.34.3')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.10')
+ui_dep = dependency('plainroot-ui', version: '>= 0.34.4')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
@@ -45,6 +45,7 @@ executable(
     'src/status_notifier_host.cpp',
     'src/tray_icon_lookup.cpp',
     'src/tray_strip.cpp',
+    'src/title_tooltip.cpp',
     'src/upower_provider.cpp',
     'src/workspace_strip.cpp',
   ],

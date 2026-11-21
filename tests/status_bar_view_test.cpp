@@ -37,7 +37,7 @@ bool add_sample(plainroot_ui_context *context, plainroot_ui_widget *group,
       PLAINROOT_UI_RESULT_OK;
 }
 
-bool check_layout(const char *language, bool rtl) {
+bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   using plainroot::panel::PowerActivity;
   using plainroot::panel::StatusBarView;
   const auto context = std::unique_ptr<plainroot_ui_context,
@@ -45,6 +45,16 @@ bool check_layout(const char *language, bool rtl) {
           plainroot::panel::create_status_bar_context(language),
           plainroot_ui_context_destroy);
   StatusBarView view;
+  if (enlarged) {
+    plainroot_ui_theme_v3 theme{};
+    theme.struct_size = sizeof(theme);
+    if (!context || plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_DARK, &theme) !=
+                        PLAINROOT_UI_RESULT_OK)
+      return false;
+    theme.base.base.font_size = 22;
+    if (plainroot_ui_context_set_theme_v3(context.get(), &theme) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
       !set_text(view.title, "Notes · ملاحظات") ||
@@ -83,14 +93,34 @@ bool check_layout(const char *language, bool rtl) {
       return false;
   }
 
-  if (!set_text(view.title,
+  constexpr std::string_view mixed_title =
       "Meeting notes — تقرير عربي عن المستند المفتوح — "
-      "a long English and Arabic title with a long filename and an emoji 📄") ||
-      !layout(1366))
+      "a long English and Arabic title with a long filename and an emoji 📄";
+  if (plainroot_ui_label_set_overflow_tooltip_v1(view.title, 1) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_overflow_tooltip_callback_v1(context.get(),
+          [](void *, const plainroot_ui_widget *, const char *, uint32_t, uint32_t) {},
+          nullptr) != PLAINROOT_UI_RESULT_OK || !layout(1366))
     return false;
+  const auto focus_title = [&] {
+    return plainroot_ui_widget_accessibility_perform_action_v1(
+        view.title, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  };
+  if (!require(focus_title() != PLAINROOT_UI_RESULT_OK,
+               "a fully visible title adds no keyboard stop"))
+    return false;
+  if (!set_text(view.title, mixed_title) || !layout(1366)) return false;
   const float expanded = bounds(view.title).width;
   if (!layout(390)) return false;
   const auto title = bounds(view.title);
+  plainroot_ui_accessibility_info_v1 accessible{};
+  accessible.struct_size = sizeof(accessible);
+  if (!require(focus_title() == PLAINROOT_UI_RESULT_OK,
+               "a truncated title is keyboard reachable") ||
+      !require(plainroot_ui_widget_accessibility_v1(view.title, &accessible) ==
+                   PLAINROOT_UI_RESULT_OK && accessible.name_utf8 != nullptr &&
+               std::string_view(accessible.name_utf8, accessible.name_length) == mixed_title,
+               "a truncated title exposes its complete text in accessibility"))
+    return false;
   return require(title.width > 0 && title.width < expanded &&
                      before(bounds(view.workspaces), title) &&
                      before(title, bounds(view.tray)),
@@ -200,6 +230,7 @@ bool check_power_emission() {
 
 int main() {
   return check_layout("en", false) && check_layout("ar", true) &&
-      check_layout("he", true) && check_workspace_controls() &&
+      check_layout("he", true) && check_layout("en", false, true) &&
+      check_layout("ar", true, true) && check_workspace_controls() &&
       check_power_emission() ? 0 : 1;
 }
