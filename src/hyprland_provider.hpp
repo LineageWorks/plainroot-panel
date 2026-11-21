@@ -3,6 +3,8 @@
 
 #include "compositor_state.hpp"
 
+#include <sys/types.h>
+
 #include <filesystem>
 #include <mutex>
 #include <optional>
@@ -38,6 +40,7 @@ class HyprlandProvider final {
 };
 
 std::filesystem::path hyprland_instance_path();
+bool hyprland_matches_compositor(const std::filesystem::path &instance, pid_t compositor_pid);
 
 }  // namespace plainroot::panel
 

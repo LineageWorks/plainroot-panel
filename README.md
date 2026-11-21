@@ -2,11 +2,13 @@
 
 PlainrootDE's top status bar uses one themed Wayland layer surface on each
 enabled output and reserves 36 logical units of work area. The local
-24-hour clock follows the selected locale. On Hyprland, workspace controls
-show nearby workspaces and switch between them. On compact outputs, the
-active workspace opens the full workspace menu. The focused output shows its
-visible window title, and the end region shows the main keyboard's active
-layout. When UPower is available, the end region also shows battery
+24-hour clock follows the selected locale. Hyprland and compositors that
+expose `ext_workspace_manager_v1` supply nearby workspaces and workspace
+switching. On compact outputs, the active workspace opens the workspace menu
+when switching is available. Hyprland and compositors that expose
+`zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
+also supplies the main keyboard's active layout. Each indicator appears as
+its data becomes available. When UPower is available, the end region shows battery
 level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
@@ -25,6 +27,10 @@ dismiss the popup.
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
 integration. See the desktop status bar roadmap for design decisions and
 verification.
+
+The compositor adapter builds with wayland-protocols 1.39 or later. The
+bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
+(`d783533489e1f75d6886c2ab5c5960090ef268f8`).
 
 ## Configuration
 
@@ -121,9 +127,11 @@ The live compositor-state probe also requires `grim` and Python Pillow:
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/hyprland_live_test.py build/plainroot-panel
 
-The Labwc probe starts a private headless display and session bus.
-With Mesa software Vulkan selected, it checks the fallback bar, clock,
-and tray while Hyprland state and UPower are unavailable.
+The Labwc probe starts two private headless displays on an isolated
+session bus. It checks the bar, clock, and tray with compositor state
+withheld, then enables the protocols and checks workspace switching from
+the keyboard and live active-window titles. It uses Mesa software Vulkan
+and runs without UPower.
 
     VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json MESA_VK_WSI_DEBUG=sw \
       python3 plainroot-panel/tests/compositor_fallback_live_test.py \

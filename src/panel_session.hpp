@@ -7,6 +7,7 @@
 #include "upower_provider.hpp"
 #include "status_notifier_watcher.hpp"
 #include "status_notifier_host.hpp"
+#include "wayland_compositor_provider.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
 
@@ -28,6 +29,9 @@ class PanelSession final {
   bool failed() const { return failed_; }
 
  private:
+  friend struct BarSurface;
+
+  void activate_workspace(const Workspace &workspace);
   bool reconcile_outputs();
   bool update_clock();
   int focus_bar(std::string_view output);
@@ -47,6 +51,8 @@ class PanelSession final {
   unsigned clock_source_ = 0;
   bool failed_ = false;
   HyprlandProvider hyprland_;
+  WaylandCompositorProvider wayland_;
+  bool use_hyprland_ = false;
   UPowerProvider upower_;
   StatusNotifierWatcher tray_watcher_;
   StatusNotifierHost tray_host_;

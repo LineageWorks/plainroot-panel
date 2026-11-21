@@ -1,19 +1,25 @@
 #include "workspace_strip.hpp"
 
 #include <plainroot/i18n/i18n.h>
+#include <plainroot/ui/style.h>
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <span>
 
 namespace plainroot::panel {
 std::string workspace_label(const Workspace &workspace) {
-  if (workspace.id > 0 && workspace.name == std::to_string(workspace.id) &&
-      workspace.id < 1000000) {
+  const auto *begin = workspace.name.data();
+  const auto *end = begin + workspace.name.size();
+  unsigned number = 0;
+  const auto parsed = std::from_chars(begin, end, number);
+  if (parsed.ec == std::errc{} && parsed.ptr == end &&
+      number > 0 && number < 1000000 && workspace.name.front() != '0') {
     std::array<char, 32> text{};
     size_t length = 0;
     if (plainroot_i18n_format_number_for_tag_v1(
-            nullptr, static_cast<double>(workspace.id), 1, 0, 0, 0,
+            nullptr, static_cast<double>(number), 1, 0, 0, 0,
             text.data(), text.size(), &length) == PLAINROOT_I18N_RESULT_OK)
       return {text.data(), length};
   }
@@ -67,7 +73,7 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
               control.show_menu(control.user_data, widget);
               return;
             }
-            if (!control.selected && control.activate != nullptr)
+            if (!control.selected && control.workspace.activatable && control.activate != nullptr)
               control.activate(control.user_data, control.workspace);
           }, control.get());
       if (control->widget == nullptr) return false;
@@ -85,7 +91,15 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
     }
   }
 
+  const bool menu_has_actions = open != nullptr &&
+      std::ranges::any_of(output.workspaces, &Workspace::activatable);
   for (const auto &control : controls_) {
+    const bool enabled = open != nullptr ? menu_has_actions : control->workspace.activatable;
+    if (enabled != control->enabled) {
+      if (plainroot_ui_widget_set_enabled_v1(control->widget, enabled) != PLAINROOT_UI_RESULT_OK)
+        return false;
+      control->enabled = enabled;
+    }
     const bool selected = output.active_workspace &&
         output.active_workspace->id == control->workspace.id;
     if (control->selected == selected) continue;

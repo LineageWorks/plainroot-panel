@@ -28,6 +28,7 @@ class WorkspaceStrip final {
     Activate activate = nullptr;
     void *user_data = nullptr;
     bool selected = false;
+    bool enabled = true;
     ShowMenu show_menu = nullptr;
   };
   std::vector<std::unique_ptr<Control>> controls_;

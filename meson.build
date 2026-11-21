@@ -1,6 +1,6 @@
 project(
   'plainroot-panel',
-  'cpp',
+  ['c', 'cpp'],
   version: '0.1.0',
   license: 'GPL-3.0-or-later',
   license_files: ['LICENSE'],
@@ -22,6 +22,32 @@ glib_dep = dependency('glib-2.0', version: '>= 2.66')
 jansson_dep = dependency('jansson')
 threads_dep = dependency('threads')
 systemd_dep = dependency('libsystemd')
+wayland_dep = dependency('wayland-client', version: '>= 1.22')
+wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.39')
+wayland_scanner = find_program('wayland-scanner')
+
+protocol_sources = []
+protocol_test_headers = []
+foreach name, xml : {
+  'ext-workspace': wayland_protocols_dep.get_variable('pkgdatadir') /
+                   'staging/ext-workspace/ext-workspace-v1.xml',
+  'foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
+}
+  protocol_sources += [
+    custom_target(name + '-client-header',
+      input: xml,
+      output: name + '-client-protocol.h',
+      command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@']),
+    custom_target(name + '-private-code',
+      input: xml,
+      output: name + '-protocol.c',
+      command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@']),
+  ]
+  protocol_test_headers += custom_target(name + '-server-header',
+    input: xml,
+    output: name + '-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+endforeach
 
 configuration_sources = [
   'src/panel_config.cpp',
@@ -31,6 +57,7 @@ configuration_sources = [
 executable(
   'plainroot-panel',
   configuration_sources,
+  protocol_sources,
   [
     'src/main.cpp',
     'src/compositor_state.cpp',
@@ -48,10 +75,11 @@ executable(
     'src/tray_strip.cpp',
     'src/title_tooltip.cpp',
     'src/upower_provider.cpp',
+    'src/wayland_compositor_provider.cpp',
     'src/workspace_strip.cpp',
   ],
   dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
-                 jansson_dep, threads_dep, systemd_dep],
+                 jansson_dep, threads_dep, systemd_dep, wayland_dep],
   install: true,
 )
 
@@ -116,10 +144,20 @@ python = find_program('python3')
 test('Panel Hyprland provider lifecycle', python,
      args: [files('tests/hyprland_provider_test.py'), hyprland_provider_probe])
 
+wayland_compositor_test = executable(
+  'plainroot-panel-wayland-compositor-test',
+  protocol_sources, protocol_test_headers,
+  'tests/wayland_compositor_provider_test.cpp',
+  'src/wayland_compositor_provider.cpp',
+  dependencies: [glib_dep, wayland_dep, dependency('wayland-server', version: '>= 1.22')],
+  include_directories: include_directories('src'),
+)
+test('Panel Wayland compositor capabilities and lifecycle', wayland_compositor_test)
+
 executable(
   'plainroot-panel-title-window',
   'tests/wayland_title_window.cpp',
-  dependencies: [dependency('plainroot-wayland'), dependency('wayland-client')],
+  dependencies: [dependency('plainroot-wayland'), wayland_dep],
 )
 
 upower_probe = executable(
@@ -173,5 +211,5 @@ test('Panel StatusNotifier host lifecycle', dbus_run_session,
 executable(
   'plainroot-panel-virtual-keyboard',
   'tests/virtual_keyboard.cpp',
-  dependencies: [dependency('wayland-client'), dependency('xkbcommon')],
+  dependencies: [wayland_dep, dependency('xkbcommon')],
 )

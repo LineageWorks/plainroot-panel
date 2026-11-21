@@ -40,9 +40,9 @@ std::string clock_field(unsigned value) {
 }  // namespace
 
 struct BarSurface {
-  BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider,
+  BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
-      : application(app), hyprland(provider), tray_host(host), popup(app),
+      : application(app), session(session), tray_host(host), popup(app),
         title_tooltip(app) {}
 
   ~BarSurface() {
@@ -256,6 +256,11 @@ struct BarSurface {
         if (plainroot_ui_widget_accessibility_child_at_v1(group, index, &widget) !=
                 PLAINROOT_UI_RESULT_OK || widget == nullptr)
           continue;
+        plainroot_ui_accessibility_info_v1 info{};
+        info.struct_size = sizeof(info);
+        if (plainroot_ui_widget_accessibility_v1(widget, &info) != PLAINROOT_UI_RESULT_OK ||
+            (info.state & PLAINROOT_UI_WIDGET_STATE_DISABLED) != 0)
+          continue;
         uint64_t candidate_id = 0;
         if (id == 0 ||
             (plainroot_ui_widget_get_accessibility_id_v1(widget, &candidate_id) ==
@@ -308,7 +313,8 @@ struct BarSurface {
     for (const auto &workspace : workspaces) {
       const bool active = compositor.active_workspace &&
           workspace.id == compositor.active_workspace->id;
-      entries.push_back({workspace_label(workspace), active});
+      entries.push_back({.label = workspace_label(workspace), .checked = active,
+                         .enabled = workspace.activatable});
     }
     popup.show(PanelPopup::Kind::workspace, window, anchor, std::move(entries),
         [this, workspaces = std::move(workspaces)](size_t index) {
@@ -317,8 +323,9 @@ struct BarSurface {
   }
 
   void activate_workspace(const Workspace &workspace) {
-    activate_after_keyboard([provider = hyprland, workspace] {
-      provider->activate_workspace(workspace);
+    if (!workspace.activatable) return;
+    activate_after_keyboard([session = session, workspace] {
+      session->activate_workspace(workspace);
     });
   }
 
@@ -339,7 +346,7 @@ struct BarSurface {
   }
 
   plainroot_toolkit_application *application;
-  HyprlandProvider *hyprland;
+  PanelSession *session;
   StatusNotifierHost *tray_host;
   plainroot_toolkit_window *window = nullptr;
   plainroot_ui_context *context = nullptr;
@@ -363,6 +370,9 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
                            const PanelConfiguration &configuration)
     : application_(application), configuration_(configuration),
       hyprland_([](void *data, CompositorState state) {
+        static_cast<PanelSession *>(data)->update_compositor(std::move(state));
+      }, this),
+      wayland_([](void *data, CompositorState state) {
         static_cast<PanelSession *>(data)->update_compositor(std::move(state));
       }, this),
       upower_([](void *data, PowerState state) {
@@ -406,8 +416,11 @@ bool PanelSession::start() {
         return G_SOURCE_REMOVE;
       }, this);
 
+  wayland_.start();
   const auto instance = hyprland_instance_path();
-  if (!instance.empty()) hyprland_.start(instance);
+  use_hyprland_ = hyprland_matches_compositor(instance, wayland_.compositor_pid()) &&
+      hyprland_.start(instance);
+  if (use_hyprland_) wayland_.stop();
   upower_.start();
   tray_watcher_.start();
   control_.start([](void *data, std::string_view output) {
@@ -448,6 +461,13 @@ void PanelSession::update_compositor(CompositorState state) {
   compositor_ = std::move(state);
   for (const auto &[id, surface] : surfaces_)
     surface->set_compositor(compositor_);
+}
+
+void PanelSession::activate_workspace(const Workspace &workspace) {
+  if (use_hyprland_)
+    hyprland_.activate_workspace(workspace);
+  else
+    wayland_.activate_workspace(workspace);
 }
 
 void PanelSession::update_power(PowerState state) {
@@ -519,7 +539,7 @@ bool PanelSession::reconcile_outputs() {
           configuration_, outputs, surfaces_,
           [this](const auto &output) -> std::unique_ptr<BarSurface> {
             auto surface =
-                std::make_unique<BarSurface>(application_, &hyprland_, &tray_host_);
+                std::make_unique<BarSurface>(application_, this, &tray_host_);
             if (!surface->create(output, clock_text_)) return nullptr;
             surface->set_compositor(compositor_);
             surface->set_power(power_);

@@ -13,6 +13,7 @@ namespace plainroot::panel {
 struct Workspace {
   int64_t id = 0;
   std::string name;
+  bool activatable = true;
   bool operator==(const Workspace &) const = default;
 };
 

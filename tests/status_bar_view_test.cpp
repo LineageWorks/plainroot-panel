@@ -183,9 +183,29 @@ bool check_workspace_controls() {
           PLAINROOT_UI_RESULT_OK)
     return false;
   auto *next = child(4);
-  return require(count == 6 && selected(child(3)) && invoke(next) &&
-                     interaction.requested == 5 && !selected(next),
-                 "expanded workspace strip requests a switch and waits for confirmation");
+  if (!require(count == 6 && selected(child(3)) && invoke(next) &&
+                   interaction.requested == 5 && !selected(next),
+               "expanded workspace strip requests a switch and waits for confirmation"))
+    return false;
+
+  output.workspaces[4].activatable = false;
+  interaction.requested = 0;
+  if (!layout(1366) ||
+      !require(!invoke(child(4)) && interaction.requested == 0 &&
+                   selected(child(3)) && invoke(child(5)) && interaction.requested == 6,
+               "a read-only workspace cannot activate and other chips remain usable"))
+    return false;
+
+  for (auto &workspace : output.workspaces) workspace.activatable = false;
+  output.active_workspace = output.workspaces[3];
+  interaction.opened = false;
+  if (!layout(390) ||
+      !require(selected(child(0)) && !invoke(child(0)) && !interaction.opened,
+               "the compact chip still shows the active workspace without an action"))
+    return false;
+  output.workspaces[0].activatable = true;
+  return layout(390) && require(selected(child(0)) && invoke(child(0)) && interaction.opened,
+                               "gaining an activation capability enables the workspace menu");
 }
 
 bool check_power_emission() {

@@ -182,6 +182,18 @@ std::filesystem::path hyprland_instance_path() {
   return std::filesystem::path(runtime) / "hypr" / signature;
 }
 
+bool hyprland_matches_compositor(const std::filesystem::path &instance, pid_t compositor_pid) {
+  if (instance.empty() || compositor_pid <= 0) return false;
+  // A nested compositor can inherit the host's Hyprland signature. Compare
+  // socket peers without waiting for IPC or sending a compositor request.
+  const auto fd = connect_socket(instance / ".socket2.sock", Clock::now());
+  if (!fd) return false;
+  ucred credentials{};
+  socklen_t size = sizeof(credentials);
+  return getsockopt(fd.get(), SOL_SOCKET, SO_PEERCRED, &credentials, &size) == 0 &&
+      credentials.pid == compositor_pid;
+}
+
 HyprlandProvider::HyprlandProvider(Updated callback, void *user_data)
     : callback_(callback), user_data_(user_data) {}
 
