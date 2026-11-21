@@ -82,6 +82,28 @@ def main():
             if output in monitors():
                 hypr("output", "remove", output)
 
+        configuration.write_text('return { monitors = "all" }\n', encoding="utf-8")
+        assert hypr("output", "create", "headless", output).strip() == "ok"
+        process = subprocess.Popen([executable, "--config", configuration])
+        try:
+            for name in (*initial_outputs, output):
+                bar = wait_for(lambda: check_bar(process, name),
+                               f"all-output configuration must map one bar on {name}")
+                assert bar["pid"] == process.pid
+            result = hypr("eval",
+                          f'hl.monitor({{output="{output}", mode="preferred", position="auto", scale=1.5}})')
+            if result.strip() != "ok":
+                result = hypr("keyword", "monitor", f"{output},preferred,auto,1.5")
+            assert result.strip() == "ok", result
+            wait_for(lambda: monitors().get(output, {}).get("scale") == 1.5,
+                     "virtual output did not apply fractional scale")
+            wait_for(lambda: check_bar(process, output),
+                     "fractional scaling changed the 36px reservation")
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
+            hypr("output", "remove", output)
+
     print("Panel output lifecycle passed.")
 
 
