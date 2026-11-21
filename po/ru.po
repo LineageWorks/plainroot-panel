@@ -165,3 +165,59 @@ msgstr "Включить звук на выходе"
 #: src/volume_control.cpp
 msgid "Unmute input"
 msgstr "Включить звук на входе"
+
+#: src/session_menu.cpp
+msgid "System menu"
+msgstr "Системное меню"
+
+#: src/session_menu.cpp
+msgid "Restart"
+msgstr "Перезагрузить"
+
+#: src/session_menu.cpp
+msgid "Restart this computer?"
+msgstr "Перезагрузить этот компьютер?"
+
+#: src/session_menu.cpp
+msgid "Save your work before restarting."
+msgstr "Сохраните свою работу перед перезагрузкой."
+
+#: src/session_menu.cpp
+msgid "Shut down"
+msgstr "Выключить"
+
+#: src/session_menu.cpp
+msgid "Shut down this computer?"
+msgstr "Выключить этот компьютер?"
+
+#: src/session_menu.cpp
+msgid "Save your work before shutting down."
+msgstr "Сохраните свою работу перед выключением."
+
+#: src/session_menu.cpp
+msgid "Log out"
+msgstr "Выйти"
+
+#: src/session_menu.cpp
+msgid "Log out of this session?"
+msgstr "Выйти из этого сеанса?"
+
+#: src/session_menu.cpp
+msgid "Save your work before logging out."
+msgstr "Сохраните свою работу перед выходом."
+
+#: src/session_menu.cpp
+msgid "Lock screen"
+msgstr "Заблокировать экран"
+
+#: src/session_menu.cpp
+msgid "Lock the screen?"
+msgstr "Заблокировать экран?"
+
+#: src/session_menu.cpp
+msgid "Appearance"
+msgstr "Оформление"
+
+#: src/session_menu.cpp
+msgid "Cancel"
+msgstr "Отмена"

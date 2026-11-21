@@ -74,7 +74,7 @@ def probe(build, labwc, state):
             image = screenshot()
             surface = image.getpixel((0, 0))
             return image.getpixel((0, 36)) != surface and len(
-                set(image.crop((image.width - 70, 3, image.width, 33)).getdata())) > 4
+                set(image.crop((image.width - 110, 3, image.width - 44, 33)).getdata())) > 4
 
         def center_pixmap(image):
             return image.crop((image.width // 3, 0, image.width * 2 // 3, 36))
@@ -164,11 +164,12 @@ def probe(build, labwc, state):
                     assert window.wait(timeout=4) == 0
                     wait_for(center_is_clear, "closing the window left a stale title")
                     assert len(set(screenshot().crop(
-                        (image.width - 180, 0, image.width - 70, 36)).getdata())) == 1, (
+                        (image.width - 220, 0, image.width - 110, 36)).getdata())) == 1, (
                         "an unavailable keyboard layout or power indicator was rendered")
                 elif title_support:
                     assert subprocess.run([*run_panel, "--focus"],
-                                          capture_output=True).returncode == 1
+                                          capture_output=True).returncode == 0
+                    keyboard("escape")
                     original = center_pixmap(screenshot()).tobytes()
                     window.stdin.write(b"Panel overflow title " * 16 + b"\n")
                     window.stdin.flush()
@@ -193,11 +194,11 @@ def probe(build, labwc, state):
                     keyboard("tab")
                     assert next_line(window) == "key 15"
                 else:
-                    assert len(set(image.crop((0, 0, image.width - 70, 36)).getdata())) == 1, (
+                    assert len(set(image.crop((0, 0, image.width - 110, 36)).getdata())) == 1, (
                         "an unavailable workspace, title, keyboard, or power indicator was rendered"
                     )
                     assert subprocess.run([*run_panel, "--focus"],
-                                          capture_output=True).returncode == 1
+                                          capture_output=True).returncode == 0
                 wire = (root / "panel.log").read_text()
                 assert ('"ext_workspace_manager_v1"' in wire) == workspace_support
                 assert ('"zwlr_foreign_toplevel_manager_v1"' in wire) == title_support

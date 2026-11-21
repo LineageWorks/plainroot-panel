@@ -165,3 +165,59 @@ msgstr "Stummschaltung der Ausgabe aufheben"
 #: src/volume_control.cpp
 msgid "Unmute input"
 msgstr "Stummschaltung des Eingangs aufheben"
+
+#: src/session_menu.cpp
+msgid "System menu"
+msgstr "Systemmenü"
+
+#: src/session_menu.cpp
+msgid "Restart"
+msgstr "Neu starten"
+
+#: src/session_menu.cpp
+msgid "Restart this computer?"
+msgstr "Diesen Computer neu starten?"
+
+#: src/session_menu.cpp
+msgid "Save your work before restarting."
+msgstr "Speichern Sie Ihre Arbeit vor dem Neustart."
+
+#: src/session_menu.cpp
+msgid "Shut down"
+msgstr "Herunterfahren"
+
+#: src/session_menu.cpp
+msgid "Shut down this computer?"
+msgstr "Diesen Computer herunterfahren?"
+
+#: src/session_menu.cpp
+msgid "Save your work before shutting down."
+msgstr "Speichern Sie Ihre Arbeit vor dem Herunterfahren."
+
+#: src/session_menu.cpp
+msgid "Log out"
+msgstr "Abmelden"
+
+#: src/session_menu.cpp
+msgid "Log out of this session?"
+msgstr "Von dieser Sitzung abmelden?"
+
+#: src/session_menu.cpp
+msgid "Save your work before logging out."
+msgstr "Speichern Sie Ihre Arbeit vor dem Abmelden."
+
+#: src/session_menu.cpp
+msgid "Lock screen"
+msgstr "Bildschirm sperren"
+
+#: src/session_menu.cpp
+msgid "Lock the screen?"
+msgstr "Bildschirm sperren?"
+
+#: src/session_menu.cpp
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+#: src/session_menu.cpp
+msgid "Cancel"
+msgstr "Abbrechen"

@@ -18,6 +18,15 @@ level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
+Below 420 logical units, the tray has a single slot to leave room for the
+clock and system menu.
+
+The three-dot system menu follows the clock. It opens a row of Restart, Shut
+down, Log out, and Lock screen buttons, followed by Appearance. Each session
+action asks for confirmation and initially focuses Cancel. Restart and
+shutdown use systemd-logind, logout exits the current Hyprland instance or
+ends the compositor's logind session, and Lock screen launches `hyprlock`
+from `PATH`.
 
 The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon

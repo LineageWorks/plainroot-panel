@@ -5,6 +5,7 @@
 #include "tray_strip.hpp"
 #include "tray_icon_lookup.hpp"
 #include "panel_popup.hpp"
+#include "session_menu.hpp"
 #include "title_tooltip.hpp"
 #include "volume_control.hpp"
 
@@ -44,13 +45,14 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(app, session->audio_) {}
+        title_tooltip(app), volume(app, session->audio_), session_menu(app) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
     title_tooltip.close();
     popup.close();
     volume.close();
+    session_menu.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
     if (context != nullptr) {
@@ -70,7 +72,24 @@ struct BarSurface {
           try {
             surface.popup.close();
             surface.title_tooltip.close();
+            surface.session_menu.close();
             surface.volume.show(surface.window);
+          } catch (...) {}
+        }, this) ||
+        !session_menu.build(context, view.session_menu, [](void *data, plainroot_ui_widget *) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.popup.close();
+            surface.title_tooltip.close();
+            surface.volume.close();
+            surface.session_menu.show(surface.window);
+          } catch (...) {}
+        }, [](void *data, SessionAction action) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.activate_after_keyboard([session = surface.session, action] {
+              session->session_actions_.run(action, session->compositor_pid_);
+            });
           } catch (...) {}
         }, this))
       return false;
@@ -162,6 +181,7 @@ struct BarSurface {
               plainroot_toolkit_window_request_redraw(surface.window);
             surface.popup.reposition_after_layout();
             surface.volume.reposition_after_layout();
+            surface.session_menu.reposition_after_layout();
           } catch (...) {
           }
         }, this) == PLAINROOT_TOOLKIT_RESULT_OK;
@@ -176,6 +196,7 @@ struct BarSurface {
     if (keyboard_active) return true;
     popup.close();
     volume.close();
+    session_menu.close();
     if (plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
             window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_EXCLUSIVE) !=
         PLAINROOT_TOOLKIT_RESULT_OK)
@@ -208,6 +229,7 @@ struct BarSurface {
     title_tooltip.close();
     popup.close();
     volume.close();
+    session_menu.close();
     (void)plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
         window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE);
   }
@@ -242,6 +264,7 @@ struct BarSurface {
     if (!focused) {
       const auto *anchor = popup.anchor();
       if (anchor == nullptr) anchor = volume.anchor();
+      if (anchor == nullptr) anchor = session_menu.anchor();
       if (anchor != nullptr)
         (void)plainroot_ui_widget_get_accessibility_id_v1(anchor, &restore_action_id);
       else
@@ -289,14 +312,18 @@ struct BarSurface {
       }
     }
     uint64_t title_id = 0;
-    if (id != 0 &&
-        (plainroot_ui_widget_get_accessibility_id_v1(view.title, &title_id) !=
-             PLAINROOT_UI_RESULT_OK || title_id != id))
-      return nullptr;
     uint32_t needs_tooltip = 0;
-    return plainroot_ui_label_get_overflow_tooltip_needed_v1(
-               view.title, &needs_tooltip) == PLAINROOT_UI_RESULT_OK && needs_tooltip
-        ? view.title : nullptr;
+    if ((id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(view.title, &title_id) ==
+                      PLAINROOT_UI_RESULT_OK && title_id == id)) &&
+        plainroot_ui_label_get_overflow_tooltip_needed_v1(view.title, &needs_tooltip) ==
+            PLAINROOT_UI_RESULT_OK && needs_tooltip)
+      return view.title;
+    auto *button = session_menu.button();
+    uint64_t button_id = 0;
+    if (id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(button, &button_id) ==
+                      PLAINROOT_UI_RESULT_OK && button_id == id))
+      return button;
+    return nullptr;
   }
 
   void set_compositor(const CompositorState &snapshot) {
@@ -337,6 +364,7 @@ struct BarSurface {
 
   void show_workspaces(plainroot_ui_widget *anchor) {
     title_tooltip.close();
+    session_menu.close();
     auto workspaces = compositor.workspaces;
     std::vector<PanelPopup::Entry> entries;
     entries.reserve(workspaces.size());
@@ -391,6 +419,7 @@ struct BarSurface {
   PanelPopup popup;
   TitleTooltip title_tooltip;
   VolumeControl volume;
+  SessionMenu session_menu;
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
@@ -458,8 +487,9 @@ bool PanelSession::start() {
       }, this);
 
   wayland_.start();
+  compositor_pid_ = wayland_.compositor_pid();
   const auto instance = hyprland_instance_path();
-  use_hyprland_ = hyprland_matches_compositor(instance, wayland_.compositor_pid()) &&
+  use_hyprland_ = hyprland_matches_compositor(instance, compositor_pid_) &&
       hyprland_.start(instance);
   if (use_hyprland_) wayland_.stop();
   upower_.start();

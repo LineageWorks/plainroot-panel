@@ -5,6 +5,7 @@
 #include "panel_config.hpp"
 #include "panel_control.hpp"
 #include "hyprland_provider.hpp"
+#include "session_actions.hpp"
 #include "upower_provider.hpp"
 #include "status_notifier_watcher.hpp"
 #include "status_notifier_host.hpp"
@@ -56,6 +57,8 @@ class PanelSession final {
   HyprlandProvider hyprland_;
   WaylandCompositorProvider wayland_;
   bool use_hyprland_ = false;
+  pid_t compositor_pid_ = 0;
+  SessionActions session_actions_;
   UPowerProvider upower_;
   AudioVolumeProvider audio_;
   StatusNotifierWatcher tray_watcher_;

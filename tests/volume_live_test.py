@@ -81,7 +81,7 @@ set-default-source panel_input_a
 
             def activate_panel():
                 subprocess.run([*run_panel, "--focus", output], env=panel_env, check=True)
-                keyboard("shift-tab", "enter")
+                keyboard("shift-tab", "shift-tab", "enter")
 
             def bar_exists():
                 levels = json.loads(hypr("-j", "layers"))[output]["levels"]

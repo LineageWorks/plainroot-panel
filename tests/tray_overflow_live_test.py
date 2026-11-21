@@ -26,7 +26,7 @@ def main():
     monitor = json.loads(hypr("-j", "monitors"))[0]
     output, width, height = monitor["name"], monitor["width"], monitor["height"]
     rtl = locale in ("ar", "he")
-    capacity = 2 if width < 600 else 3 if width < 1000 else 6
+    capacity = 1 if width < 420 else 2 if width < 600 else 3 if width < 1000 else 6
     run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
                  build / "plainroot-panel"]
     trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-wayland.log"
@@ -64,6 +64,7 @@ def main():
 
     try:
         wait_for(has_host, "the panel tray host did not register")
+        empty = screenshot(output)
         for _ in range(capacity + 1):
             fixture = subprocess.Popen(
                 [build / "plainroot-panel-tray-item-fixture", "kde"],
@@ -72,10 +73,20 @@ def main():
             assert next_line(fixture) == "ready"
         wait_for(lambda: property_value(KDE, "RegisteredStatusNotifierItems").count("/FixtureItem") ==
                  capacity + 1, "the watcher did not enumerate all tray items")
-        centers = wait_for(
-            lambda: (xs := rendered_icon_centers()) and len(xs) == capacity - 1 and xs,
-            "the tray did not reserve space for its overflow button")
-        x = centers[0] - 48 if rtl else centers[-1] + 48
+        if capacity > 1:
+            centers = wait_for(
+                lambda: (xs := rendered_icon_centers()) and len(xs) == capacity - 1 and xs,
+                "the tray did not reserve space for its overflow button")
+            x = centers[0] - 48 if rtl else centers[-1] + 48
+        else:
+            def overflow_position():
+                image = screenshot(output)
+                x_range = range(90, 220) if rtl else range(width - 220, width - 90)
+                matching = [x for x in x_range if image.getpixel((x, 18)) != empty.getpixel((x, 18))]
+                if matching and not rendered_icon_centers():
+                    return (matching[0] + matching[-1]) // 2
+
+            x = wait_for(overflow_position, "the compact tray did not render its overflow button")
 
         def below_bar():
             image = screenshot(output)
@@ -90,7 +101,7 @@ def main():
             subprocess.run([*run_panel, "--focus", output], check=True)
             wait_for(lambda: screenshot(output).crop((0, 0, width, 36)).tobytes() != before_focus,
                      "the bar did not show keyboard focus")
-            key("shift-tab", "enter")
+            key("shift-tab", "shift-tab", "enter")
         else:
             subprocess.run([pointer, str(x), "18", str(width), str(height)], check=True)
         wait_for(lambda: below_bar() != baseline, "tray overflow did not map a popup")

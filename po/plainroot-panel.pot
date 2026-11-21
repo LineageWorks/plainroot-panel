@@ -195,3 +195,59 @@ msgstr ""
 #: src/volume_control.cpp
 msgid "Unmute input"
 msgstr ""
+
+#: src/session_menu.cpp:36
+msgid "Restart"
+msgstr ""
+
+#: src/session_menu.cpp:36
+msgid "Restart this computer?"
+msgstr ""
+
+#: src/session_menu.cpp:36
+msgid "Save your work before restarting."
+msgstr ""
+
+#: src/session_menu.cpp:38
+msgid "Shut down"
+msgstr ""
+
+#: src/session_menu.cpp:38
+msgid "Shut down this computer?"
+msgstr ""
+
+#: src/session_menu.cpp:39
+msgid "Save your work before shutting down."
+msgstr ""
+
+#: src/session_menu.cpp:41
+msgid "Log out"
+msgstr ""
+
+#: src/session_menu.cpp:41
+msgid "Log out of this session?"
+msgstr ""
+
+#: src/session_menu.cpp:42
+msgid "Save your work before logging out."
+msgstr ""
+
+#: src/session_menu.cpp:44
+msgid "Lock screen"
+msgstr ""
+
+#: src/session_menu.cpp:44
+msgid "Lock the screen?"
+msgstr ""
+
+#: src/session_menu.cpp:46
+msgid "Appearance"
+msgstr ""
+
+#: src/session_menu.cpp:150
+msgid "System menu"
+msgstr ""
+
+#: src/session_menu.cpp:288
+msgid "Cancel"
+msgstr ""

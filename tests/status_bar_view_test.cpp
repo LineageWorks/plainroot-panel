@@ -1,6 +1,8 @@
 #include "status_bar_view.hpp"
 #include "workspace_strip.hpp"
 
+#include <plainroot/ui/style.h>
+
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -62,15 +64,25 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                    set_text(view.keyboard_layout, "EN") &&
                    add_sample(context.get(), view.workspaces, "1  2  3") &&
                    add_sample(context.get(), view.tray, "Mail") &&
-                   add_sample(context.get(), view.tray, "Sync") &&
                    add_sample(context.get(), view.volume, "Vol"),
                "status bar sample content builds"))
+    return false;
+  auto *second_tray_item = plainroot_ui_label_create_v1(
+      context.get(), "Sync", 4, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  if (plainroot_ui_widget_add_child_v1(view.tray, second_tray_item) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  auto *menu = plainroot_ui_button_create_v1(context.get(), "", 0, 0, nullptr, nullptr);
+  if (plainroot_ui_widget_set_minimum_size_v1(menu, 36, 0) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_style_classes_v1(menu, "panel-action-icon", 17) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_add_child_v1(view.session_menu, menu) != PLAINROOT_UI_RESULT_OK)
     return false;
   for (auto *indicator : {view.tray, view.keyboard_layout})
     if (plainroot_ui_widget_set_visible_v1(indicator, true) != PLAINROOT_UI_RESULT_OK)
       return false;
 
   const auto layout = [&](float width) {
+    if (plainroot_ui_widget_set_visible_v1(second_tray_item, width >= 420) != PLAINROOT_UI_RESULT_OK)
+      return false;
     const plainroot_ui_rect_v1 rect{sizeof(rect), 0, 0, width, 36};
     const auto result = plainroot_ui_context_layout_v1(context.get(), &rect);
     if (result == PLAINROOT_UI_RESULT_OK) return true;
@@ -102,7 +114,8 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                      before(bounds(view.tray), bounds(view.volume)) &&
                      before(bounds(view.volume), bounds(view.power)) &&
                      before(bounds(view.power), bounds(view.keyboard_layout)) &&
-                     before(bounds(view.keyboard_layout), bounds(view.clock)),
+                     before(bounds(view.keyboard_layout), bounds(view.clock)) &&
+                     before(bounds(view.clock), bounds(view.session_menu)),
                  "status bar keeps all indicators in fixed logical order"))
       return false;
   }

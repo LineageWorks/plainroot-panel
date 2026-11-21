@@ -100,7 +100,7 @@ def main():
 
         subprocess.run([*run_panel, "--focus", output], check=True)
         wait_for(lambda: zone(not rtl) != original, "the named output did not take focus")
-        key("shift-tab", "enter")
+        key("shift-tab", "shift-tab", "enter")
         assert next_line(tray).startswith("Activate ")
         previous_app_receives_tab(previous, previous_address)
 

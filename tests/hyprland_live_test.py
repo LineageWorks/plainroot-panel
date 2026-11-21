@@ -73,7 +73,8 @@ def main():
         return region(screenshot(output), 0.29, 0.71)
 
     def keyboard_area():
-        return region(screenshot(output), 0.86, 0.96)
+        image = screenshot(output)
+        return image.crop((image.width - 145, 5, image.width - 78, 31))
 
     try:
         wait_for(lambda: any(layer.get("pid") == panel.pid for layer in
@@ -81,7 +82,8 @@ def main():
                  "status bar did not map")
         wait_for(lambda: (image := screenshot(output)) and
                  foreground(region(image, 0.29, 0.71)) < 25 and
-                 foreground(region(image, 0.96, 1.0)) >= 20, "initial bar did not settle")
+                 foreground(image.crop((image.width - 100, 5, image.width - 48, 31))) >= 20,
+                 "initial bar did not settle")
 
         select_workspace(start_workspace + 1)
         window = subprocess.Popen([build / "plainroot-panel-title-window"],

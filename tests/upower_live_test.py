@@ -33,12 +33,12 @@ def main():
 
     def power_region():
         image = screenshot(output)
-        left, right = (45, 154) if rtl else (image.width - 154, image.width - 45)
+        left, right = (85, 194) if rtl else (image.width - 194, image.width - 85)
         return image.crop((left, 10, right, 26)).tobytes()
 
     def clock_ready():
         image = screenshot(output)
-        left = 0 if rtl else image.width - 45
+        left = 48 if rtl else image.width - 93
         return foreground(image.crop((left, 5, left + 45, 31))) >= 20
 
     def changed(previous, action):

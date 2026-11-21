@@ -165,3 +165,59 @@ msgstr "ביטול השתקת הפלט"
 #: src/volume_control.cpp
 msgid "Unmute input"
 msgstr "ביטול השתקת הקלט"
+
+#: src/session_menu.cpp
+msgid "System menu"
+msgstr "תפריט המערכת"
+
+#: src/session_menu.cpp
+msgid "Restart"
+msgstr "הפעלה מחדש"
+
+#: src/session_menu.cpp
+msgid "Restart this computer?"
+msgstr "להפעיל מחדש את המחשב?"
+
+#: src/session_menu.cpp
+msgid "Save your work before restarting."
+msgstr "יש לשמור את העבודה לפני ההפעלה מחדש."
+
+#: src/session_menu.cpp
+msgid "Shut down"
+msgstr "כיבוי"
+
+#: src/session_menu.cpp
+msgid "Shut down this computer?"
+msgstr "לכבות את המחשב?"
+
+#: src/session_menu.cpp
+msgid "Save your work before shutting down."
+msgstr "יש לשמור את העבודה לפני הכיבוי."
+
+#: src/session_menu.cpp
+msgid "Log out"
+msgstr "יציאה"
+
+#: src/session_menu.cpp
+msgid "Log out of this session?"
+msgstr "לצאת מההפעלה הנוכחית?"
+
+#: src/session_menu.cpp
+msgid "Save your work before logging out."
+msgstr "יש לשמור את העבודה לפני היציאה."
+
+#: src/session_menu.cpp
+msgid "Lock screen"
+msgstr "נעילת המסך"
+
+#: src/session_menu.cpp
+msgid "Lock the screen?"
+msgstr "לנעול את המסך?"
+
+#: src/session_menu.cpp
+msgid "Appearance"
+msgstr "מראה"
+
+#: src/session_menu.cpp
+msgid "Cancel"
+msgstr "ביטול"

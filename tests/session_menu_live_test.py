@@ -1,0 +1,159 @@
+"""Exercise the system menu with an isolated compositor and mock session actions."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+from hyprland_live_test import hypr, screenshot, wait_for
+
+
+def main():
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit("Usage: session_menu_live_test.py PANEL_BUILD LOCALE [THEME_JSON]")
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime or runtime != os.environ.get("PLAINROOT_DEBUG_SESSION_RUNTIME_DIR"):
+        raise SystemExit("Run this probe inside an isolated PlainrootDE debug session.")
+
+    build, locale = Path(sys.argv[1]).resolve(), sys.argv[2]
+    source = Path(__file__).resolve().parents[1]
+    monitor = json.loads(hypr("-j", "monitors"))[0]
+    output = monitor["name"]
+    rtl = locale in ("ar", "he")
+    run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
+                 build / "plainroot-panel"]
+    if len(sys.argv) == 4:
+        from theme_live_test import select
+        bundle = json.loads(Path(sys.argv[3]).read_text())
+        bundle["id"] = "generated:panel-session-menu-test"
+        directory = Path(os.environ["XDG_DATA_HOME"]) / "plainroot/appearance/themes"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / f"{bundle['id']}.json").write_text(json.dumps(bundle))
+        select("ActiveTheme", bundle["id"])
+
+    with tempfile.TemporaryDirectory(prefix="plainroot-session-menu-") as directory:
+        root = Path(directory)
+        actions = root / "actions"
+        actions.touch()
+        for command in ("hyprctl", "hyprlock", "plainroot-appearance"):
+            stub = root / command
+            stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "{command} $*" >> "$ACTION_LOG"\n')
+            stub.chmod(0o700)
+        env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"],
+               "PATH": f"{root}:{os.environ['PATH']}", "ACTION_LOG": str(actions),
+               "PULSE_SERVER": f"unix:{root / 'unavailable-pulse'}"}
+
+        with (root / "power").open("w+") as power_log, (root / "panel").open("w+") as panel_log:
+            service = subprocess.Popen([build / "plainroot-panel-session-action-fixture"],
+                                       stdout=power_log, env=env)
+            panel = None
+            try:
+                def power_actions():
+                    return (root / "power").read_text().splitlines()[1:]
+
+                def app_actions():
+                    return actions.read_text().splitlines()
+
+                wait_for(lambda: (root / "power").read_text() == "ready\n",
+                         "the private logind service did not register")
+                panel = subprocess.Popen([*run_panel, "--config", source / "examples/config.lua"],
+                                         env=env, stderr=panel_log)
+                hypr("dismissnotify")
+
+                def key(*keys):
+                    subprocess.run([build / "plainroot-panel-virtual-keyboard", *keys], check=True)
+
+                def pixels(y1=37, y2=300):
+                    image = screenshot(output)
+                    return image.crop((0, y1, image.width, y2)).tobytes()
+
+                wait_for(lambda: any(layer.get("pid") == panel.pid for layer in
+                         json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
+                         "the status bar did not map")
+                closed = pixels()
+                lower = pixels(175, 280)
+
+                def open_menu():
+                    subprocess.run([*run_panel, "--focus", output], env=env, check=True)
+                    key("shift-tab", "enter")
+                    wait_for(lambda: pixels() != closed, "the system menu did not render")
+
+                def select_action(index):
+                    key(*(["tab"] * index), "enter")
+                    wait_for(lambda: pixels(175, 280) != lower,
+                             f"confirmation {index} did not render")
+                    assert not power_actions() and not app_actions()
+
+                # Each confirmation defaults to Cancel. Escape also closes
+                # the popup without invoking a session action.
+                for index in range(4):
+                    open_menu()
+                    select_action(index)
+                    key("enter")
+                    wait_for(lambda: pixels(175, 280) == lower and pixels() != closed,
+                             f"Cancel did not restore the system menu for action {index}")
+                    key("escape")
+                    wait_for(lambda: pixels() == closed, "Escape did not close the system menu")
+                    key("escape")
+                assert not power_actions() and not app_actions()
+
+                open_menu()
+                select_action(3)
+                key("escape")
+                wait_for(lambda: pixels() == closed, "Escape did not dismiss the confirmation")
+                key("escape")
+                assert not power_actions() and not app_actions()
+
+                # Pointer activation starts the same keyboard-navigable popup.
+                image = screenshot(output)
+                width, height = image.size
+                pointer = build.parent / "plainroot-editor/plainroot-editor-virtual-pointer"
+                def click(x, y):
+                    subprocess.run([pointer, str(x), str(y), str(width), str(height)],
+                                   check=True)
+
+                if pointer.is_file():
+                    click(26 if rtl else width - 26, 18)
+                    wait_for(lambda: pixels() != closed, "pointer did not open the system menu")
+                    click(width // 2, 325)
+                    wait_for(lambda: pixels() == closed, "click-away did not dismiss the menu")
+
+                def confirm(index):
+                    open_menu()
+                    key(*(["tab"] * index), "enter")
+                    wait_for(lambda: pixels(175, 280) != lower,
+                             f"confirmation {index} did not reopen")
+                    key("tab", "enter")
+                    wait_for(lambda: pixels() == closed, "confirmed action left its popup open")
+
+                confirm(0)
+                wait_for(lambda: power_actions() == ["Reboot"], "Restart did not request Reboot")
+                confirm(1)
+                wait_for(lambda: power_actions() == ["Reboot", "PowerOff"],
+                         "Shut down did not request PowerOff")
+                confirm(2)
+                signature = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+                logout = f"hyprctl --instance {signature} eval hl.dispatch(hl.dsp.exit())"
+                wait_for(lambda: app_actions() == [logout], "Log out did not target this compositor")
+                confirm(3)
+                wait_for(lambda: app_actions() == [logout, "hyprlock "], "Lock did not launch Hyprlock")
+                open_menu()
+                key("tab", "tab", "tab", "tab", "enter")
+                wait_for(lambda: app_actions() == [logout, "hyprlock ", "plainroot-appearance "],
+                         "Appearance did not launch directly")
+                wait_for(lambda: pixels() == closed, "Appearance left the system menu open")
+                assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
+                print(f"{locale} {width}×{height}: all four confirmations and Appearance passed.")
+            finally:
+                for process in (panel, service):
+                    if process is not None and process.poll() is None:
+                        process.terminate()
+                        process.wait(timeout=5)
+                sys.stderr.write((root / "panel").read_text())
+
+
+if __name__ == "__main__":
+    main()

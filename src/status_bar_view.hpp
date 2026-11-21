@@ -19,6 +19,7 @@ struct StatusBarView final {
   plainroot_ui_widget *power = nullptr;
   plainroot_ui_widget *keyboard_layout = nullptr;
   plainroot_ui_widget *clock = nullptr;
+  plainroot_ui_widget *session_menu = nullptr;
 
   bool build(plainroot_ui_context *context, std::string_view clock_text);
   bool set_compositor_labels(std::string_view window_title,

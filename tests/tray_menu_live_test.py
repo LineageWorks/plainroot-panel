@@ -27,7 +27,7 @@ def main():
     monitor = json.loads(hypr("-j", "monitors"))[0]
     output = monitor["name"]
     width, height = screenshot(output).size
-    capacity = 2 if width < 600 else 3 if width < 1000 else 6
+    capacity = 1 if width < 420 else 2 if width < 600 else 3 if width < 1000 else 6
     run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
                  build / "plainroot-panel"]
     panel = subprocess.Popen([*run_panel, "--config", source / "examples/config.lua"])
@@ -63,13 +63,20 @@ def main():
             for _ in range(capacity):
                 fixture("kde")
         item = fixture("native-menu-only" if mode == "--overflow" else "native-menu")
-        icon_x = wait_for(tray_icon_x, "the panel did not render a tray item")
+        icon_x = None
+        if overflow and capacity == 1:
+            wait_for(lambda: property_value(KDE, "RegisteredStatusNotifierItems").count("/FixtureItem")
+                     == capacity + 1, "the compact tray did not receive its items")
+        else:
+            icon_x = wait_for(tray_icon_x, "the panel did not render a tray item")
         hypr("dismissnotify")
         baseline = menu_pixels()
         root_bottom = menu_pixels(171, 216)
         if pointer is None:
-            subprocess.run([*run_panel, "--focus", output], check=True)
-            key("shift-tab")
+            wait_for(lambda: subprocess.run([*run_panel, "--focus", output],
+                                            capture_output=True).returncode == 0,
+                     "the bar was not ready for keyboard focus")
+            key("shift-tab", "shift-tab")
         if overflow:
             key("enter")
             wait_for(lambda: menu_pixels() != baseline, "More did not open")

@@ -66,7 +66,7 @@ void TrayStrip::resize(uint32_t width) {
 }
 
 void TrayStrip::refresh() {
-  const size_t capacity = width_ < 600 ? 2 : (width_ < 1000 ? 3 : 6);
+  const size_t capacity = width_ < 420 ? 1 : width_ < 600 ? 2 : width_ < 1000 ? 3 : 6;
   const bool overflow = items_.size() > capacity;
   const size_t end = overflow ? capacity - 1 : items_.size();
   if (visible_count_ != end && popup_->is_open(PanelPopup::Kind::tray))

@@ -73,7 +73,7 @@ def main():
         background = image.getpixel((image.width // 2, 0))
         if max(abs(a - b) for a, b in zip(background, surface)) > 3:
             return None
-        left = 0 if rtl else image.width - 40
+        left = 52 if rtl else image.width - 92
         rows = [y for y in range(36) if any(
             max(abs(a - b) for a, b in zip(image.getpixel((x, y)), background)) > 48
             for x in range(left, left + 40))]

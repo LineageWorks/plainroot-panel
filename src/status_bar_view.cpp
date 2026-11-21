@@ -89,6 +89,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   workspaces = group();
   tray = group();
   volume = group();
+  session_menu = group();
   auto *end_indicators = group();
   title = make_label(context, {});
   power = power_indicator_.build(context);
@@ -98,6 +99,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   const std::string_view time_name = _("Local time");
   constexpr std::string_view stylesheet = R"(
     .panel-volume { padding: 0px; border-radius: 18px; }
+    .panel-action-icon { padding: 0px; border-radius: 18px; }
     @media (max-width: 599px) {
       .panel-bar { gap: var(--plainroot-space-1); }
       .panel-indicators { gap: var(--plainroot-space-1); }
@@ -111,6 +113,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
          add(start, workspaces) && add(center, title) &&
          add(end_indicators, tray) && add(end_indicators, volume) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
+         add(end_indicators, session_menu) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&
          add(row, end) && add(root, row) &&
          plainroot_ui_widget_set_visible_v1(tray, false) == PLAINROOT_UI_RESULT_OK &&

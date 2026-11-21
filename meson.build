@@ -69,6 +69,8 @@ executable(
     'src/panel_control.cpp',
     'src/panel_popup.cpp',
     'src/power_indicator.cpp',
+    'src/session_actions.cpp',
+    'src/session_menu.cpp',
     'src/status_bar_view.cpp',
     'src/status_notifier_watcher.cpp',
     'src/status_notifier_host.cpp',
@@ -172,6 +174,11 @@ upower_probe = executable(
 upower_fixture = executable(
   'plainroot-panel-upower-fixture',
   'tests/upower_fixture.cpp',
+  dependencies: [systemd_dep],
+)
+executable(
+  'plainroot-panel-session-action-fixture',
+  'tests/session_action_fixture.cpp',
   dependencies: [systemd_dep],
 )
 dbus_run_session = find_program('dbus-run-session')
