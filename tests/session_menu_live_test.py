@@ -38,7 +38,8 @@ def main():
         root = Path(directory)
         actions = root / "actions"
         actions.touch()
-        for command in ("hyprctl", "hyprlock", "plainroot-appearance"):
+        shortcuts = ("plainroot-appearance", "plainroot-system-monitor", "plainroot-about")
+        for command in ("hyprctl", "hyprlock", *shortcuts):
             stub = root / command
             stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "{command} $*" >> "$ACTION_LOG"\n')
             stub.chmod(0o700)
@@ -74,34 +75,33 @@ def main():
                          json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
                          "the status bar did not map")
                 closed = pixels()
-                lower = pixels(175, 280)
 
                 def open_menu():
                     subprocess.run([*run_panel, "--focus", output], env=env, check=True)
                     key("shift-tab", "enter")
                     wait_for(lambda: pixels() != closed, "the system menu did not render")
+                    return pixels(175, 270)
 
-                def select_action(index):
+                def select_action(index, card):
                     key(*(["tab"] * index), "enter")
-                    wait_for(lambda: pixels(175, 280) != lower,
+                    wait_for(lambda: pixels(175, 270) != card,
                              f"confirmation {index} did not render")
-                    assert not power_actions() and not app_actions()
 
                 # Each confirmation defaults to Cancel. Escape also closes
                 # the popup without invoking a session action.
                 for index in range(4):
-                    open_menu()
-                    select_action(index)
+                    card = open_menu()
+                    select_action(index, card)
+                    assert not power_actions() and not app_actions()
                     key("enter")
-                    wait_for(lambda: pixels(175, 280) == lower and pixels() != closed,
+                    wait_for(lambda: pixels(175, 270) == card and pixels() != closed,
                              f"Cancel did not restore the system menu for action {index}")
                     key("escape")
                     wait_for(lambda: pixels() == closed, "Escape did not close the system menu")
                     key("escape")
                 assert not power_actions() and not app_actions()
 
-                open_menu()
-                select_action(3)
+                select_action(3, open_menu())
                 key("escape")
                 wait_for(lambda: pixels() == closed, "Escape did not dismiss the confirmation")
                 key("escape")
@@ -122,10 +122,7 @@ def main():
                     wait_for(lambda: pixels() == closed, "click-away did not dismiss the menu")
 
                 def confirm(index):
-                    open_menu()
-                    key(*(["tab"] * index), "enter")
-                    wait_for(lambda: pixels(175, 280) != lower,
-                             f"confirmation {index} did not reopen")
+                    select_action(index, open_menu())
                     key("tab", "enter")
                     wait_for(lambda: pixels() == closed, "confirmed action left its popup open")
 
@@ -140,13 +137,15 @@ def main():
                 wait_for(lambda: app_actions() == [logout], "Log out did not target this compositor")
                 confirm(3)
                 wait_for(lambda: app_actions() == [logout, "hyprlock "], "Lock did not launch Hyprlock")
-                open_menu()
-                key("tab", "tab", "tab", "tab", "enter")
-                wait_for(lambda: app_actions() == [logout, "hyprlock ", "plainroot-appearance "],
-                         "Appearance did not launch directly")
-                wait_for(lambda: pixels() == closed, "Appearance left the system menu open")
+                expected = [logout, "hyprlock "]
+                for index, shortcut in enumerate(shortcuts, start=4):
+                    open_menu()
+                    key(*(["tab"] * index), "enter")
+                    expected.append(f"{shortcut} ")
+                    wait_for(lambda: app_actions() == expected, f"{shortcut} did not launch directly")
+                    wait_for(lambda: pixels() == closed, f"{shortcut} left the system menu open")
                 assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
-                print(f"{locale} {width}×{height}: all four confirmations and Appearance passed.")
+                print(f"{locale} {width}×{height}: all four confirmations and three shortcuts passed.")
             finally:
                 for process in (panel, service):
                     if process is not None and process.poll() is None:

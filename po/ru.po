@@ -221,3 +221,11 @@ msgstr "Оформление"
 #: src/session_menu.cpp
 msgid "Cancel"
 msgstr "Отмена"
+
+#: src/session_menu.cpp
+msgid "System Monitor"
+msgstr "Системный монитор"
+
+#: src/session_menu.cpp
+msgid "About"
+msgstr "О системе"

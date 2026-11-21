@@ -221,3 +221,11 @@ msgstr "المظهر"
 #: src/session_menu.cpp
 msgid "Cancel"
 msgstr "إلغاء"
+
+#: src/session_menu.cpp
+msgid "System Monitor"
+msgstr "مراقب النظام"
+
+#: src/session_menu.cpp
+msgid "About"
+msgstr "حول النظام"

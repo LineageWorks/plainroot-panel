@@ -17,8 +17,7 @@ namespace plainroot::panel {
 namespace {
 
 constexpr uint32_t menu_width = 320;
-constexpr uint32_t menu_height = 128;
-constexpr uint32_t dialog_height = 224;
+constexpr uint32_t menu_height = 240;
 
 const char *_(const char *message) {
   return plainroot_i18n_gettext_v1("plainroot-panel", message);
@@ -44,6 +43,10 @@ ActionText action_text(SessionAction action) {
       return {_("Lock screen"), _("Lock the screen?"), {}};
     case SessionAction::appearance:
       return {_("Appearance"), {}, {}};
+    case SessionAction::system_monitor:
+      return {_("System Monitor"), {}, {}};
+    case SessionAction::about:
+      return {_("About"), {}, {}};
   }
   return {};
 }
@@ -72,12 +75,15 @@ bool style_icon(plainroot_ui_widget *button, std::string_view name, float width,
 }
 
 int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action,
-              const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) {
+              const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands,
+              bool leading = false) {
   using namespace plainroot::render;
   constexpr float size = 24;
   if (bounds.width < size || bounds.height < size) return 1;
   Canvas2D canvas(commands, {bounds.x, bounds.y, bounds.width, bounds.height});
-  const float x = bounds.x + (bounds.width - size) / 2;
+  constexpr float inset = 12;
+  const float start = rtl() ? bounds.width - size - inset : inset;
+  const float x = bounds.x + (leading ? start : (bounds.width - size) / 2);
   const float y = bounds.y + (bounds.height - size) / 2;
   float rgba[4]{};
   plainroot_ui_context_theme_color_v5(context, PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
@@ -121,6 +127,24 @@ int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action
       canvas.fill_rect({x + 5, y + 10, 14, 11}, color, 2);
       break;
     case SessionAction::appearance:
+      path.move_to(point(12, 3)).cubic_to(point(7, 3), point(3, 7), point(3, 12))
+          .cubic_to(point(3, 17), point(7, 21), point(12, 21))
+          .cubic_to(point(15, 21), point(14, 18), point(14, 17))
+          .cubic_to(point(14, 15), point(16, 15), point(18, 15))
+          .cubic_to(point(23, 15), point(21, 3), point(12, 3)).close();
+      canvas.stroke_path(path, color, 1.6F);
+      for (const auto swatch : {point(6, 11), point(8, 7), point(13, 6), point(17, 9)})
+        canvas.fill_ellipse({swatch.x, swatch.y, 2.5F, 2.5F}, color);
+      break;
+    case SessionAction::system_monitor:
+      path.move_to(point(3, 12)).line_to(point(7, 12)).line_to(point(10, 5))
+          .line_to(point(14, 19)).line_to(point(17, 12)).line_to(point(21, 12));
+      canvas.stroke_path(path, color, 2);
+      break;
+    case SessionAction::about:
+      canvas.stroke_arc({x + 3, y + 3, 18, 18}, {0, 1, 1.75F}, color);
+      canvas.fill_ellipse({x + 11, y + 6.5F, 2, 2}, color);
+      line(12, 11, 12, 17);
       break;
   }
   return canvas.finish();
@@ -161,7 +185,12 @@ bool SessionMenu::build_popup() {
   if (popup_context_ == nullptr) return false;
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }
-    .panel-appearance-action { padding: 0px 12px; }
+    .panel-app-card { padding: var(--plainroot-space-2); gap: 0px; }
+    .panel-app-shortcut {
+      padding: 0px 12px 0px 44px;
+      color: var(--plainroot-color-on-surface);
+    }
+    .panel-app-shortcut.rtl { padding: 0px 44px 0px 12px; }
   )";
   float edge = 12;
   float gap = 8;
@@ -182,7 +211,7 @@ bool SessionMenu::build_popup() {
     auto *button = plainroot_ui_button_create_v1(popup_context_, "", 0, 1,
         [](void *data, plainroot_ui_widget *) {
           const auto &binding = *static_cast<ActionButton *>(data);
-          binding.owner->select(binding.action);
+          binding.owner->confirm(binding.action);
         }, &binding);
     if (!style_icon(button, label, 48, 48) ||
         plainroot_ui_widget_set_tooltip_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||
@@ -196,23 +225,39 @@ bool SessionMenu::build_popup() {
     if (binding.action == SessionAction::restart) first_action_ = button;
   }
 
-  const auto label = action_text(SessionAction::appearance).label;
-  auto *appearance = plainroot_ui_button_create_v1(popup_context_, label.data(), label.size(), 0,
-      [](void *data, plainroot_ui_widget *) {
-        static_cast<SessionMenu *>(data)->activate(SessionAction::appearance);
-      }, this);
-  return appearance != nullptr &&
-      style_class(appearance, "panel-appearance-action") &&
-      plainroot_ui_widget_set_minimum_size_v1(appearance, 0, 48) == PLAINROOT_UI_RESULT_OK &&
-      plainroot_ui_button_set_style_v1(appearance, PLAINROOT_UI_BUTTON_STYLE_TEXT) == PLAINROOT_UI_RESULT_OK &&
-      plainroot_ui_button_set_text_alignment_v1(appearance, PLAINROOT_UI_ALIGN_START) == PLAINROOT_UI_RESULT_OK &&
-      add(column, appearance) &&
+  return add_shortcuts(column) &&
       plainroot_ui_context_set_root_v1(popup_context_, root) == PLAINROOT_UI_RESULT_OK;
 }
 
+bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
+  auto *card = plainroot_ui_card_create_v1(popup_context_, PLAINROOT_UI_CARD_FILLED, 0);
+  if (!style_class(card, "panel-app-card") || !add(column, card)) return false;
+
+  const auto classes = rtl() ? "panel-app-shortcut rtl" : "panel-app-shortcut";
+  for (auto &binding : shortcut_buttons_) {
+    const auto label = action_text(binding.action).label;
+    auto *button = plainroot_ui_button_create_v1(popup_context_, label.data(), label.size(), 0,
+        [](void *data, plainroot_ui_widget *) {
+          const auto &binding = *static_cast<ActionButton *>(data);
+          binding.owner->activate(binding.action);
+        }, &binding);
+    if (button == nullptr || !style_class(button, classes) ||
+        plainroot_ui_widget_set_minimum_size_v1(button, 0, 48) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_button_set_style_v1(button, PLAINROOT_UI_BUTTON_STYLE_TEXT) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_button_set_text_alignment_v1(button, PLAINROOT_UI_ALIGN_START) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_render_callback_v1(button, [](void *data,
+            const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
+            plainroot_render_command_list_v2 *commands) {
+          const auto &binding = *static_cast<ActionButton *>(data);
+          return draw_icon(binding.owner->popup_context_, binding.action, *bounds, commands, true);
+        }, &binding) != PLAINROOT_UI_RESULT_OK || !add(card, button))
+      return false;
+  }
+  return true;
+}
+
 bool SessionMenu::position(plainroot_toolkit_layer_popup_position_v1 &result) const {
-  return panel_popup_position(parent_, button_, menu_width,
-      confirmation_ ? dialog_height : menu_height, !rtl(), result);
+  return panel_popup_position(parent_, button_, menu_width, menu_height, !rtl(), result);
 }
 
 void SessionMenu::show(plainroot_toolkit_window *parent) {
@@ -235,14 +280,6 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
     close();
     return;
   }
-  if (plainroot_toolkit_window_set_resize_callback_v1(popup_,
-      [](void *data, plainroot_toolkit_window *, const plainroot_toolkit_window_state_v1 *state,
-         const plainroot_ui_rect_v1 *) {
-        if (state->height == dialog_height) static_cast<SessionMenu *>(data)->confirm_after_resize();
-      }, this) != PLAINROOT_TOOLKIT_RESULT_OK) {
-    close();
-    return;
-  }
   (void)plainroot_ui_widget_accessibility_perform_action_v1(
       first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
 }
@@ -250,7 +287,6 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
 void SessionMenu::close() {
   if (reposition_source_ != 0) g_source_remove(std::exchange(reposition_source_, 0));
   confirmation_.reset();
-  confirming_ = false;
   parent_ = nullptr;
   if (popup_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(popup_, nullptr));
 }
@@ -271,20 +307,10 @@ void SessionMenu::reposition_after_layout() {
   }, this);
 }
 
-void SessionMenu::select(SessionAction action) {
-  plainroot_toolkit_window_state_v1 state{};
-  state.struct_size = sizeof(state);
-  // Let the compositor finish restoring the menu size after a previous dialog.
-  if (confirmation_ || plainroot_toolkit_window_get_state(popup_, &state) != PLAINROOT_TOOLKIT_RESULT_OK ||
-      state.height != menu_height)
-    return;
+void SessionMenu::confirm(SessionAction action) {
+  if (popup_ == nullptr || confirmation_) return;
   confirmation_ = action;
-  if (!reposition()) close();
-}
-
-void SessionMenu::confirm_after_resize() {
-  if (!confirmation_ || confirming_) return;
-  const auto text = action_text(*confirmation_);
+  const auto text = action_text(action);
   const std::string_view cancel = _("Cancel");
   plainroot_toolkit_dialog_options_v1 options{};
   options.struct_size = sizeof(options);
@@ -306,23 +332,18 @@ void SessionMenu::confirm_after_resize() {
   };
   options.dismissed = [](void *data, plainroot_toolkit_window *,
                          plainroot_toolkit_dialog_dismiss_reason_v1) {
-    auto &menu = *static_cast<SessionMenu *>(data);
-    menu.confirmation_.reset();
-    menu.confirming_ = false;
-    menu.reposition_after_layout();
+    static_cast<SessionMenu *>(data)->confirmation_.reset();
   };
   options.user_data = this;
-  confirming_ = plainroot_toolkit_window_show_confirmation_dialog_v1(popup_, &options) ==
-      PLAINROOT_TOOLKIT_RESULT_OK;
-  if (!confirming_) {
+  if (plainroot_toolkit_window_show_confirmation_dialog_v1(popup_, &options) !=
+      PLAINROOT_TOOLKIT_RESULT_OK) {
     std::fprintf(stderr, "plainroot-panel: unable to show session confirmation\n");
     confirmation_.reset();
-    reposition_after_layout();
   }
 }
 
 void SessionMenu::activate(SessionAction action) {
-  if (popup_ == nullptr || (confirmation_ && action == SessionAction::appearance)) return;
+  if (popup_ == nullptr || (confirmation_ && action != *confirmation_)) return;
   close();
   activate_(data_, action);
 }

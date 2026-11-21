@@ -251,3 +251,11 @@ msgstr ""
 #: src/session_menu.cpp:288
 msgid "Cancel"
 msgstr ""
+
+#: src/session_menu.cpp
+msgid "System Monitor"
+msgstr ""
+
+#: src/session_menu.cpp
+msgid "About"
+msgstr ""

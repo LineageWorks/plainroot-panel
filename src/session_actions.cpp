@@ -27,18 +27,26 @@ void spawn(char **arguments, char **environment = nullptr) {
   }
 }
 
-void launch_appearance() {
+const char *application_program(SessionAction action) {
+  switch (action) {
+    case SessionAction::appearance: return "plainroot-appearance";
+    case SessionAction::system_monitor: return "plainroot-system-monitor";
+    case SessionAction::about: return "plainroot-about";
+    default: return nullptr;
+  }
+}
+
+void launch_application(const char *name) {
   std::unique_ptr<char, decltype(&g_free)> installed(
-      g_find_program_in_path("plainroot-appearance"), g_free);
+      g_find_program_in_path(name), g_free);
   // The workspace also runs the panel directly from build/plainroot-panel/.
   std::error_code error;
   const auto executable = std::filesystem::read_symlink("/proc/self/exe", error);
   const auto panel_directory = executable.parent_path();
-  const auto sibling = panel_directory.parent_path() /
-      "plainroot-appearance" / "plainroot-appearance";
+  const auto sibling = panel_directory.parent_path() / name / name;
   const bool use_workspace = !installed && !error && access(sibling.c_str(), X_OK) == 0;
   auto program = installed ? std::string(installed.get())
-      : use_workspace ? sibling.string() : "plainroot-appearance";
+      : use_workspace ? sibling.string() : name;
   const auto *locale_directory = g_getenv("PLAINROOT_I18N_LOCALE_DIR");
   using Environment = std::unique_ptr<char *, decltype(&g_strfreev)>;
   Environment environment(nullptr, g_strfreev);
@@ -62,8 +70,8 @@ int logind_reply(sd_bus_message *message, void *, sd_bus_error *) {
 }  // namespace
 
 void SessionActions::run(SessionAction action, pid_t compositor_pid) {
-  if (action == SessionAction::appearance) {
-    launch_appearance();
+  if (const auto *program = application_program(action)) {
+    launch_application(program);
     return;
   }
   if (action == SessionAction::lock) {

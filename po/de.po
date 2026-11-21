@@ -221,3 +221,11 @@ msgstr "Erscheinungsbild"
 #: src/session_menu.cpp
 msgid "Cancel"
 msgstr "Abbrechen"
+
+#: src/session_menu.cpp
+msgid "System Monitor"
+msgstr "Systemüberwachung"
+
+#: src/session_menu.cpp
+msgid "About"
+msgstr "Info"

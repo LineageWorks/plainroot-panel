@@ -22,8 +22,9 @@ Below 420 logical units, the tray has a single slot to leave room for the
 clock and system menu.
 
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
-down, Log out, and Lock screen buttons, followed by Appearance. Each session
-action asks for confirmation and initially focuses Cancel. Restart and
+down, Log out, and Lock screen buttons, followed by an inset card with
+Appearance, System Monitor, and About shortcuts. Each session action asks
+for confirmation and initially focuses Cancel. Restart and
 shutdown use systemd-logind, logout exits the current Hyprland instance or
 ends the compositor's logind session, and Lock screen launches `hyprlock`
 from `PATH`.

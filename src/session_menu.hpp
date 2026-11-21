@@ -8,7 +8,7 @@
 
 namespace plainroot::panel {
 
-enum class SessionAction { restart, shutdown, logout, lock, appearance };
+enum class SessionAction { restart, shutdown, logout, lock, appearance, system_monitor, about };
 
 class SessionMenu final {
  public:
@@ -32,10 +32,10 @@ class SessionMenu final {
   };
 
   bool build_popup();
+  bool add_shortcuts(plainroot_ui_widget *column);
   bool position(plainroot_toolkit_layer_popup_position_v1 &result) const;
   bool reposition();
-  void select(SessionAction action);
-  void confirm_after_resize();
+  void confirm(SessionAction action);
   void activate(SessionAction action);
 
   plainroot_toolkit_application *app_;
@@ -50,10 +50,12 @@ class SessionMenu final {
   void *data_ = nullptr;
   unsigned reposition_source_ = 0;
   std::optional<SessionAction> confirmation_;
-  bool confirming_ = false;
   std::array<ActionButton, 4> action_buttons_{{
       {this, SessionAction::restart}, {this, SessionAction::shutdown},
       {this, SessionAction::logout}, {this, SessionAction::lock}}};
+  std::array<ActionButton, 3> shortcut_buttons_{{
+      {this, SessionAction::appearance}, {this, SessionAction::system_monitor},
+      {this, SessionAction::about}}};
 };
 
 }  // namespace plainroot::panel
