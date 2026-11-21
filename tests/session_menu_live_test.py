@@ -144,6 +144,15 @@ def main():
                     expected.append(f"{shortcut} ")
                     wait_for(lambda: app_actions() == expected, f"{shortcut} did not launch directly")
                     wait_for(lambda: pixels() == closed, f"{shortcut} left the system menu open")
+
+                if pointer.is_file() and width >= 390:
+                    # Each shortcut has its own column and one hit target for icon and label.
+                    for shortcut, position, y in zip(shortcuts, (304, 192, 80), (136, 164, 136)):
+                        open_menu()
+                        click(position if rtl else width - position, y)
+                        expected.append(f"{shortcut} ")
+                        wait_for(lambda: app_actions() == expected, f"pointer missed {shortcut} tile")
+                        wait_for(lambda: pixels() == closed, f"{shortcut} left the system menu open")
                 assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
                 print(f"{locale} {width}×{height}: all four confirmations and three shortcuts passed.")
             finally:

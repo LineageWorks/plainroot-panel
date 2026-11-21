@@ -259,3 +259,12 @@ msgstr ""
 #: src/session_menu.cpp
 msgid "About"
 msgstr ""
+
+#: src/session_menu.cpp
+msgctxt "shortcut grid"
+msgid "Appearance"
+msgstr ""
+
+#: src/session_menu.cpp
+msgid "System\nMonitor"
+msgstr ""

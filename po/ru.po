@@ -229,3 +229,12 @@ msgstr "Системный монитор"
 #: src/session_menu.cpp
 msgid "About"
 msgstr "О системе"
+
+#: src/session_menu.cpp
+msgctxt "shortcut grid"
+msgid "Appearance"
+msgstr "Оформ-\nление"
+
+#: src/session_menu.cpp
+msgid "System\nMonitor"
+msgstr "Системный\nмонитор"

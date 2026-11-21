@@ -16,8 +16,13 @@
 namespace plainroot::panel {
 namespace {
 
-constexpr uint32_t menu_width = 320;
-constexpr uint32_t menu_height = 240;
+constexpr uint32_t menu_width = 368;
+constexpr uint32_t menu_height = 200;
+constexpr uint32_t dialog_height = 240;
+constexpr float shortcut_height = 104;
+constexpr float shortcut_top = 16;
+constexpr float icon_size = 24;
+constexpr float caption_gap = 8;
 
 const char *_(const char *message) {
   return plainroot_i18n_gettext_v1("plainroot-panel", message);
@@ -55,6 +60,17 @@ bool rtl() {
   return plainroot_i18n_get_layout_direction_v1() == PLAINROOT_I18N_LAYOUT_DIRECTION_RTL;
 }
 
+std::string_view shortcut_caption(SessionAction action, std::string_view label) {
+  switch (action) {
+    case SessionAction::appearance:
+      return plainroot_i18n_pgettext_v1("plainroot-panel", "shortcut grid", "Appearance");
+    case SessionAction::system_monitor:
+      return _("System\nMonitor");
+    default:
+      return label;
+  }
+}
+
 bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
   return plainroot_ui_widget_add_child_v1(parent, child) == PLAINROOT_UI_RESULT_OK;
 }
@@ -75,15 +91,12 @@ bool style_icon(plainroot_ui_widget *button, std::string_view name, float width,
 }
 
 int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action,
-              const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands,
-              bool leading = false) {
+              const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) {
   using namespace plainroot::render;
-  constexpr float size = 24;
+  constexpr float size = icon_size;
   if (bounds.width < size || bounds.height < size) return 1;
   Canvas2D canvas(commands, {bounds.x, bounds.y, bounds.width, bounds.height});
-  constexpr float inset = 12;
-  const float start = rtl() ? bounds.width - size - inset : inset;
-  const float x = bounds.x + (leading ? start : (bounds.width - size) / 2);
+  const float x = bounds.x + (bounds.width - size) / 2;
   const float y = bounds.y + (bounds.height - size) / 2;
   float rgba[4]{};
   plainroot_ui_context_theme_color_v5(context, PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
@@ -150,6 +163,29 @@ int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action
   return canvas.finish();
 }
 
+bool add_caption(plainroot_ui_context *context, plainroot_ui_widget *overlay,
+                 std::string_view caption) {
+  // The transparent button above the caption owns the whole tile's input.
+  auto *padding = plainroot_ui_padding_create_v1(
+      context, 2, shortcut_top + icon_size + caption_gap, 2, 0, 0);
+  auto *lines = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  if (!add(overlay, padding) || !add(padding, lines)) return false;
+  while (!caption.empty()) {
+    const auto newline = caption.find('\n');
+    const auto line = caption.substr(0, newline);
+    auto *center = plainroot_ui_alignment_create_v1(
+        context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
+    auto *label = plainroot_ui_label_create_v1(
+        context, line.data(), line.size(), PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+    if (plainroot_ui_label_set_typography_v1(label, PLAINROOT_UI_LABEL_LABEL_SMALL) !=
+            PLAINROOT_UI_RESULT_OK || !add(lines, center) || !add(center, label))
+      return false;
+    if (newline == std::string_view::npos) break;
+    caption.remove_prefix(newline + 1);
+  }
+  return true;
+}
+
 }  // namespace
 
 SessionMenu::~SessionMenu() {
@@ -186,11 +222,7 @@ bool SessionMenu::build_popup() {
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }
     .panel-app-card { padding: var(--plainroot-space-2); gap: 0px; }
-    .panel-app-shortcut {
-      padding: 0px 12px 0px 44px;
-      color: var(--plainroot-color-on-surface);
-    }
-    .panel-app-shortcut.rtl { padding: 0px 44px 0px 12px; }
+    .panel-app-shortcut { padding: 0px; border-radius: 12px; }
   )";
   float edge = 12;
   float gap = 8;
@@ -231,33 +263,43 @@ bool SessionMenu::build_popup() {
 
 bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
   auto *card = plainroot_ui_card_create_v1(popup_context_, PLAINROOT_UI_CARD_FILLED, 0);
-  if (!style_class(card, "panel-app-card") || !add(column, card)) return false;
+  float gap = 8;
+  plainroot_ui_context_spacing_v2(popup_context_, PLAINROOT_UI_SPACE_2, &gap);
+  auto *grid = plainroot_ui_grid_create_v1(popup_context_, shortcut_buttons_.size(), gap, gap, 0);
+  if (!style_class(card, "panel-app-card") || !add(column, card) || !add(card, grid)) return false;
 
-  const auto classes = rtl() ? "panel-app-shortcut rtl" : "panel-app-shortcut";
   for (auto &binding : shortcut_buttons_) {
     const auto label = action_text(binding.action).label;
-    auto *button = plainroot_ui_button_create_v1(popup_context_, label.data(), label.size(), 0,
+    auto *tile = plainroot_ui_overlay_create_v1(popup_context_, 0);
+    if (!add(grid, tile) || !add_caption(popup_context_, tile, shortcut_caption(binding.action, label)))
+      return false;
+    auto *button = plainroot_ui_button_create_v1(popup_context_, "", 0, 0,
         [](void *data, plainroot_ui_widget *) {
           const auto &binding = *static_cast<ActionButton *>(data);
           binding.owner->activate(binding.action);
         }, &binding);
-    if (button == nullptr || !style_class(button, classes) ||
-        plainroot_ui_widget_set_minimum_size_v1(button, 0, 48) != PLAINROOT_UI_RESULT_OK ||
+    if (button == nullptr || !style_class(button, "panel-app-shortcut") ||
+        plainroot_ui_widget_set_minimum_size_v1(button, 48, shortcut_height) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_button_set_style_v1(button, PLAINROOT_UI_BUTTON_STYLE_TEXT) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_button_set_text_alignment_v1(button, PLAINROOT_UI_ALIGN_START) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_accessible_name_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_tooltip_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_render_callback_v1(button, [](void *data,
             const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
             plainroot_render_command_list_v2 *commands) {
           const auto &binding = *static_cast<ActionButton *>(data);
-          return draw_icon(binding.owner->popup_context_, binding.action, *bounds, commands, true);
-        }, &binding) != PLAINROOT_UI_RESULT_OK || !add(card, button))
+          auto icon_bounds = *bounds;
+          icon_bounds.y += shortcut_top;
+          icon_bounds.height = icon_size;
+          return draw_icon(binding.owner->popup_context_, binding.action, icon_bounds, commands);
+        }, &binding) != PLAINROOT_UI_RESULT_OK || !add(tile, button))
       return false;
   }
   return true;
 }
 
 bool SessionMenu::position(plainroot_toolkit_layer_popup_position_v1 &result) const {
-  return panel_popup_position(parent_, button_, menu_width, menu_height, !rtl(), result);
+  const auto height = confirmation_ ? dialog_height : menu_height;
+  return panel_popup_position(parent_, button_, menu_width, height, !rtl(), result);
 }
 
 void SessionMenu::show(plainroot_toolkit_window *parent) {
@@ -280,6 +322,15 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
     close();
     return;
   }
+  if (plainroot_toolkit_window_set_resize_callback_v1(popup_,
+      [](void *data, plainroot_toolkit_window *, const plainroot_toolkit_window_state_v1 *state,
+         const plainroot_ui_rect_v1 *) {
+        if (state->height == dialog_height)
+          static_cast<SessionMenu *>(data)->show_confirmation();
+      }, this) != PLAINROOT_TOOLKIT_RESULT_OK) {
+    close();
+    return;
+  }
   (void)plainroot_ui_widget_accessibility_perform_action_v1(
       first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
 }
@@ -287,6 +338,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
 void SessionMenu::close() {
   if (reposition_source_ != 0) g_source_remove(std::exchange(reposition_source_, 0));
   confirmation_.reset();
+  confirmation_open_ = false;
   parent_ = nullptr;
   if (popup_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(popup_, nullptr));
 }
@@ -308,9 +360,18 @@ void SessionMenu::reposition_after_layout() {
 }
 
 void SessionMenu::confirm(SessionAction action) {
-  if (popup_ == nullptr || confirmation_) return;
+  plainroot_toolkit_window_state_v1 state{};
+  state.struct_size = sizeof(state);
+  if (confirmation_ || plainroot_toolkit_window_get_state(popup_, &state) != PLAINROOT_TOOLKIT_RESULT_OK ||
+      state.height != menu_height)
+    return;
   confirmation_ = action;
-  const auto text = action_text(action);
+  if (!reposition()) close();
+}
+
+void SessionMenu::show_confirmation() {
+  if (!confirmation_ || confirmation_open_) return;
+  const auto text = action_text(*confirmation_);
   const std::string_view cancel = _("Cancel");
   plainroot_toolkit_dialog_options_v1 options{};
   options.struct_size = sizeof(options);
@@ -332,13 +393,18 @@ void SessionMenu::confirm(SessionAction action) {
   };
   options.dismissed = [](void *data, plainroot_toolkit_window *,
                          plainroot_toolkit_dialog_dismiss_reason_v1) {
-    static_cast<SessionMenu *>(data)->confirmation_.reset();
+    auto &menu = *static_cast<SessionMenu *>(data);
+    menu.confirmation_.reset();
+    menu.confirmation_open_ = false;
+    menu.reposition_after_layout();
   };
   options.user_data = this;
-  if (plainroot_toolkit_window_show_confirmation_dialog_v1(popup_, &options) !=
-      PLAINROOT_TOOLKIT_RESULT_OK) {
+  confirmation_open_ = plainroot_toolkit_window_show_confirmation_dialog_v1(popup_, &options) ==
+      PLAINROOT_TOOLKIT_RESULT_OK;
+  if (!confirmation_open_) {
     std::fprintf(stderr, "plainroot-panel: unable to show session confirmation\n");
     confirmation_.reset();
+    reposition_after_layout();
   }
 }
 

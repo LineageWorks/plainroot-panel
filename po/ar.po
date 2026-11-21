@@ -229,3 +229,12 @@ msgstr "مراقب النظام"
 #: src/session_menu.cpp
 msgid "About"
 msgstr "حول النظام"
+
+#: src/session_menu.cpp
+msgctxt "shortcut grid"
+msgid "Appearance"
+msgstr "المظهر"
+
+#: src/session_menu.cpp
+msgid "System\nMonitor"
+msgstr "مراقب\nالنظام"

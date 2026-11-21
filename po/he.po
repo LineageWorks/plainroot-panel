@@ -229,3 +229,12 @@ msgstr "צג המערכת"
 #: src/session_menu.cpp
 msgid "About"
 msgstr "אודות"
+
+#: src/session_menu.cpp
+msgctxt "shortcut grid"
+msgid "Appearance"
+msgstr "מראה"
+
+#: src/session_menu.cpp
+msgid "System\nMonitor"
+msgstr "צג\nהמערכת"

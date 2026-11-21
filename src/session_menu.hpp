@@ -36,6 +36,7 @@ class SessionMenu final {
   bool position(plainroot_toolkit_layer_popup_position_v1 &result) const;
   bool reposition();
   void confirm(SessionAction action);
+  void show_confirmation();
   void activate(SessionAction action);
 
   plainroot_toolkit_application *app_;
@@ -50,6 +51,7 @@ class SessionMenu final {
   void *data_ = nullptr;
   unsigned reposition_source_ = 0;
   std::optional<SessionAction> confirmation_;
+  bool confirmation_open_ = false;
   std::array<ActionButton, 4> action_buttons_{{
       {this, SessionAction::restart}, {this, SessionAction::shutdown},
       {this, SessionAction::logout}, {this, SessionAction::lock}}};

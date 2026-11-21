@@ -229,3 +229,12 @@ msgstr "Systemüberwachung"
 #: src/session_menu.cpp
 msgid "About"
 msgstr "Info"
+
+#: src/session_menu.cpp
+msgctxt "shortcut grid"
+msgid "Appearance"
+msgstr "Erschei-\nnungsbild"
+
+#: src/session_menu.cpp
+msgid "System\nMonitor"
+msgstr "System-\nmonitor"
