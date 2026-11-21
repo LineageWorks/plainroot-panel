@@ -1,4 +1,5 @@
 #include "panel_session.hpp"
+#include "panel_outputs.hpp"
 #include "status_bar_view.hpp"
 #include "workspace_strip.hpp"
 #include "tray_strip.hpp"
@@ -505,33 +506,31 @@ bool PanelSession::update_clock() {
 }
 
 bool PanelSession::reconcile_outputs() {
-  std::map<uint64_t, plainroot_toolkit_output_v1> eligible;
   const auto count = plainroot_toolkit_application_output_count_v1(application_);
+  std::vector<plainroot_toolkit_output_v1> outputs(count);
   for (size_t index = 0; index < count; ++index) {
-    plainroot_toolkit_output_v1 output{};
+    auto &output = outputs[index];
     output.struct_size = sizeof(output);
     if (plainroot_toolkit_application_get_output_v1(
             application_, index, &output) != PLAINROOT_TOOLKIT_RESULT_OK)
       return false;
-    if (configuration_.matches(output.name))
-      eligible.emplace(output.output_id, output);
   }
-  std::erase_if(surfaces_, [&eligible](const auto &entry) {
-    return !eligible.contains(entry.first);
-  });
-  for (const auto &[id, output] : eligible) {
-    if (const auto old = surfaces_.find(id); old != surfaces_.end()) {
-      old->second->tray.set_position(output.x, output.y);
-      old->second->title_tooltip.set_output_height(output.height_logical);
-      continue;
-    }
-    auto surface = std::make_unique<BarSurface>(application_, &hyprland_, &tray_host_);
-    if (!surface->create(output, clock_text_)) return false;
-    surface->set_compositor(compositor_);
-    surface->set_power(power_);
-    surface->set_tray(tray_items_);
-    surfaces_.emplace(id, std::move(surface));
-  }
+  if (!reconcile_output_surfaces(
+          configuration_, outputs, surfaces_,
+          [this](const auto &output) -> std::unique_ptr<BarSurface> {
+            auto surface =
+                std::make_unique<BarSurface>(application_, &hyprland_, &tray_host_);
+            if (!surface->create(output, clock_text_)) return nullptr;
+            surface->set_compositor(compositor_);
+            surface->set_power(power_);
+            surface->set_tray(tray_items_);
+            return surface;
+          },
+          [](BarSurface &surface, const auto &output) {
+            surface.tray.set_position(output.x, output.y);
+            surface.title_tooltip.set_output_height(output.height_logical);
+          }))
+    return false;
   if (surfaces_.empty())
     tray_host_.stop();
   else

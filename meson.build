@@ -67,6 +67,16 @@ configuration_test = executable(
 test('Panel configuration and legacy filters', configuration_test,
      args: [meson.current_source_dir() / 'tests/fixtures'])
 
+output_reconciliation_test = executable(
+  'plainroot-panel-output-reconciliation-test',
+  configuration_sources,
+  'tests/output_reconciliation_test.cpp',
+  dependencies: [config_dep, toolkit_dep],
+  include_directories: include_directories('src'),
+)
+test('Panel output reconciliation', output_reconciliation_test,
+     args: [meson.current_source_dir() / 'tests/fixtures'])
+
 install_data(
   'examples/config.lua',
   install_dir: get_option('datadir') / 'plainroot-panel/examples',
