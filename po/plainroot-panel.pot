@@ -107,3 +107,11 @@ msgstr ""
 #: src/power_indicator.cpp:62
 msgid "Power supply"
 msgstr ""
+
+#: src/tray_strip.cpp
+msgid "Tray application"
+msgstr ""
+
+#: src/tray_strip.cpp
+msgid "More tray applications"
+msgstr ""

@@ -77,3 +77,11 @@ msgstr "Akku"
 
 msgid "Power supply"
 msgstr "Stromversorgung"
+
+#: src/tray_strip.cpp
+msgid "Tray application"
+msgstr "Anwendung im Infobereich"
+
+#: src/tray_strip.cpp
+msgid "More tray applications"
+msgstr "Weitere Anwendungen im Infobereich"

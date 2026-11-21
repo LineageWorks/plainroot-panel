@@ -77,3 +77,11 @@ msgstr "Батарея"
 
 msgid "Power supply"
 msgstr "Электропитание"
+
+#: src/tray_strip.cpp
+msgid "Tray application"
+msgstr "Приложение в области уведомлений"
+
+#: src/tray_strip.cpp
+msgid "More tray applications"
+msgstr "Другие приложения в области уведомлений"

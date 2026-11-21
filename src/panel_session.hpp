@@ -5,6 +5,7 @@
 #include "hyprland_provider.hpp"
 #include "upower_provider.hpp"
 #include "status_notifier_watcher.hpp"
+#include "status_notifier_host.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
 
@@ -30,6 +31,7 @@ class PanelSession final {
   bool update_clock();
   void update_compositor(CompositorState state);
   void update_power(PowerState state);
+  void update_tray(const std::vector<TrayItem> &items);
   void fail();
 
   plainroot_toolkit_application *application_;
@@ -38,12 +40,14 @@ class PanelSession final {
   std::string clock_text_;
   CompositorState compositor_;
   PowerState power_;
+  std::vector<TrayItem> tray_items_;
   int clock_fd_ = -1;
   unsigned clock_source_ = 0;
   bool failed_ = false;
   HyprlandProvider hyprland_;
   UPowerProvider upower_;
   StatusNotifierWatcher tray_watcher_;
+  StatusNotifierHost tray_host_;
 };
 
 }  // namespace plainroot::panel

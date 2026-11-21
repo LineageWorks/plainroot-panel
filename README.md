@@ -6,8 +6,14 @@ enabled output and reserves 36 logical units of work area. The local
 show nearby workspaces and switch between them, the focused output shows
 its visible window title, and the end region shows the main keyboard's
 active layout. When UPower is available, the end region also shows battery
-level and charge state or AC power. The process keeps running if the last
-eligible output is disconnected and creates a bar when it returns.
+level and charge state or AC power. The tray shows active application icons.
+Click an icon to activate the application. When more icons are available than
+fit, the More button cycles through them. The process keeps running if the
+last eligible output is disconnected and creates a bar when it returns.
+
+The panel follows an existing StatusNotifier watcher, or provides one in
+a bare session. Tray icons can use application pixmaps, PNG or SVG icon
+files, or names in the hicolor and Adwaita fallback themes.
 
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
 integration. See the desktop status bar roadmap for the upcoming built-in
@@ -70,6 +76,13 @@ The power rendering probe uses a private UPower fixture with the same tools:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/upower_live_test.py build/plainroot-panel
+
+The tray probe also uses the editor's virtual pointer client to click the
+tray in the isolated session:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
+      python3 plainroot-panel/tests/status_notifier_live_test.py build/plainroot-panel \
+      build/plainroot-editor/plainroot-editor-virtual-pointer en
 
 ## License
 

@@ -12,10 +12,11 @@ project(
   ],
 )
 
-toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.4')
-ui_dep = dependency('plainroot-ui', version: '>= 0.34.2')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.5')
+ui_dep = dependency('plainroot-ui', version: '>= 0.34.3')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
+image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 jansson_dep = dependency('jansson')
@@ -39,10 +40,13 @@ executable(
     'src/power_indicator.cpp',
     'src/status_bar_view.cpp',
     'src/status_notifier_watcher.cpp',
+    'src/status_notifier_host.cpp',
+    'src/tray_icon_lookup.cpp',
+    'src/tray_strip.cpp',
     'src/upower_provider.cpp',
     'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, glib_dep,
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
                  jansson_dep, threads_dep, systemd_dep],
   install: true,
 )
@@ -135,3 +139,19 @@ status_notifier_fixture = executable(
 test('Panel StatusNotifier watcher fallback', dbus_run_session,
      args: ['--', python.full_path(), files('tests/status_notifier_watcher_test.py'),
             status_notifier_probe, status_notifier_fixture])
+
+tray_item_fixture = executable(
+  'plainroot-panel-tray-item-fixture',
+  'tests/tray_item_fixture.cpp',
+  dependencies: [systemd_dep],
+)
+status_notifier_host_probe = executable(
+  'plainroot-panel-status-notifier-host-probe',
+  ['tests/status_notifier_host_probe.cpp', 'src/status_notifier_host.cpp',
+   'src/dbus_connection.cpp', 'src/tray_icon_lookup.cpp'],
+  dependencies: [glib_dep, systemd_dep, image_dep],
+  include_directories: include_directories('src'),
+)
+test('Panel StatusNotifier host lifecycle', dbus_run_session,
+     args: ['--', python.full_path(), '-B', files('tests/status_notifier_host_test.py'),
+            status_notifier_probe, status_notifier_host_probe, tray_item_fixture])

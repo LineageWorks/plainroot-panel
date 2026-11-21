@@ -1,6 +1,8 @@
 #include "panel_session.hpp"
 #include "status_bar_view.hpp"
 #include "workspace_strip.hpp"
+#include "tray_strip.hpp"
+#include "tray_icon_lookup.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -9,6 +11,7 @@
 #include <sys/timerfd.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdio>
@@ -32,8 +35,9 @@ std::string clock_field(unsigned value) {
 }  // namespace
 
 struct BarSurface {
-  BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider)
-      : application(app), hyprland(provider) {}
+  BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider,
+             StatusNotifierHost *host)
+      : application(app), hyprland(provider), tray_host(host) {}
 
   ~BarSurface() {
     if (window != nullptr)
@@ -74,6 +78,18 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
+    tray.set_window(window, context, view.tray, tray_host);
+    tray.set_position(output.x, output.y);
+    tray.resize(width);
+    if (plainroot_toolkit_window_set_ready_callback_v1(
+            window, [](void *data, plainroot_toolkit_window *) {
+              auto &surface = *static_cast<BarSurface *>(data);
+              try {
+                surface.tray.ready();
+              } catch (...) {
+              }
+            }, this) != PLAINROOT_TOOLKIT_RESULT_OK)
+      return false;
     return plainroot_toolkit_window_set_resize_callback_v1(
         window, [](void *data, plainroot_toolkit_window *,
                    const plainroot_toolkit_window_state_v1 *state,
@@ -82,6 +98,7 @@ struct BarSurface {
           if (surface.width == state->width) return;
           surface.width = state->width;
           try {
+            surface.tray.resize(surface.width);
             if (surface.update_workspaces())
               plainroot_toolkit_window_request_redraw(surface.window);
           } catch (...) {
@@ -118,6 +135,10 @@ struct BarSurface {
       plainroot_toolkit_window_request_redraw(window);
   }
 
+  void set_tray(const std::vector<TrayItem> &items) {
+    tray.update(items);
+  }
+
   void set_clock(const std::string &text) {
     if (plainroot_ui_widget_set_text_v1(
             view.clock, text.data(), static_cast<uint32_t>(text.size())) ==
@@ -127,9 +148,11 @@ struct BarSurface {
 
   plainroot_toolkit_application *application;
   HyprlandProvider *hyprland;
+  StatusNotifierHost *tray_host;
   plainroot_toolkit_window *window = nullptr;
   plainroot_ui_context *context = nullptr;
   StatusBarView view;
+  TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
   KeyboardLayout keyboard;
@@ -145,6 +168,9 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this),
       upower_([](void *data, PowerState state) {
         static_cast<PanelSession *>(data)->update_power(state);
+      }, this),
+      tray_host_([](void *data, const std::vector<TrayItem> &items) {
+        static_cast<PanelSession *>(data)->update_tray(items);
       }, this) {}
 
 PanelSession::~PanelSession() {
@@ -212,6 +238,24 @@ void PanelSession::update_power(PowerState state) {
     surface->set_power(state);
 }
 
+void PanelSession::update_tray(const std::vector<TrayItem> &items) {
+  auto next = items;
+  for (auto &item : next) {
+    if (item.icon || item.icon_name.empty()) continue;
+    const auto cached = std::ranges::find(tray_items_, item.address, &TrayItem::address);
+    if (cached != tray_items_.end() && cached->resolved_icon_name &&
+        cached->icon_name == item.icon_name &&
+        cached->icon_theme_path == item.icon_theme_path)
+      item.icon = cached->icon;
+    else
+      item.icon = load_tray_icon(item);
+    item.resolved_icon_name = true;
+  }
+  tray_items_ = std::move(next);
+  for (const auto &[id, surface] : surfaces_)
+    surface->set_tray(tray_items_);
+}
+
 bool PanelSession::update_clock() {
   plainroot_core_instant_v1 instant{sizeof(instant), 0, 0};
   if (plainroot_core_datetime_now_v1(&instant) != PLAINROOT_CORE_DATETIME_OK)
@@ -259,13 +303,21 @@ bool PanelSession::reconcile_outputs() {
     return !eligible.contains(entry.first);
   });
   for (const auto &[id, output] : eligible) {
-    if (surfaces_.contains(id)) continue;
-    auto surface = std::make_unique<BarSurface>(application_, &hyprland_);
+    if (const auto old = surfaces_.find(id); old != surfaces_.end()) {
+      old->second->tray.set_position(output.x, output.y);
+      continue;
+    }
+    auto surface = std::make_unique<BarSurface>(application_, &hyprland_, &tray_host_);
     if (!surface->create(output, clock_text_)) return false;
     surface->set_compositor(compositor_);
     surface->set_power(power_);
+    surface->set_tray(tray_items_);
     surfaces_.emplace(id, std::move(surface));
   }
+  if (surfaces_.empty())
+    tray_host_.stop();
+  else
+    tray_host_.start();
   return true;
 }
 

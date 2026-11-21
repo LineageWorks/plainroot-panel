@@ -77,3 +77,11 @@ msgstr "סוללה"
 
 msgid "Power supply"
 msgstr "אספקת חשמל"
+
+#: src/tray_strip.cpp
+msgid "Tray application"
+msgstr "יישום באזור ההודעות"
+
+#: src/tray_strip.cpp
+msgid "More tray applications"
+msgstr "יישומים נוספים באזור ההודעות"
