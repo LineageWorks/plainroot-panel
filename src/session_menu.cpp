@@ -17,9 +17,14 @@ namespace plainroot::panel {
 namespace {
 
 constexpr uint32_t menu_width = 368;
-constexpr uint32_t menu_height = 200;
+constexpr uint32_t menu_inset = 12;
+constexpr uint32_t menu_gap = 8;
+constexpr uint32_t card_inset = 8;
+constexpr uint32_t action_size = 48;
+constexpr uint32_t shortcut_height = 104;
+constexpr uint32_t menu_height =
+    2 * menu_inset + action_size + menu_gap + 2 * card_inset + shortcut_height;
 constexpr uint32_t dialog_height = 240;
-constexpr float shortcut_height = 104;
 constexpr float shortcut_top = 16;
 constexpr float icon_size = 24;
 constexpr float caption_gap = 8;
@@ -221,18 +226,18 @@ bool SessionMenu::build_popup() {
   if (popup_context_ == nullptr) return false;
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }
-    .panel-app-card { padding: var(--plainroot-space-2); gap: 0px; }
+    .panel-app-card { padding: 0px; }
     .panel-app-shortcut { padding: 0px; border-radius: 12px; }
   )";
-  float edge = 12;
-  float gap = 8;
-  plainroot_ui_context_spacing_v2(popup_context_, PLAINROOT_UI_SPACE_3, &edge);
-  plainroot_ui_context_spacing_v2(popup_context_, PLAINROOT_UI_SPACE_2, &gap);
-  auto *root = plainroot_ui_padding_create_v1(popup_context_, edge, edge, edge, edge, 0);
-  auto *column = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, gap, 0);
-  auto *row = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_HORIZONTAL, gap, 0);
+  // The native popup has fixed bounds and follows the active theme. Keep its
+  // insets independent of theme spacing and allow larger captions to scroll.
+  auto *root = plainroot_ui_padding_create_v1(
+      popup_context_, menu_inset, menu_inset, menu_inset, menu_inset, 0);
+  auto *viewport = plainroot_ui_vertical_scroll_area_create_v1(popup_context_, 0, 0, 0);
+  auto *column = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, menu_gap, 0);
+  auto *row = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_HORIZONTAL, menu_gap, 0);
   if (plainroot_ui_context_set_stylesheet_v1(popup_context_, stylesheet.data(), stylesheet.size()) !=
-          PLAINROOT_UI_RESULT_OK || !add(root, column) || !add(column, row) ||
+          PLAINROOT_UI_RESULT_OK || !add(root, viewport) || !add(viewport, column) || !add(column, row) ||
       plainroot_ui_widget_set_surface_color_role_v1(root, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3) !=
           PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_corner_radius_v1(root, 16) != PLAINROOT_UI_RESULT_OK)
@@ -245,7 +250,7 @@ bool SessionMenu::build_popup() {
           const auto &binding = *static_cast<ActionButton *>(data);
           binding.owner->confirm(binding.action);
         }, &binding);
-    if (!style_icon(button, label, 48, 48) ||
+    if (!style_icon(button, label, action_size, action_size) ||
         plainroot_ui_widget_set_tooltip_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_render_callback_v1(button, [](void *data,
             const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
@@ -263,10 +268,12 @@ bool SessionMenu::build_popup() {
 
 bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
   auto *card = plainroot_ui_card_create_v1(popup_context_, PLAINROOT_UI_CARD_FILLED, 0);
-  float gap = 8;
-  plainroot_ui_context_spacing_v2(popup_context_, PLAINROOT_UI_SPACE_2, &gap);
-  auto *grid = plainroot_ui_grid_create_v1(popup_context_, shortcut_buttons_.size(), gap, gap, 0);
-  if (!style_class(card, "panel-app-card") || !add(column, card) || !add(card, grid)) return false;
+  auto *inset = plainroot_ui_padding_create_v1(
+      popup_context_, card_inset, card_inset, card_inset, card_inset, 0);
+  auto *grid = plainroot_ui_grid_create_v1(
+      popup_context_, shortcut_buttons_.size(), menu_gap, menu_gap, 0);
+  if (!style_class(card, "panel-app-card") || !add(column, card) || !add(card, inset) || !add(inset, grid))
+    return false;
 
   for (auto &binding : shortcut_buttons_) {
     const auto label = action_text(binding.action).label;
@@ -279,7 +286,7 @@ bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
           binding.owner->activate(binding.action);
         }, &binding);
     if (button == nullptr || !style_class(button, "panel-app-shortcut") ||
-        plainroot_ui_widget_set_minimum_size_v1(button, 48, shortcut_height) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_minimum_size_v1(button, action_size, shortcut_height) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_button_set_style_v1(button, PLAINROOT_UI_BUTTON_STYLE_TEXT) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_accessible_name_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_tooltip_v1(button, label.data(), label.size()) != PLAINROOT_UI_RESULT_OK ||

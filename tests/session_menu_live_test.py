@@ -1,5 +1,6 @@
 """Exercise the system menu with an isolated compositor and mock session actions."""
 
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -25,14 +26,23 @@ def main():
     rtl = locale in ("ar", "he")
     run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
                  build / "plainroot-panel"]
+    themes = {}
     if len(sys.argv) == 4:
-        from theme_live_test import select
-        bundle = json.loads(Path(sys.argv[3]).read_text())
-        bundle["id"] = "generated:panel-session-menu-test"
+        from theme_live_test import SURFACE_ROLE, select
+        template = json.loads(Path(sys.argv[3]).read_text())
         directory = Path(os.environ["XDG_DATA_HOME"]) / "plainroot/appearance/themes"
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{bundle['id']}.json").write_text(json.dumps(bundle))
-        select("ActiveTheme", bundle["id"])
+        for profile, spacing, surface in (("compact", 6, (40, 52, 80)),
+                                          ("balanced", 10, (68, 52, 40))):
+            bundle = deepcopy(template)
+            bundle["id"] = f"generated:panel-session-menu-{profile}"
+            for key in ("ui_theme", "ui_theme_light", "ui_theme_dark"):
+                bundle[key]["spacing"] = spacing
+                bundle[key]["spacing_scale"] = [spacing * scale for scale in (0, .5, 1, 1.5, 2, 3, 4, 6)]
+                bundle[key]["colors"][SURFACE_ROLE] = [*(value / 255 for value in surface), 1]
+            (directory / f"{bundle['id']}.json").write_text(json.dumps(bundle))
+            themes[profile] = bundle["id"], surface
+        select("ActiveTheme", themes["compact"][0])
 
     with tempfile.TemporaryDirectory(prefix="plainroot-session-menu-") as directory:
         root = Path(directory)
@@ -86,6 +96,24 @@ def main():
                     key(*(["tab"] * index), "enter")
                     wait_for(lambda: pixels(175, 270) != card,
                              f"confirmation {index} did not render")
+
+                if themes:
+                    def bar_uses_color(color):
+                        image = screenshot(output)
+                        pixel = image.getpixel((image.width // 2, 0))
+                        return max(abs(a - b) for a, b in zip(pixel, color)) <= 3
+
+                    wait_for(lambda: bar_uses_color(themes["compact"][1]),
+                             "the Compact theme did not render")
+                    open_menu()
+                    balanced_id, balanced_color = themes["balanced"]
+                    select("ActiveTheme", balanced_id)
+                    wait_for(lambda: bar_uses_color(balanced_color),
+                             "switching to Balanced crashed the panel or left the old theme")
+                    assert panel.poll() is None and pixels() != closed
+                    key("escape")
+                    wait_for(lambda: pixels() == closed, "Escape did not close the themed menu")
+                    key("escape")
 
                 # Each confirmation defaults to Cancel. Escape also closes
                 # the popup without invoking a session action.
