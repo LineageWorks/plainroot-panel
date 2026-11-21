@@ -23,6 +23,7 @@ class PanelPopup final {
   bool show(Kind kind, plainroot_toolkit_window *parent, plainroot_ui_widget *anchor,
             std::vector<Entry> entries, Select select, bool radio = false);
   bool is_open(Kind kind) const { return window_ != nullptr && kind_ == kind; }
+  const plainroot_ui_widget *anchor() const { return window_ != nullptr ? anchor_ : nullptr; }
   void close();
   void reposition_after_layout();
 

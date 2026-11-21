@@ -12,7 +12,7 @@ project(
   ],
 )
 
-toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.8')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.9')
 ui_dep = dependency('plainroot-ui', version: '>= 0.34.3')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
@@ -37,6 +37,7 @@ executable(
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
     'src/panel_session.cpp',
+    'src/panel_control.cpp',
     'src/panel_popup.cpp',
     'src/power_indicator.cpp',
     'src/status_bar_view.cpp',

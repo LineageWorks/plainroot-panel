@@ -31,6 +31,7 @@ struct KeyboardLayout {
 
 struct CompositorState {
   std::map<std::string, CompositorOutput, std::less<>> outputs;
+  std::string focused_output;
   KeyboardLayout keyboard_layout;
   bool operator==(const CompositorState &) const = default;
 };

@@ -13,8 +13,9 @@ from status_notifier_watcher_test import KDE, property_value
 
 
 def main():
-    if len(sys.argv) != 4:
-        raise SystemExit("Usage: tray_overflow_live_test.py PANEL_BUILD POINTER_CLIENT LOCALE")
+    if len(sys.argv) not in (4, 5) or (len(sys.argv) == 5 and sys.argv[4] != "--keyboard"):
+        raise SystemExit("Usage: tray_overflow_live_test.py PANEL_BUILD POINTER_CLIENT LOCALE [--keyboard]")
+    keyboard_only = len(sys.argv) == 5
     if not os.environ.get("XDG_RUNTIME_DIR") or (
         os.environ["XDG_RUNTIME_DIR"] != os.environ.get("PLAINROOT_DEBUG_SESSION_RUNTIME_DIR")
     ):
@@ -26,14 +27,15 @@ def main():
     output, width, height = monitor["name"], monitor["width"], monitor["height"]
     rtl = locale in ("ar", "he")
     capacity = 2 if width < 600 else 3 if width < 1000 else 6
+    run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
+                 build / "plainroot-panel"]
     trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-wayland.log"
     env = os.environ.copy()
     if os.getenv("PLAINROOT_POPUP_TRACE"):
         env["WAYLAND_DEBUG"] = "client"
     with trace_path.open("w") as stderr:
         panel = subprocess.Popen(
-            [source.parent / "scripts/run-localized.sh", locale, build / "po",
-             build / "plainroot-panel", "--config", source / "examples/config.lua"],
+            [*run_panel, "--config", source / "examples/config.lua"],
             stderr=stderr, env=env)
     fixtures = []
 
@@ -56,6 +58,9 @@ def main():
             return property_value(KDE, "IsStatusNotifierHostRegistered") == "(<true>,)"
         except subprocess.CalledProcessError:
             return False
+
+    def key(*names):
+        subprocess.run([build / "plainroot-panel-virtual-keyboard", *names], check=True)
 
     try:
         wait_for(has_host, "the panel tray host did not register")
@@ -80,9 +85,22 @@ def main():
 
         hypr("dismissnotify")
         baseline = below_bar()
-        subprocess.run([pointer, str(x), "18", str(width), str(height)], check=True)
+        if keyboard_only:
+            before_focus = screenshot(output).crop((0, 0, width, 36)).tobytes()
+            subprocess.run([*run_panel, "--focus", output], check=True)
+            wait_for(lambda: screenshot(output).crop((0, 0, width, 36)).tobytes() != before_focus,
+                     "the bar did not show keyboard focus")
+            key("shift-tab", "enter")
+        else:
+            subprocess.run([pointer, str(x), "18", str(width), str(height)], check=True)
         wait_for(lambda: below_bar() != baseline, "tray overflow did not map a popup")
-        subprocess.run([build / "plainroot-panel-virtual-keyboard", "down", "enter"], check=True)
+        if keyboard_only:
+            key("escape")
+            wait_for(lambda: below_bar() == baseline, "Escape did not dismiss the tray popup")
+            key("enter")
+            wait_for(lambda: below_bar() != baseline,
+                     "keyboard focus did not return to the More button")
+        key("down", "enter")
         assert next_line(fixtures[-1]).startswith("Activate ")
         wait_for(lambda: below_bar() == baseline, "tray popup remained after selection")
         assert panel.poll() is None

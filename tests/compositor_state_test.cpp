@@ -39,9 +39,10 @@ int main() {
     return 1;
   const auto &internal = state->outputs.at("eDP-1");
   const auto &external = state->outputs.at("DP-2");
-  if (!require(internal.active_title == "Report ملف.md" &&
+  if (!require(state->focused_output == "eDP-1" &&
+                   internal.active_title == "Report ملف.md" &&
                    external.active_title.empty(),
-               "only the focused output gets the window title") ||
+               "identify the focused output for the title and keyboard entry") ||
       !require(internal.workspaces == std::vector<Workspace>{{1, "1"}, {2, "2"}, {10, "10"}},
                "insert the current workspace and sort normal workspaces") ||
       !require(external.workspaces == std::vector<Workspace>{{4, "4"}, {-1337, "Coding"}},

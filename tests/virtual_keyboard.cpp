@@ -81,6 +81,7 @@ int main(int argc, char **argv) {
   auto *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
   const xkb_rule_names names{nullptr, nullptr, "us", nullptr, nullptr};
   auto *map = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+  const auto shift_index = xkb_keymap_mod_get_index(map, XKB_MOD_NAME_SHIFT);
   char *text = xkb_keymap_get_as_string(map, XKB_KEYMAP_FORMAT_TEXT_V1);
   const uint32_t bytes = std::strlen(text) + 1;
   const int fd = memfd_create("plainroot-virtual-keymap", MFD_CLOEXEC);
@@ -95,12 +96,19 @@ int main(int argc, char **argv) {
     const std::string_view key(argv[index]);
     const uint32_t code = key == "down" ? KEY_DOWN : key == "up" ? KEY_UP
         : key == "enter" ? KEY_ENTER : key == "escape" ? KEY_ESC
-        : key == "tab" ? KEY_TAB : 0;
+        : key == "tab" || key == "shift-tab" ? KEY_TAB
+        : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME : 0;
     if (code == 0) return 2;
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (key == "shift-tab") {
+      if (shift_index >= 32) return 2;
+      wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 1U << shift_index, 0U, 0U, 0U);
+    }
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 1U);
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 0U);
+    if (key == "shift-tab")
+      wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 0U, 0U, 0U, 0U);
     if (wl_display_roundtrip(display) < 0) return 1;
   }
   wl_proxy_marshal_flags(keyboard, 3, nullptr, 1, WL_MARSHAL_FLAG_DESTROY);

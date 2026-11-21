@@ -2,6 +2,7 @@
 #define PLAINROOT_PANEL_SESSION_HPP
 
 #include "panel_config.hpp"
+#include "panel_control.hpp"
 #include "hyprland_provider.hpp"
 #include "upower_provider.hpp"
 #include "status_notifier_watcher.hpp"
@@ -29,6 +30,7 @@ class PanelSession final {
  private:
   bool reconcile_outputs();
   bool update_clock();
+  int focus_bar(std::string_view output);
   void update_compositor(CompositorState state);
   void update_power(PowerState state);
   void update_tray(const std::vector<TrayItem> &items);
@@ -48,6 +50,7 @@ class PanelSession final {
   UPowerProvider upower_;
   StatusNotifierWatcher tray_watcher_;
   StatusNotifierHost tray_host_;
+  PanelControl control_;
 };
 
 }  // namespace plainroot::panel

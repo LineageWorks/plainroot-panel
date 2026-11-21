@@ -17,8 +17,20 @@ msgstr "לא ניתן לבדוק את קובץ התצורה."
 msgid "Unable to initialize localization."
 msgstr "לא ניתן לאתחל את הגדרות השפה."
 
-msgid "Usage: plainroot-panel [--config PATH]"
-msgstr "שימוש: plainroot-panel [--config PATH]"
+msgid "Usage: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+msgstr "שימוש: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+
+#: src/main.cpp
+msgid "Use --focus to enter the running status bar. Press Escape to return to the previous app."
+msgstr "השתמשו ב־--focus כדי לעבור לשורת המצב הפעילה. לחצו על Escape כדי לחזור ליישום הקודם."
+
+#: src/main.cpp
+msgid "No matching status bar with keyboard controls is ready."
+msgstr "אין שורת מצב תואמת שמוכנה לשליטה באמצעות המקלדת."
+
+#: src/main.cpp
+msgid "Unable to contact the running status bar."
+msgstr "לא ניתן ליצור קשר עם שורת המצב הפעילה."
 
 msgid "Unknown or incomplete option."
 msgstr "אפשרות לא מוכרת או לא שלמה."

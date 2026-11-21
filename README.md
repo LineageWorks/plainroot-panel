@@ -63,6 +63,29 @@ The staged runner loads .stage/etc/plainroot/panels.lua automatically:
 The compositor must provide the wlr-layer-shell protocol. The panel reports
 an error and exits when that capability is unavailable.
 
+## Keyboard access
+
+Bind `plainroot-panel --focus` to a compositor shortcut. It requests focus
+for the bar on the focused output when available. Pass an output name after
+`--focus` to target a specific bar.
+
+This Hyprland Lua binding uses Super+Alt+P.
+
+    hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("plainroot-panel --focus"))
+
+Use Tab and Shift+Tab to move between controls, Enter or Space to activate
+one, and Escape to return to the previous app. Inside a popup, Escape first
+closes that menu. Activating a workspace or tray application also releases
+the bar's keyboard focus.
+
+The keyboard probe runs the complete entry and exit flow in an isolated
+session with a temporary compositor binding:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/keyboard_focus_live_test.py build/plainroot-panel ar
+
+## Live output and menu checks
+
 The hotplug probe runs in an isolated nested Hyprland session:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \

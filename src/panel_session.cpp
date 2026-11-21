@@ -16,12 +16,14 @@
 #include <array>
 #include <cerrno>
 #include <cstdio>
+#include <functional>
 #include <utility>
 
 namespace plainroot::panel {
 namespace {
 
 constexpr uint32_t kBarHeight = 36;
+constexpr unsigned kFocusTimeoutMs = 2000;
 
 std::string clock_field(unsigned value) {
   std::array<char, 24> text{};
@@ -41,6 +43,7 @@ struct BarSurface {
       : application(app), hyprland(provider), tray_host(host), popup(app) {}
 
   ~BarSurface() {
+    cancel_focus_timeout();
     popup.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
@@ -80,9 +83,31 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
-    tray.set_window(window, context, view.tray, tray_host, &popup);
+    tray.set_window(window, context, view.tray, &popup,
+                    [](void *data, const std::string &address, int32_t x, int32_t y) {
+                      auto &surface = *static_cast<BarSurface *>(data);
+                      try {
+                        surface.activate_after_keyboard([host = surface.tray_host, address, x, y] {
+                          host->activate(address, x, y);
+                        });
+                      } catch (...) {
+                      }
+                    }, this);
     tray.set_position(output.x, output.y);
     tray.resize(width);
+    const plainroot_toolkit_shortcut_v1 leave_shortcut{
+        sizeof(leave_shortcut), "panel.leave-keyboard", nullptr,
+        PLAINROOT_TOOLKIT_KEY_ESCAPE, 0, 0,
+        [](void *data, plainroot_toolkit_application *, plainroot_toolkit_window *,
+           const char *) { static_cast<BarSurface *>(data)->leave_keyboard(); },
+        this};
+    if (plainroot_toolkit_window_set_shortcuts_v1(window, &leave_shortcut, 1) !=
+            PLAINROOT_TOOLKIT_RESULT_OK ||
+        plainroot_toolkit_window_set_keyboard_focus_callback_v1(
+            window, [](void *data, plainroot_toolkit_window *, uint32_t focused) {
+              static_cast<BarSurface *>(data)->keyboard_focus_changed(focused != 0);
+            }, this) != PLAINROOT_TOOLKIT_RESULT_OK)
+      return false;
     if (plainroot_toolkit_window_set_ready_callback_v1(
             window, [](void *data, plainroot_toolkit_window *) {
               auto &surface = *static_cast<BarSurface *>(data);
@@ -113,6 +138,116 @@ struct BarSurface {
         }, this) == PLAINROOT_TOOLKIT_RESULT_OK;
   }
 
+  bool has_keyboard_action() const {
+    return find_action() != nullptr;
+  }
+
+  bool enter_keyboard() {
+    if (pending_activation) return false;
+    if (keyboard_active) return true;
+    popup.close();
+    if (plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
+            window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_EXCLUSIVE) !=
+        PLAINROOT_TOOLKIT_RESULT_OK)
+      return false;
+    keyboard_active = true;
+    start_focus_timeout();
+    return true;
+  }
+
+  void start_focus_timeout() {
+    cancel_focus_timeout();
+    focus_timeout = g_timeout_add(kFocusTimeoutMs, [](gpointer data) -> gboolean {
+      auto &surface = *static_cast<BarSurface *>(data);
+      surface.focus_timeout = 0;
+      surface.leave_keyboard();
+      return G_SOURCE_REMOVE;
+    }, this);
+  }
+
+  void leave_keyboard() {
+    pending_activation = {};
+    cancel_focus_timeout();
+    release_keyboard();
+  }
+
+  void release_keyboard() {
+    if (!keyboard_active) return;
+    keyboard_active = false;
+    restore_action_id = 0;
+    popup.close();
+    (void)plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
+        window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE);
+  }
+
+  void activate_after_keyboard(std::function<void()> action) {
+    if (!keyboard_active) {
+      if (!pending_activation) action();
+      return;
+    }
+    pending_activation = std::move(action);
+    start_focus_timeout();
+    // A native menu restores focus to the bar when it unmaps. Once the
+    // compositor has released the bar, send the activation to the other app
+    // or the workspace provider through its separate connection.
+    if (bar_focused) release_keyboard();
+  }
+
+  void keyboard_focus_changed(bool focused) {
+    bar_focused = focused;
+    if (pending_activation) {
+      if (focused && keyboard_active)
+        release_keyboard();
+      else if (!focused && !keyboard_active) {
+        cancel_focus_timeout();
+        auto action = std::exchange(pending_activation, {});
+        try { action(); } catch (...) {}
+      }
+      return;
+    }
+    if (!keyboard_active) return;
+    cancel_focus_timeout();
+    if (!focused) {
+      if (const auto *anchor = popup.anchor())
+        (void)plainroot_ui_widget_get_accessibility_id_v1(anchor, &restore_action_id);
+      else
+        leave_keyboard();
+      return;
+    }
+    auto *action = find_action(std::exchange(restore_action_id, 0));
+    if (action == nullptr) action = find_action();
+    if (action == nullptr || plainroot_ui_widget_accessibility_perform_action_v1(
+            action, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK) {
+      leave_keyboard();
+      return;
+    }
+    (void)plainroot_toolkit_window_request_redraw(window);
+  }
+
+  void cancel_focus_timeout() {
+    if (focus_timeout != 0) g_source_remove(focus_timeout);
+    focus_timeout = 0;
+  }
+
+  plainroot_ui_widget *find_action(uint64_t id = 0) const {
+    for (const auto *group : {view.workspaces, view.tray}) {
+      size_t count = 0;
+      (void)plainroot_ui_widget_accessibility_child_count_v1(group, &count);
+      for (size_t index = 0; index < count; ++index) {
+        const plainroot_ui_widget *widget = nullptr;
+        if (plainroot_ui_widget_accessibility_child_at_v1(group, index, &widget) !=
+                PLAINROOT_UI_RESULT_OK || widget == nullptr)
+          continue;
+        uint64_t candidate_id = 0;
+        if (id == 0 ||
+            (plainroot_ui_widget_get_accessibility_id_v1(widget, &candidate_id) ==
+                 PLAINROOT_UI_RESULT_OK && candidate_id == id))
+          return const_cast<plainroot_ui_widget *>(widget);
+      }
+    }
+    return nullptr;
+  }
+
   void set_compositor(const CompositorState &snapshot) {
     const auto found = snapshot.outputs.find(output_name);
     const CompositorOutput empty;
@@ -135,7 +270,7 @@ struct BarSurface {
         [](void *data, const Workspace &workspace) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
-            surface.hyprland->activate_workspace(workspace);
+            surface.activate_workspace(workspace);
           } catch (...) {
           }
         }, this, [](void *data, plainroot_ui_widget *anchor) {
@@ -157,8 +292,14 @@ struct BarSurface {
     }
     popup.show(PanelPopup::Kind::workspace, window, anchor, std::move(entries),
         [this, workspaces = std::move(workspaces)](size_t index) {
-          hyprland->activate_workspace(workspaces.at(index));
+          activate_workspace(workspaces.at(index));
         }, true);
+  }
+
+  void activate_workspace(const Workspace &workspace) {
+    activate_after_keyboard([provider = hyprland, workspace] {
+      provider->activate_workspace(workspace);
+    });
   }
 
   void set_power(PowerState state) {
@@ -190,6 +331,11 @@ struct BarSurface {
   KeyboardLayout keyboard;
   std::string output_name;
   uint32_t width = 0;
+  unsigned focus_timeout = 0;
+  std::function<void()> pending_activation;
+  uint64_t restore_action_id = 0;
+  bool keyboard_active = false;
+  bool bar_focused = false;
 };
 
 PanelSession::PanelSession(plainroot_toolkit_application *application,
@@ -243,6 +389,9 @@ bool PanelSession::start() {
   if (!instance.empty()) hyprland_.start(instance);
   upower_.start();
   tray_watcher_.start();
+  control_.start([](void *data, std::string_view output) {
+    return static_cast<PanelSession *>(data)->focus_bar(output);
+  }, this);
   return clock_source_ != 0 &&
          plainroot_toolkit_application_set_outputs_changed_callback_v1(
              application_,
@@ -251,6 +400,22 @@ bool PanelSession::start() {
                if (!session.reconcile_outputs()) session.fail();
              },
              this) == PLAINROOT_TOOLKIT_RESULT_OK;
+}
+
+int PanelSession::focus_bar(std::string_view output) {
+  if (surfaces_.empty()) return -ENODEV;
+  const auto preferred = output.empty() ? std::string_view(compositor_.focused_output) : output;
+  auto target = std::ranges::find_if(surfaces_, [&](const auto &entry) {
+    return entry.second->output_name == preferred;
+  });
+  if (target == surfaces_.end()) {
+    if (!output.empty()) return -ENODEV;
+    target = surfaces_.begin();
+  }
+  if (!target->second->has_keyboard_action()) return -ENODATA;
+  for (const auto &entry : surfaces_)
+    if (entry.first != target->first) entry.second->leave_keyboard();
+  return target->second->enter_keyboard() ? 0 : -EAGAIN;
 }
 
 void PanelSession::fail() {

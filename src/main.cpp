@@ -1,4 +1,5 @@
 #include "panel_config.hpp"
+#include "panel_control.hpp"
 #include "panel_session.hpp"
 
 #include <plainroot/core/filesystem.hpp>
@@ -6,6 +7,7 @@
 #include <plainroot/toolkit/toolkit.h>
 
 #include <array>
+#include <cerrno>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -25,6 +27,11 @@ void report(const char *message, const char *detail = nullptr) {
   if (detail != nullptr && detail[0] != '\0')
     std::fprintf(stderr, ": %s", detail);
   std::fputc('\n', stderr);
+}
+
+void print_usage() {
+  std::puts(_("Usage: plainroot-panel [--config PATH] | --focus [OUTPUT]"));
+  std::puts(_("Use --focus to enter the running status bar. Press Escape to return to the previous app."));
 }
 
 bool locate_configuration(std::string &path) {
@@ -65,17 +72,30 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  if (argc >= 2 && std::string_view(argv[1]) == "--focus") {
+    if (argc > 3 || (argc == 3 && std::string_view(argv[2]).starts_with("--"))) {
+      print_usage();
+      return 2;
+    }
+    const int result = plainroot::panel::request_panel_focus(argc == 3 ? argv[2] : "");
+    if (result >= 0) return 0;
+    report(result == -ENODEV || result == -ENODATA || result == -EAGAIN
+        ? _("No matching status bar with keyboard controls is ready.")
+        : _("Unable to contact the running status bar."));
+    return 1;
+  }
+
   std::string config_path;
   bool explicit_config = false;
   for (int index = 1; index < argc; ++index) {
     const std::string_view argument(argv[index]);
     if (argument == "--help" || argument == "-h") {
-      std::puts(_("Usage: plainroot-panel [--config PATH]"));
+      print_usage();
       return 0;
     }
     if (argument != "--config" || index + 1 >= argc) {
       report(_("Unknown or incomplete option."), argv[index]);
-      std::puts(_("Usage: plainroot-panel [--config PATH]"));
+      print_usage();
       return 2;
     }
     config_path = argv[++index];

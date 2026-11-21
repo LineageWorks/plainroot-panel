@@ -15,13 +15,14 @@ TrayStrip::~TrayStrip() {
 
 void TrayStrip::set_window(plainroot_toolkit_window *window,
                             plainroot_ui_context *context,
-                            plainroot_ui_widget *group, StatusNotifierHost *host,
-                            PanelPopup *popup) {
+                            plainroot_ui_widget *group, PanelPopup *popup, Activate activate,
+                            void *activate_data) {
   window_ = window;
   context_ = context;
   group_ = group;
-  host_ = host;
   popup_ = popup;
+  activate_ = activate;
+  activate_data_ = activate_data;
 }
 
 void TrayStrip::set_position(int32_t x, int32_t y) {
@@ -85,7 +86,7 @@ void TrayStrip::refresh() {
             plainroot_ui_rect_v1 bounds{};
             bounds.struct_size = sizeof(bounds);
             plainroot_ui_widget_bounds_v1(widget, &bounds);
-            strip.host_->activate(control.item.address,
+            strip.activate(control.item.address,
                 strip.x_ + std::lround(bounds.x + bounds.width / 2),
                 strip.y_ + std::lround(bounds.y + bounds.height));
           }, entry.get());
@@ -164,8 +165,12 @@ void TrayStrip::show_overflow(plainroot_ui_widget *anchor) {
   const int y = y_ + std::lround(bounds.y + bounds.height);
   popup_->show(PanelPopup::Kind::tray, window_, anchor, std::move(entries),
       [this, x, y, addresses = std::move(addresses)](size_t index) {
-        host_->activate(addresses.at(index), x, y);
+        activate(addresses.at(index), x, y);
       });
+}
+
+void TrayStrip::activate(const std::string &address, int32_t x, int32_t y) {
+  activate_(activate_data_, address, x, y);
 }
 
 void TrayStrip::update_icon(Control &control, const TrayItem &item) {

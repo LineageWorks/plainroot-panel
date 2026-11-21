@@ -114,6 +114,7 @@ std::optional<CompositorState> parse_hyprland_state(
   json_array_foreach(monitor_list.get(), index, value) {
     auto name = text_field(value, "name", 127);
     if (name.empty() || json_is_true(json_object_get(value, "disabled"))) continue;
+    if (json_is_true(json_object_get(value, "focused"))) result.focused_output = name;
     auto &output = result.outputs[std::move(name)];
     output.active_workspace = read_workspace(json_object_get(value, "activeWorkspace"));
     if (shows_active_window(value, active.get()))

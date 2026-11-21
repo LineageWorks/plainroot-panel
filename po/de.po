@@ -17,8 +17,20 @@ msgstr "Die Konfigurationsdatei konnte nicht geprüft werden."
 msgid "Unable to initialize localization."
 msgstr "Die Spracheinstellungen konnten nicht initialisiert werden."
 
-msgid "Usage: plainroot-panel [--config PATH]"
-msgstr "Aufruf: plainroot-panel [--config PATH]"
+msgid "Usage: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+msgstr "Aufruf: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+
+#: src/main.cpp
+msgid "Use --focus to enter the running status bar. Press Escape to return to the previous app."
+msgstr "Mit --focus wechseln Sie zur laufenden Statusleiste. Drücken Sie Esc, um zur vorherigen Anwendung zurückzukehren."
+
+#: src/main.cpp
+msgid "No matching status bar with keyboard controls is ready."
+msgstr "Keine passende Statusleiste mit Tastatursteuerung ist bereit."
+
+#: src/main.cpp
+msgid "Unable to contact the running status bar."
+msgstr "Die laufende Statusleiste ist nicht erreichbar."
 
 msgid "Unknown or incomplete option."
 msgstr "Unbekannte oder unvollständige Option."

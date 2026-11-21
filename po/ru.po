@@ -17,8 +17,20 @@ msgstr "Не удалось проверить файл конфигурации
 msgid "Unable to initialize localization."
 msgstr "Не удалось инициализировать локализацию."
 
-msgid "Usage: plainroot-panel [--config PATH]"
-msgstr "Использование: plainroot-panel [--config PATH]"
+msgid "Usage: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+msgstr "Использование: plainroot-panel [--config PATH] | --focus [OUTPUT]"
+
+#: src/main.cpp
+msgid "Use --focus to enter the running status bar. Press Escape to return to the previous app."
+msgstr "Используйте --focus, чтобы перейти к работающей строке состояния. Нажмите Esc, чтобы вернуться в предыдущее приложение."
+
+#: src/main.cpp
+msgid "No matching status bar with keyboard controls is ready."
+msgstr "Подходящая строка состояния с управлением с клавиатуры ещё не готова."
+
+#: src/main.cpp
+msgid "Unable to contact the running status bar."
+msgstr "Не удалось связаться с работающей строкой состояния."
 
 msgid "Unknown or incomplete option."
 msgstr "Неизвестный или неполный параметр."
