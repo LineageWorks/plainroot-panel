@@ -34,8 +34,6 @@ class VolumeControl final {
   bool build_popup();
   bool position(plainroot_toolkit_layer_popup_position_v1 &position) const;
   void sync_popup();
-  int draw(const plainroot_ui_rect_v1 &bounds,
-           plainroot_render_command_list_v2 *commands) const;
 
   plainroot_toolkit_application *app_;
   AudioVolumeProvider &provider_;

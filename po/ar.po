@@ -149,3 +149,19 @@ msgstr "غير متاح"
 #: src/volume_control.cpp
 msgid "No default audio device"
 msgstr "لا يوجد جهاز صوت افتراضي"
+
+#: src/volume_control.cpp
+msgid "Output"
+msgstr "الإخراج"
+
+#: src/volume_control.cpp
+msgid "Input"
+msgstr "الإدخال"
+
+#: src/volume_control.cpp
+msgid "Unmute output"
+msgstr "إلغاء كتم صوت الإخراج"
+
+#: src/volume_control.cpp
+msgid "Unmute input"
+msgstr "إلغاء كتم صوت الإدخال"

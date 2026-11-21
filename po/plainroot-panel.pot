@@ -179,3 +179,19 @@ msgstr ""
 #: src/volume_control.cpp
 msgid "No default audio device"
 msgstr ""
+
+#: src/volume_control.cpp
+msgid "Output"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Input"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Unmute output"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Unmute input"
+msgstr ""

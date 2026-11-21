@@ -9,7 +9,8 @@ when switching is available. Hyprland and compositors that expose
 `zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
 also supplies the main keyboard's active layout. Each indicator appears as
 its data becomes available. The volume button sits before power and opens
-volume and mute controls for the default output and input. It follows
+volume sliders and mute icons for the default output and input. Muting a
+device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
 When UPower is available, the end region shows battery

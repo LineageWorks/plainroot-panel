@@ -107,31 +107,47 @@ set-default-source panel_input_a
             closed = below_bar()
             activate_panel()
             wait_for(lambda: below_bar() != closed, "the volume popup did not render")
-            keyboard("up")
+            keyboard("tab", "up")
             wait_for(lambda: level("sink", "panel_output_a") == 41,
                      "the output slider did not change the default sink")
-            keyboard("tab", "enter")
+            before_mute = below_bar()
+            keyboard("shift-tab", "enter")
             wait_for(lambda: muted("sink", "panel_output_a"), "output mute did not apply")
+            wait_for(lambda: below_bar() != before_mute, "output mute did not redraw")
+            keyboard("tab", "up")  # The disabled output slider is skipped.
+            assert level("sink", "panel_output_a") == 41
+            assert level("source", "panel_input_a") == 60
             keyboard("tab", "up")
             wait_for(lambda: level("source", "panel_input_a") == 61,
                      "the input slider did not change the default source")
-            keyboard("tab", "enter")
+            before_mute = below_bar()
+            keyboard("shift-tab", "enter")
             wait_for(lambda: muted("source", "panel_input_a"), "input mute did not apply")
+            wait_for(lambda: below_bar() != before_mute, "input mute did not redraw")
+            keyboard("tab", "up")  # The disabled input slider is skipped.
+            assert level("source", "panel_input_a") == 61
+            assert muted("sink", "panel_output_a")
+            before_unmute = below_bar()
+            keyboard("enter")
+            wait_for(lambda: not muted("sink", "panel_output_a"), "output did not unmute")
+            wait_for(lambda: below_bar() != before_unmute, "output unmute did not redraw")
+            keyboard("tab", "up")
+            wait_for(lambda: level("sink", "panel_output_a") == 42,
+                     "unmuting did not restore the output slider at its previous level")
 
             previous_levels = below_bar()
             pactl("set-default-sink", "panel_output_b")
             pactl("set-default-source", "panel_input_b")
             # The visible controls should refresh while their popup stays open.
             wait_for(lambda: below_bar() != previous_levels, "default device changes did not render")
-            keyboard("shift-tab")
-            keyboard("up")
+            keyboard("tab", "tab", "up")
             wait_for(lambda: level("source", "panel_input_b") == 1,
                      "input did not follow the new default or adjust from zero")
             keyboard("shift-tab", "shift-tab", "up")
             wait_for(lambda: level("sink", "panel_output_b") == 31,
                      "output did not follow the new default")
             assert level("source", "panel_input_a") == 61
-            assert level("sink", "panel_output_a") == 41
+            assert level("sink", "panel_output_a") == 42
 
             keyboard("escape")
             wait_for(lambda: below_bar() == closed, "Escape did not dismiss the popup")
@@ -141,7 +157,8 @@ set-default-source panel_input_a
             wait_for(lambda: end_region() == unavailable, "the icon remained without audio")
             assert panel.poll() is None
             print(f"{locale} {image.width}×{image.height}: output and input volume, independent "
-                  "mute, default-device changes, zero volume, and mixer disconnect passed.")
+                  "mute with disabled sliders, default-device changes, zero volume, "
+                  "and mixer disconnect passed.")
         except Exception:
             print(f"Panel exit status {panel.poll()}", file=sys.stderr)
             log_path = root / "pulse.log"

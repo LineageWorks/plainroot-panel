@@ -149,3 +149,19 @@ msgstr "Недоступно"
 #: src/volume_control.cpp
 msgid "No default audio device"
 msgstr "Нет аудиоустройства по умолчанию"
+
+#: src/volume_control.cpp
+msgid "Output"
+msgstr "Вывод"
+
+#: src/volume_control.cpp
+msgid "Input"
+msgstr "Вход"
+
+#: src/volume_control.cpp
+msgid "Unmute output"
+msgstr "Включить звук на выходе"
+
+#: src/volume_control.cpp
+msgid "Unmute input"
+msgstr "Включить звук на входе"

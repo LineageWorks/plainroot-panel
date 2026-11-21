@@ -149,3 +149,19 @@ msgstr "Nicht verfügbar"
 #: src/volume_control.cpp
 msgid "No default audio device"
 msgstr "Kein Standard-Audiogerät"
+
+#: src/volume_control.cpp
+msgid "Output"
+msgstr "Ausgabe"
+
+#: src/volume_control.cpp
+msgid "Input"
+msgstr "Eingang"
+
+#: src/volume_control.cpp
+msgid "Unmute output"
+msgstr "Stummschaltung der Ausgabe aufheben"
+
+#: src/volume_control.cpp
+msgid "Unmute input"
+msgstr "Stummschaltung des Eingangs aufheben"

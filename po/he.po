@@ -149,3 +149,19 @@ msgstr "לא זמין"
 #: src/volume_control.cpp
 msgid "No default audio device"
 msgstr "אין התקן שמע שמוגדר כברירת מחדל"
+
+#: src/volume_control.cpp
+msgid "Output"
+msgstr "פלט"
+
+#: src/volume_control.cpp
+msgid "Input"
+msgstr "קלט"
+
+#: src/volume_control.cpp
+msgid "Unmute output"
+msgstr "ביטול השתקת הפלט"
+
+#: src/volume_control.cpp
+msgid "Unmute input"
+msgstr "ביטול השתקת הקלט"
