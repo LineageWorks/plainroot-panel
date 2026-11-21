@@ -114,6 +114,7 @@ void TitleTooltip::show() {
   float padding = 8.0F;
   (void)plainroot_ui_context_spacing_v2(context_, PLAINROOT_UI_SPACE_2, &padding);
   const float body_width = std::max(1.0F, float(width) - padding * 2);
+  const uint32_t available_height = output_height_ - parent.height - 8;
   auto *root = plainroot_ui_padding_create_v1(context_, padding, padding, padding, padding, 0);
   auto *body = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   auto *text = plainroot_ui_rich_text_create_v1(context_, body_width, 0);
@@ -128,15 +129,21 @@ void TitleTooltip::show() {
       plainroot_ui_context_set_root_v1(context_, root) != PLAINROOT_UI_RESULT_OK)
     return;
 
-  const uint32_t available_height = output_height_ - parent.height - 8;
   const plainroot_ui_rect_v1 viewport{sizeof(viewport), 0, 0, float(width),
                                      float(available_height)};
   plainroot_ui_rect_v1 measured{sizeof(measured), 0, 0, 0, 0};
-  if (plainroot_ui_context_layout_v1(context_, &viewport) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_bounds_v1(text, &measured) != PLAINROOT_UI_RESULT_OK)
+  const auto layout = plainroot_ui_context_layout_v1(context_, &viewport);
+  uint32_t height = available_height;
+  if (layout == PLAINROOT_UI_RESULT_OK) {
+    if (plainroot_ui_widget_bounds_v1(text, &measured) != PLAINROOT_UI_RESULT_OK)
+      return;
+    height = std::min(available_height,
+        static_cast<uint32_t>(std::ceil(measured.height + padding * 2)));
+  } else if (layout != PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE) {
     return;
-  const auto height = std::min(available_height,
-      static_cast<uint32_t>(std::ceil(measured.height + padding * 2)));
+  }
+  // A wrapped title can exceed the output before the box has assigned bounds.
+  // Give it a scroll viewport at the available height in that case too.
   if (height == available_height) {
     auto *scroll = plainroot_ui_vertical_scroll_area_create_v1(
         context_, body_width, std::max(1.0F, float(height) - padding * 2), 0);

@@ -23,8 +23,8 @@ Down to choose actions, Back to return from a submenu, and Escape to
 dismiss the popup.
 
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
-integration. See the desktop status bar roadmap for the upcoming built-in
-components.
+integration. See the desktop status bar roadmap for design decisions and
+verification.
 
 ## Configuration
 
@@ -97,10 +97,19 @@ session with a temporary compositor binding:
 ## Live output and menu checks
 
 The title probe checks hover, keyboard focus, and title changes in the
-isolated session.
+isolated session. Oversized tooltips get a scroll viewport within the output.
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
       python3 plainroot-panel/tests/title_tooltip_live_test.py build/plainroot-panel ar
+
+Use a generated Appearance theme bundle to check live palette selection and
+larger text. The probe writes its modified copies only to the isolated
+session's data directory and then runs the title probe with the larger theme.
+
+    PLAINROOT_DEBUG_MONITOR_MODE=390x844@60 PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 \
+      just debug-session --phone --orientation landscape -- \
+      python3 plainroot-panel/tests/theme_live_test.py \
+      build/plainroot-panel de /path/to/generated-theme.json
 
 The hotplug probe runs in an isolated nested Hyprland session:
 
