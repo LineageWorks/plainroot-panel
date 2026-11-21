@@ -84,7 +84,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   tray = group();
   auto *end_indicators = group();
   title = make_label(context, {});
-  power = make_label(context, {});
+  power = power_indicator_.build(context);
   keyboard_layout = make_label(context, {});
   clock = make_label(context, clock_text);
 
@@ -95,7 +95,6 @@ bool StatusBarView::build(plainroot_ui_context *context,
          add(end, end_indicators) && add(row, start) && add(row, center) &&
          add(row, end) && add(root, row) &&
          plainroot_ui_widget_set_visible_v1(tray, false) == PLAINROOT_UI_RESULT_OK &&
-         plainroot_ui_widget_set_visible_v1(power, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(keyboard_layout, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_text_direction_v1(clock, PLAINROOT_UI_TEXT_LTR) ==
              PLAINROOT_UI_RESULT_OK &&

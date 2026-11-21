@@ -38,6 +38,7 @@ bool add_sample(plainroot_ui_context *context, plainroot_ui_widget *group,
 }
 
 bool check_layout(const char *language, bool rtl) {
+  using plainroot::panel::PowerActivity;
   using plainroot::panel::StatusBarView;
   const auto context = std::unique_ptr<plainroot_ui_context,
       decltype(&plainroot_ui_context_destroy)>(
@@ -47,12 +48,13 @@ bool check_layout(const char *language, bool rtl) {
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
       !set_text(view.title, "Notes · ملاحظات") ||
-      !set_text(view.power, "85%") || !set_text(view.keyboard_layout, "EN") ||
+      !view.set_power({PowerActivity::charging, 85, false}) ||
+      !set_text(view.keyboard_layout, "EN") ||
       !add_sample(context.get(), view.workspaces, "1  2  3") ||
       !add_sample(context.get(), view.tray, "Mail") ||
       !add_sample(context.get(), view.tray, "Sync"))
     return false;
-  for (auto *indicator : {view.tray, view.power, view.keyboard_layout})
+  for (auto *indicator : {view.tray, view.keyboard_layout})
     if (plainroot_ui_widget_set_visible_v1(indicator, true) != PLAINROOT_UI_RESULT_OK)
       return false;
 
@@ -141,9 +143,48 @@ bool check_workspace_controls() {
                  "activation requests the target and waits for compositor confirmation");
 }
 
+bool check_power_emission() {
+  using namespace plainroot::panel;
+  const auto context = std::unique_ptr<plainroot_ui_context,
+      decltype(&plainroot_ui_context_destroy)>(
+          create_status_bar_context("en"), plainroot_ui_context_destroy);
+  const auto commands = std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)>(
+          plainroot_render_command_list_v2_create(),
+          plainroot_render_command_list_v2_destroy);
+  StatusBarView view;
+  if (!context || !commands || !view.build(context.get(), "17:04")) return false;
+  const plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, 390, 36};
+  const std::array states{
+      PowerState{},
+      PowerState{PowerActivity::discharging, 72, true},
+      PowerState{PowerActivity::charging, 81, false},
+      PowerState{PowerActivity::battery, std::nullopt, false},
+      PowerState{PowerActivity::empty, 0, true},
+      PowerState{PowerActivity::mains, std::nullopt, false},
+      PowerState{},
+  };
+  for (const auto &state : states) {
+    plainroot_render_command_list_v2_clear(commands.get());
+    if (!require(view.set_power(state) &&
+                     plainroot_ui_context_layout_v1(context.get(), &bounds) == PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_context_emit_v1(context.get(), commands.get()) == PLAINROOT_UI_RESULT_OK,
+                 "every power state emits valid render commands"))
+      return false;
+    uint8_t visible = 0;
+    if (!require(plainroot_ui_widget_get_visible_v1(view.power, &visible) ==
+                     PLAINROOT_UI_RESULT_OK &&
+                     (visible != 0) == (state.activity != PowerActivity::unavailable),
+                 "an unavailable power provider leaves the power slot hidden"))
+      return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 int main() {
   return check_layout("en", false) && check_layout("ar", true) &&
-      check_layout("he", true) && check_workspace_controls() ? 0 : 1;
+      check_layout("he", true) && check_workspace_controls() &&
+      check_power_emission() ? 0 : 1;
 }

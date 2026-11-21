@@ -43,3 +43,37 @@ msgstr "Местное время"
 
 msgid "Keyboard layout"
 msgstr "Раскладка клавиатуры"
+
+#, c-format
+msgid "%s%%"
+msgstr "%s %%"
+
+msgid "AC power"
+msgstr "Питание от сети"
+
+msgid "Battery charging"
+msgstr "Батарея заряжается"
+
+msgid "Battery fully charged"
+msgstr "Батарея полностью заряжена"
+
+msgid "Battery charging paused"
+msgstr "Зарядка батареи приостановлена"
+
+msgid "Battery empty"
+msgstr "Батарея разряжена"
+
+msgid "Running on battery"
+msgstr "Питание от батареи"
+
+msgid "Battery level unavailable"
+msgstr "Уровень заряда батареи недоступен"
+
+msgid "AC power connected"
+msgstr "Подключено питание от сети"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "Power supply"
+msgstr "Электропитание"

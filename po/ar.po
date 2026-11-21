@@ -43,3 +43,37 @@ msgstr "الوقت المحلي"
 
 msgid "Keyboard layout"
 msgstr "تخطيط لوحة المفاتيح"
+
+#, c-format
+msgid "%s%%"
+msgstr "%s٪"
+
+msgid "AC power"
+msgstr "طاقة التيار المتردد"
+
+msgid "Battery charging"
+msgstr "جارٍ شحن البطارية"
+
+msgid "Battery fully charged"
+msgstr "البطارية مشحونة بالكامل"
+
+msgid "Battery charging paused"
+msgstr "شحن البطارية متوقف مؤقتًا"
+
+msgid "Battery empty"
+msgstr "البطارية فارغة"
+
+msgid "Running on battery"
+msgstr "يعمل على البطارية"
+
+msgid "Battery level unavailable"
+msgstr "مستوى شحن البطارية غير متاح"
+
+msgid "AC power connected"
+msgstr "طاقة التيار المتردد متصلة"
+
+msgid "Battery"
+msgstr "البطارية"
+
+msgid "Power supply"
+msgstr "مصدر الطاقة"

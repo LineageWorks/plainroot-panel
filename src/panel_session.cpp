@@ -113,6 +113,11 @@ struct BarSurface {
         }, hyprland);
   }
 
+  void set_power(PowerState state) {
+    if (view.set_power(state))
+      plainroot_toolkit_window_request_redraw(window);
+  }
+
   void set_clock(const std::string &text) {
     if (plainroot_ui_widget_set_text_v1(
             view.clock, text.data(), static_cast<uint32_t>(text.size())) ==
@@ -137,6 +142,9 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
     : application_(application), configuration_(configuration),
       hyprland_([](void *data, CompositorState state) {
         static_cast<PanelSession *>(data)->update_compositor(std::move(state));
+      }, this),
+      upower_([](void *data, PowerState state) {
+        static_cast<PanelSession *>(data)->update_power(state);
       }, this) {}
 
 PanelSession::~PanelSession() {
@@ -175,6 +183,7 @@ bool PanelSession::start() {
 
   const auto instance = hyprland_instance_path();
   if (!instance.empty()) hyprland_.start(instance);
+  upower_.start();
   return clock_source_ != 0 &&
          plainroot_toolkit_application_set_outputs_changed_callback_v1(
              application_,
@@ -194,6 +203,12 @@ void PanelSession::update_compositor(CompositorState state) {
   compositor_ = std::move(state);
   for (const auto &[id, surface] : surfaces_)
     surface->set_compositor(compositor_);
+}
+
+void PanelSession::update_power(PowerState state) {
+  power_ = state;
+  for (const auto &[id, surface] : surfaces_)
+    surface->set_power(state);
 }
 
 bool PanelSession::update_clock() {
@@ -247,6 +262,7 @@ bool PanelSession::reconcile_outputs() {
     auto surface = std::make_unique<BarSurface>(application_, &hyprland_);
     if (!surface->create(output, clock_text_)) return false;
     surface->set_compositor(compositor_);
+    surface->set_power(power_);
     surfaces_.emplace(id, std::move(surface));
   }
   return true;

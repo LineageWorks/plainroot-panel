@@ -43,3 +43,37 @@ msgstr "Ortszeit"
 
 msgid "Keyboard layout"
 msgstr "Tastaturbelegung"
+
+#, c-format
+msgid "%s%%"
+msgstr "%s %%"
+
+msgid "AC power"
+msgstr "Netzstrom"
+
+msgid "Battery charging"
+msgstr "Akku wird geladen"
+
+msgid "Battery fully charged"
+msgstr "Akku vollständig geladen"
+
+msgid "Battery charging paused"
+msgstr "Akkuladung pausiert"
+
+msgid "Battery empty"
+msgstr "Akku leer"
+
+msgid "Running on battery"
+msgstr "Akkubetrieb"
+
+msgid "Battery level unavailable"
+msgstr "Akkustand nicht verfügbar"
+
+msgid "AC power connected"
+msgstr "Netzstrom angeschlossen"
+
+msgid "Battery"
+msgstr "Akku"
+
+msgid "Power supply"
+msgstr "Stromversorgung"

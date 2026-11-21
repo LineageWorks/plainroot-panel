@@ -59,6 +59,51 @@ msgstr ""
 msgid "Local time"
 msgstr ""
 
-#: src/status_bar_view.cpp:116
+#: src/status_bar_view.cpp:115
 msgid "Keyboard layout"
+msgstr ""
+
+#: src/power_indicator.cpp:32
+#, c-format
+msgid "%s%%"
+msgstr ""
+
+#: src/power_indicator.cpp:38
+msgid "AC power"
+msgstr ""
+
+#: src/power_indicator.cpp:39
+msgid "Battery charging"
+msgstr ""
+
+#: src/power_indicator.cpp:40
+msgid "Battery fully charged"
+msgstr ""
+
+#: src/power_indicator.cpp:41
+msgid "Battery charging paused"
+msgstr ""
+
+#: src/power_indicator.cpp:42
+msgid "Battery empty"
+msgstr ""
+
+#: src/power_indicator.cpp:44
+msgid "Running on battery"
+msgstr ""
+
+#: src/power_indicator.cpp:45 src/power_indicator.cpp:47
+msgid "Battery level unavailable"
+msgstr ""
+
+#: src/power_indicator.cpp:48
+msgid "AC power connected"
+msgstr ""
+
+#: src/power_indicator.cpp:48
+msgid "Battery"
+msgstr ""
+
+#: src/power_indicator.cpp:62
+msgid "Power supply"
 msgstr ""

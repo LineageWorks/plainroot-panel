@@ -1,2 +1,3 @@
 src/main.cpp
 src/status_bar_view.cpp
+src/power_indicator.cpp

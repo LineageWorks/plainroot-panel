@@ -5,8 +5,9 @@ enabled output and reserves 36 logical units of work area. The local
 24-hour clock follows the selected locale. On Hyprland, workspace controls
 show nearby workspaces and switch between them, the focused output shows
 its visible window title, and the end region shows the main keyboard's
-active layout. The process keeps running if the
-last eligible output is disconnected and creates a bar when it returns.
+active layout. When UPower is available, the end region also shows battery
+level and charge state or AC power. The process keeps running if the last
+eligible output is disconnected and creates a bar when it returns.
 
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
 integration. See the desktop status bar roadmap for the upcoming built-in
@@ -64,6 +65,11 @@ The live compositor-state probe also requires `grim` and Python Pillow:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/hyprland_live_test.py build/plainroot-panel
+
+The power rendering probe uses a private UPower fixture with the same tools:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
+      python3 plainroot-panel/tests/upower_live_test.py build/plainroot-panel
 
 ## License
 

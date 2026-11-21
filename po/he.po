@@ -43,3 +43,37 @@ msgstr "שעה מקומית"
 
 msgid "Keyboard layout"
 msgstr "פריסת מקלדת"
+
+#, c-format
+msgid "%s%%"
+msgstr "%s%%"
+
+msgid "AC power"
+msgstr "מתח רשת"
+
+msgid "Battery charging"
+msgstr "הסוללה נטענת"
+
+msgid "Battery fully charged"
+msgstr "הסוללה טעונה במלואה"
+
+msgid "Battery charging paused"
+msgstr "טעינת הסוללה מושהית"
+
+msgid "Battery empty"
+msgstr "הסוללה ריקה"
+
+msgid "Running on battery"
+msgstr "פועל על סוללה"
+
+msgid "Battery level unavailable"
+msgstr "רמת טעינת הסוללה אינה זמינה"
+
+msgid "AC power connected"
+msgstr "מחובר למתח רשת"
+
+msgid "Battery"
+msgstr "סוללה"
+
+msgid "Power supply"
+msgstr "אספקת חשמל"

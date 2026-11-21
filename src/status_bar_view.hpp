@@ -1,6 +1,8 @@
 #ifndef PLAINROOT_STATUS_BAR_VIEW_HPP
 #define PLAINROOT_STATUS_BAR_VIEW_HPP
 
+#include "power_indicator.hpp"
+
 #include <plainroot/ui/widgets.h>
 
 #include <string_view>
@@ -21,6 +23,10 @@ struct StatusBarView final {
   bool set_compositor_labels(std::string_view window_title,
                              std::string_view keyboard_short,
                              std::string_view keyboard_full);
+  bool set_power(PowerState state) { return power_indicator_.update(state); }
+
+ private:
+  PowerIndicator power_indicator_;
 };
 
 }  // namespace plainroot::panel

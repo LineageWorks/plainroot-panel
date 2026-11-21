@@ -20,6 +20,7 @@ core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 jansson_dep = dependency('jansson')
 threads_dep = dependency('threads')
+systemd_dep = dependency('libsystemd')
 
 configuration_sources = [
   'src/panel_config.cpp',
@@ -32,13 +33,16 @@ executable(
   [
     'src/main.cpp',
     'src/compositor_state.cpp',
+    'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
     'src/panel_session.cpp',
+    'src/power_indicator.cpp',
     'src/status_bar_view.cpp',
+    'src/upower_provider.cpp',
     'src/workspace_strip.cpp',
   ],
   dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, glib_dep,
-                 jansson_dep, threads_dep],
+                 jansson_dep, threads_dep, systemd_dep],
   install: true,
 )
 
@@ -66,7 +70,8 @@ install_data(
 
 status_bar_test = executable(
   'plainroot-panel-status-bar-test',
-  ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp', 'src/workspace_strip.cpp'],
+  ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp',
+   'src/workspace_strip.cpp', 'src/power_indicator.cpp'],
   dependencies: [toolkit_dep, ui_dep, i18n_dep],
   include_directories: include_directories('src'),
 )
@@ -97,3 +102,19 @@ executable(
   'tests/wayland_title_window.cpp',
   dependencies: [dependency('plainroot-wayland'), dependency('wayland-client')],
 )
+
+upower_probe = executable(
+  'plainroot-panel-upower-probe',
+  ['tests/upower_probe.cpp', 'src/upower_provider.cpp', 'src/dbus_connection.cpp'],
+  dependencies: [glib_dep, systemd_dep],
+  include_directories: include_directories('src'),
+)
+upower_fixture = executable(
+  'plainroot-panel-upower-fixture',
+  'tests/upower_fixture.cpp',
+  dependencies: [systemd_dep],
+)
+dbus_run_session = find_program('dbus-run-session')
+test('Panel UPower service lifecycle', dbus_run_session,
+     args: ['--', python, files('tests/upower_provider_test.py'),
+            upower_probe, upower_fixture])
