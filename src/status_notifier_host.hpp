@@ -2,10 +2,12 @@
 #define PLAINROOT_PANEL_STATUS_NOTIFIER_HOST_HPP
 
 #include "dbus_connection.hpp"
+#include "tray_menu.hpp"
 
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,7 +40,11 @@ class StatusNotifierHost final {
   ~StatusNotifierHost();
   void start();
   void stop();
-  void activate(const std::string &address, int32_t x, int32_t y);
+  void activate(const std::string &address, int32_t x, int32_t y,
+                bool context_menu = false);
+  bool open_menu(const std::string &address, TrayMenu &menu, TrayMenu::Updated updated);
+  void activate_menu_item(const std::string &address, const TrayMenuEndpoint &endpoint,
+                          int32_t id);
 
  private:
   struct Item;
@@ -59,6 +65,7 @@ class StatusNotifierHost final {
   void request_items();
   void reconcile_items(std::vector<std::string> addresses);
   void publish();
+  std::optional<TrayMenuEndpoint> menu_endpoint(const std::string &address) const;
 
   static int host_name_acquired(sd_bus_message *, void *, sd_bus_error *);
   static int owner_reply(sd_bus_message *, void *, sd_bus_error *);

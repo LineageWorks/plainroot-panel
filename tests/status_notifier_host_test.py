@@ -85,6 +85,34 @@ def main():
             assert next_line(item) == "ready"
             assert next_line(host) == "Fixture 32x32 39 153 102 255 normal"
             assert next_line(item) == "Activate 123 36"
+
+        item.stdin.close()
+        assert item.wait(timeout=3) == 0
+        host.terminate()
+        host.wait(timeout=3)
+        item = start(sys.argv[3], "native-menu")
+        assert next_line(item) == "ready"
+        host = start(sys.argv[2], "native-menu")
+        assert next_line(item) == "opened 0"
+        assert next_line(item) == "about 0"
+        assert next_line(host) == "1 1 0 0 0 1 Open _file"
+        assert next_line(host) == "2 0 0 0 0 1 Disabled"
+        assert next_line(host) == "3 1 1 0 0 1"
+        assert next_line(host) == "4 1 0 1 0 1 Options خيارات"
+        command(item, "change-menu")
+        assert next_line(host) == "1 1 0 0 0 1 Open updated"
+        for _ in range(3):
+            next_line(host)
+        assert next_line(item) == "closed 0"
+        assert next_line(item) == "opened 4"
+        assert next_line(item) == "about 4"
+        assert next_line(host) == "5 1 0 0 1 1 Enabled"
+        assert next_line(host) == "6 1 0 0 2 1 Mode"
+        assert next_line(item) == "clicked 5"
+        assert next_line(item) == "closed 4"
+        item.stdin.close()
+        assert item.wait(timeout=3) == 0
+        assert next_line(host) == "empty"
         print("Tray registration, icon decoding, activation, and watcher recovery passed.")
     finally:
         for process in reversed(processes):

@@ -131,3 +131,23 @@ msgstr ""
 #: src/workspace_strip.cpp
 msgid "Workspaces"
 msgstr ""
+
+#: src/tray_strip.cpp
+msgid "Loading menu…"
+msgstr ""
+
+#: src/tray_strip.cpp
+msgid "Menu unavailable"
+msgstr ""
+
+#: src/tray_strip.cpp
+msgid "No actions"
+msgstr ""
+
+#: src/tray_strip.cpp
+msgid "Back"
+msgstr ""
+
+#: src/tray_strip.cpp
+msgid "Close"
+msgstr ""

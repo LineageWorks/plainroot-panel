@@ -207,6 +207,8 @@ struct StatusNotifierHost::Item {
           ? view.icon : std::make_shared<TrayIcon>(std::move(*icon));
     }
     view = std::move(next);
+    if (const char *sender = sd_bus_message_get_sender(message); sender != nullptr)
+      owner = sender;
     ready = true;
     passive = properties.status == "Passive";
     if (dirty) refresh();
@@ -217,6 +219,7 @@ struct StatusNotifierHost::Item {
   std::string service;
   std::string path;
   std::string address;
+  std::string owner;
   const char *interface;
   TrayItem view;
   sd_bus_slot *match = nullptr;
@@ -382,7 +385,32 @@ void StatusNotifierHost::publish() {
   if (callback_ != nullptr) callback_(data_, published_);
 }
 
-void StatusNotifierHost::activate(const std::string &address, int32_t x, int32_t y) {
+std::optional<TrayMenuEndpoint> StatusNotifierHost::menu_endpoint(
+    const std::string &address) const {
+  const auto found = items_.find(address);
+  if (found == items_.end()) return std::nullopt;
+  const auto &item = *found->second;
+  if (!item.ready || item.passive || item.owner.empty() ||
+      item.view.menu_path.empty() || item.view.menu_path == "/" ||
+      item.view.menu_path == "/NO_DBUSMENU")
+    return std::nullopt;
+  return TrayMenuEndpoint{item.owner, item.view.menu_path};
+}
+
+bool StatusNotifierHost::open_menu(const std::string &address, TrayMenu &menu,
+                                    TrayMenu::Updated updated) {
+  auto endpoint = menu_endpoint(address);
+  return endpoint && menu.open(bus_.get(), std::move(*endpoint), std::move(updated));
+}
+
+void StatusNotifierHost::activate_menu_item(const std::string &address,
+                                            const TrayMenuEndpoint &endpoint, int32_t id) {
+  if (menu_endpoint(address) == endpoint)
+    TrayMenu::activate(bus_.get(), endpoint, id);
+}
+
+void StatusNotifierHost::activate(const std::string &address, int32_t x, int32_t y,
+                                  bool context_menu) {
   const auto found = items_.find(address);
   if (found == items_.end()) return;
   const auto &item = *found->second;
@@ -390,7 +418,7 @@ void StatusNotifierHost::activate(const std::string &address, int32_t x, int32_t
   sd_bus_message *message = nullptr;
   if (sd_bus_message_new_method_call(bus_.get(), &message, item.service.c_str(),
           item.path.c_str(), item.interface,
-          item.view.menu_only ? "ContextMenu" : "Activate") >= 0 &&
+          (context_menu || item.view.menu_only) ? "ContextMenu" : "Activate") >= 0 &&
       sd_bus_message_set_expect_reply(message, 0) >= 0 &&
       sd_bus_message_append(message, "ii", x, y) >= 0)
     sd_bus_send(bus_.get(), message, nullptr);

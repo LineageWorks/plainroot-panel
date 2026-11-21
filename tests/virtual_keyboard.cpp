@@ -97,17 +97,20 @@ int main(int argc, char **argv) {
     const uint32_t code = key == "down" ? KEY_DOWN : key == "up" ? KEY_UP
         : key == "enter" ? KEY_ENTER : key == "escape" ? KEY_ESC
         : key == "tab" || key == "shift-tab" ? KEY_TAB
-        : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME : 0;
+        : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME
+        : key == "end" ? KEY_END
+        : key == "shift-f10" ? KEY_F10 : 0;
     if (code == 0) return 2;
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
-    if (key == "shift-tab") {
+    const bool shifted = key == "shift-tab" || key == "shift-f10";
+    if (shifted) {
       if (shift_index >= 32) return 2;
       wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 1U << shift_index, 0U, 0U, 0U);
     }
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 1U);
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 0U);
-    if (key == "shift-tab")
+    if (shifted)
       wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 0U, 0U, 0U, 0U);
     if (wl_display_roundtrip(display) < 0) return 1;
   }

@@ -16,6 +16,12 @@ The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon
 files, or names in the hicolor and Adwaita fallback themes.
 
+Right-click an icon or an entry under More to open the application's
+context menu. With keyboard focus on the icon or entry, use Menu or
+Shift+F10. Enter opens the menu directly for menu-only items. Use Up and
+Down to choose actions, Back to return from a submenu, and Escape to
+dismiss the popup.
+
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
 integration. See the desktop status bar roadmap for the upcoming built-in
 components.
@@ -106,6 +112,14 @@ The live compositor-state probe also requires `grim` and Python Pillow:
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/hyprland_live_test.py build/plainroot-panel
 
+The Labwc probe starts a private headless display and session bus.
+With Mesa software Vulkan selected, it checks the fallback bar, clock,
+and tray while Hyprland state and UPower are unavailable.
+
+    VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json MESA_VK_WSI_DEBUG=sw \
+      python3 plainroot-panel/tests/compositor_fallback_live_test.py \
+      build/plainroot-panel /path/to/labwc
+
 The power rendering probe uses a private UPower fixture with the same tools:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
@@ -117,6 +131,12 @@ tray in the isolated session:
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/status_notifier_live_test.py build/plainroot-panel \
       build/plainroot-editor/plainroot-editor-virtual-pointer en
+
+To exercise a menu-only app hidden under More with the keyboard, run:
+
+    PLAINROOT_DEBUG_MONITOR_MODE=390x844@60 PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 \
+      just debug-session --phone -- \
+      python3 plainroot-panel/tests/tray_menu_live_test.py build/plainroot-panel ar --overflow
 
 Test the workspace menu and its keyboard and pointer interactions in the
 isolated session. The optional scale check changes the nested output's scale

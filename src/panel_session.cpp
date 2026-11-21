@@ -86,13 +86,11 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
-    tray.set_window(window, context, view.tray, &popup,
-                    [](void *data, const std::string &address, int32_t x, int32_t y) {
+    tray.set_window(window, context, view.tray, &popup, tray_host,
+                    [](void *data, std::function<void()> action) {
                       auto &surface = *static_cast<BarSurface *>(data);
                       try {
-                        surface.activate_after_keyboard([host = surface.tray_host, address, x, y] {
-                          host->activate(address, x, y);
-                        });
+                        surface.activate_after_keyboard(std::move(action));
                       } catch (...) {
                       }
                     }, this);

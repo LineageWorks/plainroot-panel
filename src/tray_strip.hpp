@@ -10,12 +10,13 @@ namespace plainroot::panel {
 
 class TrayStrip final {
  public:
-  using Activate = void (*)(void *, const std::string &, int32_t, int32_t);
+  using RunAction = void (*)(void *, std::function<void()>);
 
   ~TrayStrip();
   void set_window(plainroot_toolkit_window *window,
                   plainroot_ui_context *context, plainroot_ui_widget *group,
-                  PanelPopup *popup, Activate activate, void *activate_data);
+                  PanelPopup *popup, StatusNotifierHost *host,
+                  RunAction run_action, void *action_data);
   void set_position(int32_t x, int32_t y);
   void ready();
   void update(const std::vector<TrayItem> &items);
@@ -31,7 +32,14 @@ class TrayStrip final {
 
   void refresh();
   void show_overflow(plainroot_ui_widget *anchor);
-  void activate(const std::string &address, int32_t x, int32_t y);
+  void activate(const std::string &address, plainroot_ui_widget *anchor,
+                bool context_menu = false);
+  void show_app_menu(const TrayItem &item, plainroot_ui_widget *anchor,
+                     int32_t x, int32_t y);
+  void show_menu_items(bool valid, std::vector<TrayMenuItem> items);
+  void run(std::function<void()> action);
+  static uint32_t on_context_menu(void *data, plainroot_toolkit_window *,
+                                  uint32_t keyboard, float x, float y);
   void update_icon(Control &control, const TrayItem &item);
   void retire(plainroot_render_image_id texture);
   void collect_retired_images();
@@ -47,8 +55,13 @@ class TrayStrip final {
   plainroot_ui_context *context_ = nullptr;
   plainroot_ui_widget *group_ = nullptr;
   PanelPopup *popup_ = nullptr;
-  Activate activate_ = nullptr;
-  void *activate_data_ = nullptr;
+  StatusNotifierHost *host_ = nullptr;
+  RunAction run_action_ = nullptr;
+  void *action_data_ = nullptr;
+  TrayMenu menu_;
+  std::string menu_address_;
+  std::vector<int32_t> menu_parents_;
+  bool navigating_ = false;
   int32_t x_ = 0;
   int32_t y_ = 0;
   unsigned retire_source_ = 0;

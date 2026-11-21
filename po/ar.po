@@ -101,3 +101,23 @@ msgstr "المزيد من التطبيقات في منطقة الإشعارات"
 #: src/workspace_strip.cpp
 msgid "Workspaces"
 msgstr "مساحات العمل"
+
+#: src/tray_strip.cpp
+msgid "Loading menu…"
+msgstr "جارٍ تحميل القائمة…"
+
+#: src/tray_strip.cpp
+msgid "Menu unavailable"
+msgstr "القائمة غير متاحة"
+
+#: src/tray_strip.cpp
+msgid "No actions"
+msgstr "لا توجد إجراءات"
+
+#: src/tray_strip.cpp
+msgid "Back"
+msgstr "رجوع"
+
+#: src/tray_strip.cpp
+msgid "Close"
+msgstr "إغلاق"

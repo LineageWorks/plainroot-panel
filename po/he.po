@@ -101,3 +101,23 @@ msgstr "יישומים נוספים באזור ההודעות"
 #: src/workspace_strip.cpp
 msgid "Workspaces"
 msgstr "סביבות עבודה"
+
+#: src/tray_strip.cpp
+msgid "Loading menu…"
+msgstr "התפריט נטען…"
+
+#: src/tray_strip.cpp
+msgid "Menu unavailable"
+msgstr "התפריט אינו זמין"
+
+#: src/tray_strip.cpp
+msgid "No actions"
+msgstr "אין פעולות"
+
+#: src/tray_strip.cpp
+msgid "Back"
+msgstr "חזרה"
+
+#: src/tray_strip.cpp
+msgid "Close"
+msgstr "סגירה"

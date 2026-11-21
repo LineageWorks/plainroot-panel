@@ -101,3 +101,23 @@ msgstr "Другие приложения в области уведомлени
 #: src/workspace_strip.cpp
 msgid "Workspaces"
 msgstr "Рабочие пространства"
+
+#: src/tray_strip.cpp
+msgid "Loading menu…"
+msgstr "Загрузка меню…"
+
+#: src/tray_strip.cpp
+msgid "Menu unavailable"
+msgstr "Меню недоступно"
+
+#: src/tray_strip.cpp
+msgid "No actions"
+msgstr "Нет действий"
+
+#: src/tray_strip.cpp
+msgid "Back"
+msgstr "Назад"
+
+#: src/tray_strip.cpp
+msgid "Close"
+msgstr "Закрыть"

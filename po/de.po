@@ -101,3 +101,23 @@ msgstr "Weitere Anwendungen im Infobereich"
 #: src/workspace_strip.cpp
 msgid "Workspaces"
 msgstr "Arbeitsflächen"
+
+#: src/tray_strip.cpp
+msgid "Loading menu…"
+msgstr "Menü wird geladen…"
+
+#: src/tray_strip.cpp
+msgid "Menu unavailable"
+msgstr "Menü nicht verfügbar"
+
+#: src/tray_strip.cpp
+msgid "No actions"
+msgstr "Keine Aktionen"
+
+#: src/tray_strip.cpp
+msgid "Back"
+msgstr "Zurück"
+
+#: src/tray_strip.cpp
+msgid "Close"
+msgstr "Schließen"

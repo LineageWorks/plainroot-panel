@@ -8,6 +8,13 @@
 #include <string_view>
 
 namespace plainroot::panel {
+namespace {
+
+const char *_(const char *source) {
+  return plainroot_i18n_gettext_v1("plainroot-panel", source);
+}
+
+} // namespace
 
 TrayStrip::~TrayStrip() {
   if (retire_source_ != 0) g_source_remove(retire_source_);
@@ -15,14 +22,17 @@ TrayStrip::~TrayStrip() {
 
 void TrayStrip::set_window(plainroot_toolkit_window *window,
                             plainroot_ui_context *context,
-                            plainroot_ui_widget *group, PanelPopup *popup, Activate activate,
-                            void *activate_data) {
+                            plainroot_ui_widget *group, PanelPopup *popup,
+                            StatusNotifierHost *host, RunAction run_action, void *action_data) {
   window_ = window;
   context_ = context;
   group_ = group;
   popup_ = popup;
-  activate_ = activate;
-  activate_data_ = activate_data;
+  host_ = host;
+  run_action_ = run_action;
+  action_data_ = action_data;
+  (void)plainroot_toolkit_window_set_context_menu_callback_v1(
+      window_, on_context_menu, this);
 }
 
 void TrayStrip::set_position(int32_t x, int32_t y) {
@@ -38,7 +48,13 @@ void TrayStrip::ready() {
 
 void TrayStrip::update(const std::vector<TrayItem> &items) {
   if (items_ == items) return;
-  if (popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
+  if (popup_->is_open(PanelPopup::Kind::tray)) {
+    const auto old_item = std::ranges::find(items_, menu_address_, &TrayItem::address);
+    const auto new_item = std::ranges::find(items, menu_address_, &TrayItem::address);
+    if (old_item == items_.end() || new_item == items.end() ||
+        old_item->menu_path != new_item->menu_path)
+      popup_->close();
+  }
   items_ = items;
   refresh();
 }
@@ -61,6 +77,7 @@ void TrayStrip::refresh() {
   std::vector<plainroot_ui_widget *> order;
   std::erase_if(controls_, [&](const auto &entry) {
     if (visible.contains(entry.first)) return false;
+    if (popup_->anchor() == entry.second->widget) popup_->close();
     std::erase(ordered_, entry.second->widget);
     plainroot_ui_widget_destroy_subtree_v1(entry.second->widget);
     retire(entry.second->texture);
@@ -82,13 +99,7 @@ void TrayStrip::refresh() {
           static_cast<uint32_t>(title.size()), 0,
           [](void *data, plainroot_ui_widget *widget) {
             const auto &control = *static_cast<Control *>(data);
-            auto &strip = *control.strip;
-            plainroot_ui_rect_v1 bounds{};
-            bounds.struct_size = sizeof(bounds);
-            plainroot_ui_widget_bounds_v1(widget, &bounds);
-            strip.activate(control.item.address,
-                strip.x_ + std::lround(bounds.x + bounds.width / 2),
-                strip.y_ + std::lround(bounds.y + bounds.height));
+            try { control.strip->activate(control.item.address, widget); } catch (...) {}
           }, entry.get());
       if (entry->widget == nullptr) continue;
       if (plainroot_ui_widget_add_child_v1(group_, entry->widget) !=
@@ -133,6 +144,7 @@ void TrayStrip::refresh() {
     }
     if (more_ != nullptr) order.push_back(more_);
   } else if (more_ != nullptr) {
+    if (popup_->anchor() == more_) popup_->close();
     std::erase(ordered_, more_);
     plainroot_ui_widget_destroy_subtree_v1(more_);
     more_ = nullptr;
@@ -152,25 +164,138 @@ void TrayStrip::show_overflow(plainroot_ui_widget *anchor) {
   std::vector<std::string> addresses;
   for (size_t i = visible_count_; i < items_.size(); ++i) {
     const auto &item = items_[i];
-    entries.push_back({item.title.empty()
+    entries.push_back({.label = item.title.empty()
         ? plainroot_i18n_gettext_v1("plainroot-panel", "Tray application")
-        : item.title});
+        : item.title, .keep_open = true});
     addresses.push_back(item.address);
   }
-  plainroot_ui_rect_v1 bounds{};
-  bounds.struct_size = sizeof(bounds);
-  if (plainroot_ui_widget_bounds_v1(anchor, &bounds) != PLAINROOT_UI_RESULT_OK)
-    return;
-  const int x = x_ + std::lround(bounds.x + bounds.width / 2);
-  const int y = y_ + std::lround(bounds.y + bounds.height);
+  const auto select = [this, anchor, addresses](size_t index) {
+    activate(addresses.at(index), anchor);
+  };
   popup_->show(PanelPopup::Kind::tray, window_, anchor, std::move(entries),
-      [this, x, y, addresses = std::move(addresses)](size_t index) {
-        activate(addresses.at(index), x, y);
+      select, false, [this, anchor, addresses = std::move(addresses)](size_t index) {
+        activate(addresses.at(index), anchor, true);
       });
 }
 
-void TrayStrip::activate(const std::string &address, int32_t x, int32_t y) {
-  activate_(activate_data_, address, x, y);
+uint32_t TrayStrip::on_context_menu(void *data, plainroot_toolkit_window *,
+                                   uint32_t keyboard, float x, float y) {
+  auto &strip = *static_cast<TrayStrip *>(data);
+  try {
+    for (const auto &[address, control] : strip.controls_) {
+      plainroot_ui_accessibility_info_v1 info{};
+      info.struct_size = sizeof(info);
+      plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, 0, 0};
+      const bool matches = keyboard
+          ? plainroot_ui_widget_accessibility_v1(control->widget, &info) == PLAINROOT_UI_RESULT_OK &&
+                (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0
+          : plainroot_ui_widget_bounds_v1(control->widget, &bounds) == PLAINROOT_UI_RESULT_OK &&
+                x >= bounds.x && x < bounds.x + bounds.width &&
+                y >= bounds.y && y < bounds.y + bounds.height;
+      if (!matches) continue;
+      strip.activate(address, control->widget, true);
+      return 1;
+    }
+  } catch (...) {
+  }
+  return 0;
+}
+
+void TrayStrip::activate(const std::string &address, plainroot_ui_widget *anchor,
+                         bool context_menu) {
+  const auto item = std::ranges::find(items_, address, &TrayItem::address);
+  if (item == items_.end()) return;
+  plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, 0, 0};
+  if (plainroot_ui_widget_bounds_v1(anchor, &bounds) != PLAINROOT_UI_RESULT_OK) return;
+  const auto x = x_ + std::lround(bounds.x + bounds.width / 2);
+  const auto y = y_ + std::lround(bounds.y + bounds.height);
+  if ((context_menu || item->menu_only) && !item->menu_path.empty() &&
+      item->menu_path != "/" && item->menu_path != "/NO_DBUSMENU") {
+    show_app_menu(*item, anchor, x, y);
+    return;
+  }
+  if (popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
+  run([host = host_, address, x, y, context_menu] {
+    host->activate(address, x, y, context_menu);
+  });
+}
+
+void TrayStrip::show_app_menu(const TrayItem &item, plainroot_ui_widget *anchor,
+                              int32_t x, int32_t y) {
+  std::vector<PanelPopup::Entry> entries{
+      {.label = _("Loading menu…"), .enabled = false}, {_("Close")}};
+  const bool shown = popup_->is_open(PanelPopup::Kind::tray)
+      ? popup_->replace(std::move(entries), [](size_t) {})
+      : popup_->show(PanelPopup::Kind::tray, window_, anchor, std::move(entries), [](size_t) {});
+  if (!shown) return;
+  menu_address_ = item.address;
+  menu_parents_ = {0};
+  popup_->set_dismissed([this] {
+    menu_.close();
+    menu_address_.clear();
+    menu_parents_.clear();
+  });
+  if (!host_->open_menu(item.address, menu_,
+        [this](bool valid, std::vector<TrayMenuItem> items) {
+          show_menu_items(valid, std::move(items));
+        })) {
+    const auto address = item.address;
+    popup_->close();
+    run([host = host_, address, x, y] { host->activate(address, x, y, true); });
+  }
+}
+
+void TrayStrip::show_menu_items(bool valid, std::vector<TrayMenuItem> items) {
+  navigating_ = false;
+  if (!valid) items.clear();
+  std::vector<PanelPopup::Entry> entries;
+  if (menu_parents_.size() > 1)
+    entries.push_back({.label = _("Back"), .keep_open = true});
+  if (!valid || items.empty())
+    entries.push_back({.label = valid ? _("No actions") : _("Menu unavailable"),
+                       .enabled = false});
+  bool can_select = menu_parents_.size() > 1;
+  for (const auto &item : items) {
+    if (item.enabled && !item.separator) can_select = true;
+    std::string title = item.label;
+    if (item.submenu) title.append(" …");
+    entries.push_back({.label = std::move(title), .checked = item.checked,
+        .radio = item.toggle == TrayMenuItem::Toggle::radio, .enabled = item.enabled,
+        .separator = item.separator, .keep_open = true,
+        .checkmark = item.toggle == TrayMenuItem::Toggle::check});
+  }
+  if (!can_select) entries.push_back({_("Close")});
+  const bool has_back = menu_parents_.size() > 1;
+  const auto address = menu_address_;
+  popup_->replace(std::move(entries),
+      [this, address, items = std::move(items), has_back](size_t index) {
+        if (navigating_) return;
+        if (has_back && index == 0) {
+          navigating_ = true;
+          menu_parents_.pop_back();
+          menu_.show(menu_parents_.back());
+          return;
+        }
+        index -= has_back ? 1 : 0;
+        if (index >= items.size()) return;
+        const auto &item = items[index];
+        if (item.submenu) {
+          if (std::ranges::find(menu_parents_, item.id) != menu_parents_.end()) return;
+          navigating_ = true;
+          menu_parents_.push_back(item.id);
+          menu_.show(item.id);
+          return;
+        }
+        const auto endpoint = menu_.endpoint();
+        popup_->close();
+        run([host = host_, address, endpoint, id = item.id] {
+          host->activate_menu_item(address, endpoint, id);
+        });
+      });
+}
+
+void TrayStrip::run(std::function<void()> action) {
+  run_action_(action_data_, std::move(action));
 }
 
 void TrayStrip::update_icon(Control &control, const TrayItem &item) {

@@ -12,8 +12,8 @@ project(
   ],
 )
 
-toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.10')
-ui_dep = dependency('plainroot-ui', version: '>= 0.34.4')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.11')
+ui_dep = dependency('plainroot-ui', version: '>= 0.34.5')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
@@ -44,6 +44,7 @@ executable(
     'src/status_notifier_watcher.cpp',
     'src/status_notifier_host.cpp',
     'src/tray_icon_lookup.cpp',
+    'src/tray_menu.cpp',
     'src/tray_strip.cpp',
     'src/title_tooltip.cpp',
     'src/upower_provider.cpp',
@@ -151,7 +152,7 @@ tray_item_fixture = executable(
 status_notifier_host_probe = executable(
   'plainroot-panel-status-notifier-host-probe',
   ['tests/status_notifier_host_probe.cpp', 'src/status_notifier_host.cpp',
-   'src/dbus_connection.cpp', 'src/tray_icon_lookup.cpp'],
+   'src/dbus_connection.cpp', 'src/tray_icon_lookup.cpp', 'src/tray_menu.cpp'],
   dependencies: [glib_dep, systemd_dep, image_dep],
   include_directories: include_directories('src'),
 )
