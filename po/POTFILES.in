@@ -2,3 +2,4 @@ src/main.cpp
 src/status_bar_view.cpp
 src/power_indicator.cpp
 src/tray_strip.cpp
+src/workspace_strip.cpp

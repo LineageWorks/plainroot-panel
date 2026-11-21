@@ -115,3 +115,7 @@ msgstr ""
 #: src/tray_strip.cpp
 msgid "More tray applications"
 msgstr ""
+
+#: src/workspace_strip.cpp
+msgid "Workspaces"
+msgstr ""

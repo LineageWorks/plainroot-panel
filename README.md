@@ -84,6 +84,19 @@ tray in the isolated session:
       python3 plainroot-panel/tests/status_notifier_live_test.py build/plainroot-panel \
       build/plainroot-editor/plainroot-editor-virtual-pointer en
 
+The layer-popup preview uses a compact workspace selector and a tray
+overflow menu. The live probes enable the preview for the test panel.
+Set the Vulkan driver for the isolated run when reproducing the Mesa
+verification:
+
+    VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+      PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/layer_popup_live_test.py build/plainroot-panel \
+      build/plainroot-editor/plainroot-editor-virtual-pointer en
+
+The preview remains opt-in because popup teardown on the tested NVIDIA
+580.178.04 driver can crash the bar renderer.
+
 ## License
 
 This project is licensed under the GNU General Public License, version 3 or any

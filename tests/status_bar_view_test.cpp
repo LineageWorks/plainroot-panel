@@ -109,38 +109,53 @@ bool check_workspace_controls() {
   for (int id = 1; id <= 7; ++id)
     output.workspaces.push_back({id, std::to_string(id)});
   output.active_workspace = output.workspaces[3];
-  int64_t requested_workspace = 0;
+  struct Interaction {
+    int64_t requested = 0;
+    bool opened = false;
+  } interaction;
   const auto activate = [](void *data, const Workspace &workspace) {
-    *static_cast<int64_t *>(data) = workspace.id;
+    static_cast<Interaction *>(data)->requested = workspace.id;
   };
-  const plainroot_ui_rect_v1 bar{sizeof(bar), 0, 0, 390, 36};
-  if (!strip.update(context.get(), view.workspaces, output, 390,
-                    activate, &requested_workspace) ||
-      plainroot_ui_context_layout_v1(context.get(), &bar) != PLAINROOT_UI_RESULT_OK)
-    return false;
+  const auto show = [](void *data, plainroot_ui_widget *) {
+    static_cast<Interaction *>(data)->opened = true;
+  };
+  const auto layout = [&](uint32_t width) {
+    const plainroot_ui_rect_v1 bar{sizeof(bar), 0, 0, float(width), 36};
+    return strip.update(context.get(), view.workspaces, output, width,
+                        activate, &interaction, show) &&
+        plainroot_ui_context_layout_v1(context.get(), &bar) == PLAINROOT_UI_RESULT_OK;
+  };
   size_t count = 0;
-  const plainroot_ui_widget *current = nullptr;
-  const plainroot_ui_widget *next = nullptr;
-  if (plainroot_ui_widget_accessibility_child_count_v1(view.workspaces, &count) !=
+  const auto child = [&](size_t index) -> plainroot_ui_widget * {
+    const plainroot_ui_widget *widget = nullptr;
+    plainroot_ui_widget_accessibility_child_at_v1(view.workspaces, index, &widget);
+    return const_cast<plainroot_ui_widget *>(widget);
+  };
+  const auto selected = [](plainroot_ui_widget *widget) {
+    uint32_t value = 0;
+    return plainroot_ui_chip_get_selected_v1(widget, &value) == PLAINROOT_UI_RESULT_OK &&
+           value != 0;
+  };
+  const auto invoke = [](plainroot_ui_widget *widget) {
+    return plainroot_ui_widget_accessibility_perform_action_v1(
+               widget, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) ==
+           PLAINROOT_UI_RESULT_OK;
+  };
+  if (!layout(390) ||
+      plainroot_ui_widget_accessibility_child_count_v1(view.workspaces, &count) !=
           PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_accessibility_child_at_v1(view.workspaces, 1, &current) !=
-          PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_accessibility_child_at_v1(view.workspaces, 2, &next) !=
+      !require(count == 1 && selected(child(0)) && invoke(child(0)) &&
+                   interaction.opened && interaction.requested == 0,
+               "compact workspace control opens the menu without switching"))
+    return false;
+  if (!layout(1366) ||
+      plainroot_ui_widget_accessibility_child_count_v1(view.workspaces, &count) !=
           PLAINROOT_UI_RESULT_OK)
     return false;
-  uint32_t active = 0;
-  uint32_t next_selected = 0;
-  return require(count == 3 &&
-                     plainroot_ui_chip_get_selected_v1(current, &active) ==
-                         PLAINROOT_UI_RESULT_OK && active != 0,
-                 "the compact workspace strip preserves the current workspace") &&
-         require(plainroot_ui_widget_accessibility_perform_action_v1(
-                     const_cast<plainroot_ui_widget *>(next),
-                     PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) == PLAINROOT_UI_RESULT_OK &&
-                     requested_workspace == 5 &&
-                     plainroot_ui_chip_get_selected_v1(next, &next_selected) ==
-                         PLAINROOT_UI_RESULT_OK && next_selected == 0,
-                 "activation requests the target and waits for compositor confirmation");
+  auto *next = child(4);
+  return require(count == 6 && selected(child(3)) && invoke(next) &&
+                     interaction.requested == 5 && !selected(next),
+                 "expanded workspace strip requests a switch and waits for confirmation");
 }
 
 bool check_power_emission() {

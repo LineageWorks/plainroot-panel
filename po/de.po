@@ -85,3 +85,7 @@ msgstr "Anwendung im Infobereich"
 #: src/tray_strip.cpp
 msgid "More tray applications"
 msgstr "Weitere Anwendungen im Infobereich"
+
+#: src/workspace_strip.cpp
+msgid "Workspaces"
+msgstr "Arbeitsflächen"

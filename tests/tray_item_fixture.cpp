@@ -7,6 +7,7 @@
 #include <poll.h>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 
 namespace {
 
@@ -81,10 +82,11 @@ int main(int argc, char **argv) {
   auto *interface = mode == "freedesktop" ? "org.freedesktop.StatusNotifierItem"
                                         : "org.kde.StatusNotifierItem";
   Item item{interface, "Active", argc == 3 ? argv[2] : ""};
+  const auto service = std::string(kService) + std::to_string(getpid());
   sd_bus *bus = nullptr;
   if (sd_bus_open_user(&bus) < 0 ||
       sd_bus_add_object_vtable(bus, nullptr, kPath, item.interface, kItem, &item) < 0 ||
-      sd_bus_request_name(bus, kService, 0) < 0)
+      sd_bus_request_name(bus, service.c_str(), 0) < 0)
     return 1;
 
   constexpr auto watcher = "org.kde.StatusNotifierWatcher";

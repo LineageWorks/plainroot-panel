@@ -9,13 +9,17 @@
 
 namespace plainroot::panel {
 
+std::string workspace_label(const Workspace &workspace);
+
 class WorkspaceStrip final {
  public:
   using Activate = void (*)(void *user_data, const Workspace &workspace);
 
+  using ShowMenu = void (*)(void *user_data, plainroot_ui_widget *anchor);
+
   bool update(plainroot_ui_context *context, plainroot_ui_widget *group,
               const CompositorOutput &output, uint32_t width,
-              Activate activate, void *user_data);
+              Activate activate, void *user_data, ShowMenu show_menu);
 
  private:
   struct Control {
@@ -24,6 +28,7 @@ class WorkspaceStrip final {
     Activate activate = nullptr;
     void *user_data = nullptr;
     bool selected = false;
+    ShowMenu show_menu = nullptr;
   };
   std::vector<std::unique_ptr<Control>> controls_;
 };

@@ -3,6 +3,7 @@
 #include "workspace_strip.hpp"
 #include "tray_strip.hpp"
 #include "tray_icon_lookup.hpp"
+#include "panel_popup.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -22,6 +23,10 @@ namespace {
 
 constexpr uint32_t kBarHeight = 36;
 
+bool layer_popups_enabled() {
+  return g_strcmp0(g_getenv("PLAINROOT_PANEL_LAYER_POPUPS"), "1") == 0;
+}
+
 std::string clock_field(unsigned value) {
   std::array<char, 24> text{};
   size_t length = 0;
@@ -37,9 +42,10 @@ std::string clock_field(unsigned value) {
 struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider,
              StatusNotifierHost *host)
-      : application(app), hyprland(provider), tray_host(host) {}
+      : application(app), hyprland(provider), tray_host(host), popup(app) {}
 
   ~BarSurface() {
+    popup.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
     if (context != nullptr) {
@@ -78,7 +84,8 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
-    tray.set_window(window, context, view.tray, tray_host);
+    tray.set_window(window, context, view.tray, tray_host,
+                    layer_popups ? &popup : nullptr);
     tray.set_position(output.x, output.y);
     tray.resize(width);
     if (plainroot_toolkit_window_set_ready_callback_v1(
@@ -96,11 +103,16 @@ struct BarSurface {
                    const plainroot_ui_rect_v1 *) {
           auto &surface = *static_cast<BarSurface *>(data);
           if (surface.width == state->width) return;
+          const auto old_width = surface.width;
           surface.width = state->width;
+          if (surface.popup.is_open(PanelPopup::Kind::workspace) &&
+              (old_width < 600) != (surface.width < 600))
+            surface.popup.close();
           try {
             surface.tray.resize(surface.width);
             if (surface.update_workspaces())
               plainroot_toolkit_window_request_redraw(surface.window);
+            surface.popup.reposition_after_layout();
           } catch (...) {
           }
         }, this) == PLAINROOT_TOOLKIT_RESULT_OK;
@@ -111,6 +123,10 @@ struct BarSurface {
     const CompositorOutput empty;
     const auto &next = found == snapshot.outputs.end() ? empty : found->second;
     if (next == compositor && snapshot.keyboard_layout == keyboard) return;
+    if (popup.is_open(PanelPopup::Kind::workspace) &&
+        (next.workspaces != compositor.workspaces ||
+         next.active_workspace != compositor.active_workspace))
+      popup.close();
     compositor = next;
     keyboard = snapshot.keyboard_layout;
     if (view.set_compositor_labels(compositor.active_title,
@@ -122,12 +138,32 @@ struct BarSurface {
   bool update_workspaces() {
     return workspace_strip.update(context, view.workspaces, compositor, width,
         [](void *data, const Workspace &workspace) {
-          auto *provider = static_cast<HyprlandProvider *>(data);
+          auto &surface = *static_cast<BarSurface *>(data);
           try {
-            provider->activate_workspace(workspace);
+            surface.hyprland->activate_workspace(workspace);
           } catch (...) {
           }
-        }, hyprland);
+        }, this, layer_popups ? +[](void *data, plainroot_ui_widget *anchor) {
+          try {
+            static_cast<BarSurface *>(data)->show_workspaces(anchor);
+          } catch (...) {
+          }
+        } : nullptr);
+  }
+
+  void show_workspaces(plainroot_ui_widget *anchor) {
+    auto workspaces = compositor.workspaces;
+    std::vector<PanelPopup::Entry> entries;
+    entries.reserve(workspaces.size());
+    for (const auto &workspace : workspaces) {
+      const bool active = compositor.active_workspace &&
+          workspace.id == compositor.active_workspace->id;
+      entries.push_back({workspace_label(workspace), active});
+    }
+    popup.show(PanelPopup::Kind::workspace, window, anchor, std::move(entries),
+        [this, workspaces = std::move(workspaces)](size_t index) {
+          hyprland->activate_workspace(workspaces.at(index));
+        }, true);
   }
 
   void set_power(PowerState state) {
@@ -152,12 +188,14 @@ struct BarSurface {
   plainroot_toolkit_window *window = nullptr;
   plainroot_ui_context *context = nullptr;
   StatusBarView view;
+  PanelPopup popup;
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
   KeyboardLayout keyboard;
   std::string output_name;
   uint32_t width = 0;
+  const bool layer_popups = layer_popups_enabled();
 };
 
 PanelSession::PanelSession(plainroot_toolkit_application *application,

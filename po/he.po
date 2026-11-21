@@ -85,3 +85,7 @@ msgstr "יישום באזור ההודעות"
 #: src/tray_strip.cpp
 msgid "More tray applications"
 msgstr "יישומים נוספים באזור ההודעות"
+
+#: src/workspace_strip.cpp
+msgid "Workspaces"
+msgstr "סביבות עבודה"

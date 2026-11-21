@@ -30,7 +30,8 @@ const wl_registry_listener registry_listener = {
 
 }  // namespace
 
-int main() {
+int main(int argc, char **argv) {
+  const bool report_keys = argc == 2 && std::strcmp(argv[1], "--report-keys") == 0;
   char error[512]{};
   plainroot_wayland_display *display = nullptr;
   const plainroot_wayland_display_options_v1 display_options{
@@ -82,6 +83,9 @@ int main() {
     event.struct_size = sizeof(event);
     while (plainroot_wayland_display_next_event(display, &event)) {
       if (event.type == PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED) done = true;
+      if (report_keys && event.type == PLAINROOT_WAYLAND_EVENT_KEY &&
+          (event.flags & PLAINROOT_WAYLAND_EVENT_FLAG_PRESSED) != 0)
+        std::cout << "key " << event.code << std::endl;
       if (event.type != PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED || mapped)
         continue;
       wl_surface_attach(surface, buffer, 0, 0);

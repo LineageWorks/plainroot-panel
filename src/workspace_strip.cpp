@@ -7,9 +7,7 @@
 #include <span>
 
 namespace plainroot::panel {
-namespace {
-
-std::string display_name(const Workspace &workspace) {
+std::string workspace_label(const Workspace &workspace) {
   if (workspace.id > 0 && workspace.name == std::to_string(workspace.id) &&
       workspace.id < 1000000) {
     std::array<char, 32> text{};
@@ -22,10 +20,12 @@ std::string display_name(const Workspace &workspace) {
   return workspace.name;
 }
 
+namespace {
+
 std::span<const Workspace> visible_workspaces(const CompositorOutput &output,
-                                              uint32_t width) {
+                                              uint32_t width, bool menu) {
   const std::span list(output.workspaces);
-  const std::size_t limit = width < 600 ? 3 : (width < 1000 ? 4 : 6);
+  const std::size_t limit = menu ? 1 : (width < 600 ? 3 : (width < 1000 ? 4 : 6));
   if (list.size() <= limit) return list;
   const auto active = std::ranges::find_if(list, [&](const Workspace &value) {
     return output.active_workspace && value.id == output.active_workspace->id;
@@ -40,10 +40,13 @@ std::span<const Workspace> visible_workspaces(const CompositorOutput &output,
 bool WorkspaceStrip::update(plainroot_ui_context *context,
                              plainroot_ui_widget *group,
                              const CompositorOutput &output, uint32_t width,
-                             Activate activate, void *user_data) {
-  const auto visible = visible_workspaces(output, width);
-  if (!std::ranges::equal(visible, controls_, {}, std::identity{},
-      [](const auto &control) -> const Workspace & { return control->workspace; })) {
+                             Activate activate, void *user_data, ShowMenu show_menu) {
+  const auto open = width < 600 ? show_menu : nullptr;
+  const auto visible = visible_workspaces(output, width, open != nullptr);
+  if (!std::ranges::equal(visible, controls_,
+          [open](const Workspace &workspace, const auto &control) {
+            return control->workspace == workspace && control->show_menu == open;
+          })) {
     for (const auto &control : controls_)
       plainroot_ui_widget_destroy_subtree_v1(control->widget);
     controls_.clear();
@@ -53,16 +56,26 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
       control->workspace = workspace;
       control->activate = activate;
       control->user_data = user_data;
-      const auto text = display_name(workspace);
+      const auto text = workspace_label(workspace);
+      control->show_menu = open;
       control->widget = plainroot_ui_chip_create_v1(context,
           PLAINROOT_UI_CHIP_FILTER, text.data(), static_cast<uint32_t>(text.size()),
           0, 0, [](void *data, plainroot_ui_widget *widget) {
             const auto &control = *static_cast<Control *>(data);
             plainroot_ui_chip_set_selected_v1(widget, control.selected);
+            if (control.show_menu != nullptr) {
+              control.show_menu(control.user_data, widget);
+              return;
+            }
             if (!control.selected && control.activate != nullptr)
               control.activate(control.user_data, control.workspace);
           }, control.get());
       if (control->widget == nullptr) return false;
+      if (open != nullptr) {
+        const std::string_view name = plainroot_i18n_gettext_v1("plainroot-panel", "Workspaces");
+        plainroot_ui_widget_set_accessible_name_v1(control->widget, name.data(), name.size());
+        plainroot_ui_widget_set_accessible_description_v1(control->widget, text.data(), text.size());
+      }
       if (plainroot_ui_widget_add_child_v1(group, control->widget) !=
           PLAINROOT_UI_RESULT_OK) {
         plainroot_ui_widget_destroy_subtree_v1(control->widget);

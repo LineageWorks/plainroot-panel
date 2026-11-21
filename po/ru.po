@@ -85,3 +85,7 @@ msgstr "Приложение в области уведомлений"
 #: src/tray_strip.cpp
 msgid "More tray applications"
 msgstr "Другие приложения в области уведомлений"
+
+#: src/workspace_strip.cpp
+msgid "Workspaces"
+msgstr "Рабочие пространства"

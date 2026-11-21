@@ -15,11 +15,13 @@ TrayStrip::~TrayStrip() {
 
 void TrayStrip::set_window(plainroot_toolkit_window *window,
                             plainroot_ui_context *context,
-                            plainroot_ui_widget *group, StatusNotifierHost *host) {
+                            plainroot_ui_widget *group, StatusNotifierHost *host,
+                            PanelPopup *popup) {
   window_ = window;
   context_ = context;
   group_ = group;
   host_ = host;
+  popup_ = popup;
 }
 
 void TrayStrip::set_position(int32_t x, int32_t y) {
@@ -35,6 +37,7 @@ void TrayStrip::ready() {
 
 void TrayStrip::update(const std::vector<TrayItem> &items) {
   if (items_ == items) return;
+  if (popup_ != nullptr && popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
   items_ = items;
   refresh();
 }
@@ -49,10 +52,14 @@ void TrayStrip::refresh() {
   const size_t capacity = width_ < 600 ? 2 : (width_ < 1000 ? 3 : 6);
   const bool overflow = items_.size() > capacity;
   const size_t page_size = overflow ? capacity - 1 : capacity;
-  const size_t pages = std::max(size_t{1}, (items_.size() + page_size - 1) / page_size);
-  page_ %= pages;
-  const size_t start = page_ * page_size;
+  const size_t page_count = std::max(size_t{1}, (items_.size() + page_size - 1) / page_size);
+  fallback_page_ %= page_count;
+  const size_t start = popup_ == nullptr ? fallback_page_ * page_size : 0;
   const size_t end = std::min(items_.size(), start + page_size);
+  if (popup_ != nullptr && visible_count_ != end &&
+      popup_->is_open(PanelPopup::Kind::tray))
+    popup_->close();
+  visible_count_ = end;
   std::set<std::string_view> visible;
   for (size_t i = start; i < end; ++i) visible.insert(items_[i].address);
   std::vector<plainroot_ui_widget *> order;
@@ -113,10 +120,17 @@ void TrayStrip::refresh() {
       more_ = plainroot_ui_icon_button_create_v1(
           context_, PLAINROOT_UI_ICON_MORE, name.data(),
           static_cast<uint32_t>(name.size()), 0,
-          [](void *data, plainroot_ui_widget *) {
-            auto &strip = *static_cast<TrayStrip *>(data);
-            ++strip.page_;
-            strip.refresh();
+          [](void *data, plainroot_ui_widget *anchor) {
+            try {
+              auto &strip = *static_cast<TrayStrip *>(data);
+              if (strip.popup_ != nullptr) {
+                strip.show_overflow(anchor);
+              } else {
+                ++strip.fallback_page_;
+                strip.refresh();
+              }
+            } catch (...) {
+            }
           }, this);
       if (more_ != nullptr) {
         if (plainroot_ui_widget_add_child_v1(group_, more_) == PLAINROOT_UI_RESULT_OK)
@@ -129,6 +143,7 @@ void TrayStrip::refresh() {
     }
     if (more_ != nullptr) order.push_back(more_);
   } else if (more_ != nullptr) {
+    if (popup_ != nullptr && popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
     std::erase(ordered_, more_);
     plainroot_ui_widget_destroy_subtree_v1(more_);
     more_ = nullptr;
@@ -141,6 +156,28 @@ void TrayStrip::refresh() {
   }
   plainroot_ui_widget_set_visible_v1(group_, !ordered_.empty());
   plainroot_toolkit_window_request_redraw(window_);
+}
+
+void TrayStrip::show_overflow(plainroot_ui_widget *anchor) {
+  std::vector<PanelPopup::Entry> entries;
+  std::vector<std::string> addresses;
+  for (size_t i = visible_count_; i < items_.size(); ++i) {
+    const auto &item = items_[i];
+    entries.push_back({item.title.empty()
+        ? plainroot_i18n_gettext_v1("plainroot-panel", "Tray application")
+        : item.title});
+    addresses.push_back(item.address);
+  }
+  plainroot_ui_rect_v1 bounds{};
+  bounds.struct_size = sizeof(bounds);
+  if (plainroot_ui_widget_bounds_v1(anchor, &bounds) != PLAINROOT_UI_RESULT_OK)
+    return;
+  const int x = x_ + std::lround(bounds.x + bounds.width / 2);
+  const int y = y_ + std::lround(bounds.y + bounds.height);
+  popup_->show(PanelPopup::Kind::tray, window_, anchor, std::move(entries),
+      [this, x, y, addresses = std::move(addresses)](size_t index) {
+        host_->activate(addresses.at(index), x, y);
+      });
 }
 
 void TrayStrip::update_icon(Control &control, const TrayItem &item) {
