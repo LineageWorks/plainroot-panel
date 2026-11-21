@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -61,8 +62,9 @@ def main():
         second_process, second_window = mapped_window()
 
         trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-wayland.log"
-        env = {**os.environ, "PLAINROOT_PANEL_LAYER_POPUPS": "1"}
-        if os.getenv("PLAINROOT_POPUP_TRACE"):
+        env = os.environ.copy()
+        test_scale = os.getenv("PLAINROOT_POPUP_TEST_SCALE")
+        if test_scale or os.getenv("PLAINROOT_POPUP_TRACE"):
             env["WAYLAND_DEBUG"] = "client"
         with trace_path.open("w") as stderr:
             panel = subprocess.Popen(
@@ -91,6 +93,21 @@ def main():
         assert panel.poll() is None
         click(anchor_x, 18)
         wait_for(lambda: menu_pixels() != baseline, "workspace popup did not reopen")
+        if test_scale:
+            scale = float(test_scale)
+            repositioned = re.compile(r"xdg_popup[@#]\d+\.repositioned\(")
+
+            def apply_scale(value):
+                count = len(repositioned.findall(trace_path.read_text()))
+                assert hypr("eval", f"hl.monitor({{output={json.dumps(output)}, "
+                            f'mode="preferred", position="auto", scale={value}}})') == "ok"
+                wait_for(lambda: len(repositioned.findall(trace_path.read_text())) > count,
+                         f"the open menu was not repositioned after scale {value}")
+                assert panel.poll() is None
+
+            apply_scale(scale)
+            apply_scale(monitor["scale"])
+            print("The open workspace menu survived both output scale changes.")
         subprocess.run([keyboard, "escape"], check=True)
         wait_for(lambda: menu_pixels() == baseline, "Escape did not dismiss popup")
         assert active_window().get("address") == second_window["address"]

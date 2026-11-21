@@ -39,7 +39,6 @@ class TrayStrip final {
   std::vector<plainroot_ui_widget *> ordered_;
   plainroot_ui_widget *more_ = nullptr;
   size_t visible_count_ = 0;
-  size_t fallback_page_ = 0;
   uint32_t width_ = 0;
   plainroot_toolkit_window *window_ = nullptr;
   plainroot_ui_context *context_ = nullptr;

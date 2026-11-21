@@ -27,7 +27,7 @@ def main():
     rtl = locale in ("ar", "he")
     capacity = 2 if width < 600 else 3 if width < 1000 else 6
     trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-wayland.log"
-    env = {**os.environ, "PLAINROOT_PANEL_LAYER_POPUPS": "1"}
+    env = os.environ.copy()
     if os.getenv("PLAINROOT_POPUP_TRACE"):
         env["WAYLAND_DEBUG"] = "client"
     with trace_path.open("w") as stderr:

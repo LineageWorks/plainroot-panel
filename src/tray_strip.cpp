@@ -37,7 +37,7 @@ void TrayStrip::ready() {
 
 void TrayStrip::update(const std::vector<TrayItem> &items) {
   if (items_ == items) return;
-  if (popup_ != nullptr && popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
+  if (popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
   items_ = items;
   refresh();
 }
@@ -51,17 +51,12 @@ void TrayStrip::resize(uint32_t width) {
 void TrayStrip::refresh() {
   const size_t capacity = width_ < 600 ? 2 : (width_ < 1000 ? 3 : 6);
   const bool overflow = items_.size() > capacity;
-  const size_t page_size = overflow ? capacity - 1 : capacity;
-  const size_t page_count = std::max(size_t{1}, (items_.size() + page_size - 1) / page_size);
-  fallback_page_ %= page_count;
-  const size_t start = popup_ == nullptr ? fallback_page_ * page_size : 0;
-  const size_t end = std::min(items_.size(), start + page_size);
-  if (popup_ != nullptr && visible_count_ != end &&
-      popup_->is_open(PanelPopup::Kind::tray))
+  const size_t end = overflow ? capacity - 1 : items_.size();
+  if (visible_count_ != end && popup_->is_open(PanelPopup::Kind::tray))
     popup_->close();
   visible_count_ = end;
   std::set<std::string_view> visible;
-  for (size_t i = start; i < end; ++i) visible.insert(items_[i].address);
+  for (size_t i = 0; i < end; ++i) visible.insert(items_[i].address);
   std::vector<plainroot_ui_widget *> order;
   std::erase_if(controls_, [&](const auto &entry) {
     if (visible.contains(entry.first)) return false;
@@ -71,7 +66,7 @@ void TrayStrip::refresh() {
     return true;
   });
 
-  for (size_t i = start; i < end; ++i) {
+  for (size_t i = 0; i < end; ++i) {
     const auto &item = items_[i];
     const std::string_view title = item.title.empty()
         ? plainroot_i18n_gettext_v1("plainroot-panel", "Tray application")
@@ -122,13 +117,7 @@ void TrayStrip::refresh() {
           static_cast<uint32_t>(name.size()), 0,
           [](void *data, plainroot_ui_widget *anchor) {
             try {
-              auto &strip = *static_cast<TrayStrip *>(data);
-              if (strip.popup_ != nullptr) {
-                strip.show_overflow(anchor);
-              } else {
-                ++strip.fallback_page_;
-                strip.refresh();
-              }
+              static_cast<TrayStrip *>(data)->show_overflow(anchor);
             } catch (...) {
             }
           }, this);
@@ -143,7 +132,6 @@ void TrayStrip::refresh() {
     }
     if (more_ != nullptr) order.push_back(more_);
   } else if (more_ != nullptr) {
-    if (popup_ != nullptr && popup_->is_open(PanelPopup::Kind::tray)) popup_->close();
     std::erase(ordered_, more_);
     plainroot_ui_widget_destroy_subtree_v1(more_);
     more_ = nullptr;

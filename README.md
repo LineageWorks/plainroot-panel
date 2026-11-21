@@ -3,12 +3,13 @@
 PlainrootDE's top status bar uses one themed Wayland layer surface on each
 enabled output and reserves 36 logical units of work area. The local
 24-hour clock follows the selected locale. On Hyprland, workspace controls
-show nearby workspaces and switch between them, the focused output shows
-its visible window title, and the end region shows the main keyboard's
-active layout. When UPower is available, the end region also shows battery
+show nearby workspaces and switch between them. On compact outputs, the
+active workspace opens the full workspace menu. The focused output shows its
+visible window title, and the end region shows the main keyboard's active
+layout. When UPower is available, the end region also shows battery
 level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
-fit, the More button cycles through them. The process keeps running if the
+fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
 
 The panel follows an existing StatusNotifier watcher, or provides one in
@@ -84,18 +85,14 @@ tray in the isolated session:
       python3 plainroot-panel/tests/status_notifier_live_test.py build/plainroot-panel \
       build/plainroot-editor/plainroot-editor-virtual-pointer en
 
-The layer-popup preview uses a compact workspace selector and a tray
-overflow menu. The live probes enable the preview for the test panel.
-Set the Vulkan driver for the isolated run when reproducing the Mesa
-verification:
+Test the workspace menu and its keyboard and pointer interactions in the
+isolated session. The optional scale check changes the nested output's scale
+while the menu is open.
 
-    VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
-      PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+    PLAINROOT_POPUP_TEST_SCALE=1.25 PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 \
+      just debug-session --phone-size 400x850 -- \
       python3 plainroot-panel/tests/layer_popup_live_test.py build/plainroot-panel \
-      build/plainroot-editor/plainroot-editor-virtual-pointer en
-
-The preview remains opt-in because popup teardown on the tested NVIDIA
-580.178.04 driver can crash the bar renderer.
+      build/plainroot-editor/plainroot-editor-virtual-pointer ar
 
 ## License
 

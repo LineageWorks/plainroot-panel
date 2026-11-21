@@ -99,10 +99,17 @@ def main():
                      "virtual output did not apply fractional scale")
             wait_for(lambda: check_bar(process, output),
                      "fractional scaling changed the 36px reservation")
+
+            assert hypr("output", "remove", output).strip() == "ok"
+            wait_for(lambda: output not in monitors(), "second output was not removed")
+            for name in initial_outputs:
+                wait_for(lambda: check_bar(process, name),
+                         f"bar disappeared from {name} after the second output was removed")
         finally:
             process.terminate()
             process.wait(timeout=5)
-            hypr("output", "remove", output)
+            if output in monitors():
+                hypr("output", "remove", output)
 
     print("Panel output lifecycle passed.")
 

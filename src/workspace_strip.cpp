@@ -25,7 +25,7 @@ namespace {
 std::span<const Workspace> visible_workspaces(const CompositorOutput &output,
                                               uint32_t width, bool menu) {
   const std::span list(output.workspaces);
-  const std::size_t limit = menu ? 1 : (width < 600 ? 3 : (width < 1000 ? 4 : 6));
+  const std::size_t limit = menu ? 1 : (width < 1000 ? 4 : 6);
   if (list.size() <= limit) return list;
   const auto active = std::ranges::find_if(list, [&](const Workspace &value) {
     return output.active_workspace && value.id == output.active_workspace->id;

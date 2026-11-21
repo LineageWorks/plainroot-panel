@@ -23,10 +23,6 @@ namespace {
 
 constexpr uint32_t kBarHeight = 36;
 
-bool layer_popups_enabled() {
-  return g_strcmp0(g_getenv("PLAINROOT_PANEL_LAYER_POPUPS"), "1") == 0;
-}
-
 std::string clock_field(unsigned value) {
   std::array<char, 24> text{};
   size_t length = 0;
@@ -84,8 +80,7 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
-    tray.set_window(window, context, view.tray, tray_host,
-                    layer_popups ? &popup : nullptr);
+    tray.set_window(window, context, view.tray, tray_host, &popup);
     tray.set_position(output.x, output.y);
     tray.resize(width);
     if (plainroot_toolkit_window_set_ready_callback_v1(
@@ -143,12 +138,12 @@ struct BarSurface {
             surface.hyprland->activate_workspace(workspace);
           } catch (...) {
           }
-        }, this, layer_popups ? +[](void *data, plainroot_ui_widget *anchor) {
+        }, this, [](void *data, plainroot_ui_widget *anchor) {
           try {
             static_cast<BarSurface *>(data)->show_workspaces(anchor);
           } catch (...) {
           }
-        } : nullptr);
+        });
   }
 
   void show_workspaces(plainroot_ui_widget *anchor) {
@@ -195,7 +190,6 @@ struct BarSurface {
   KeyboardLayout keyboard;
   std::string output_name;
   uint32_t width = 0;
-  const bool layer_popups = layer_popups_enabled();
 };
 
 PanelSession::PanelSession(plainroot_toolkit_application *application,
