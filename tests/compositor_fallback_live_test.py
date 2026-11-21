@@ -17,8 +17,10 @@ from status_notifier_host_test import next_line
 from status_notifier_watcher_test import KDE, property_value
 
 
-def probe(build, labwc, capabilities):
+def probe(build, labwc, state):
     source = Path(__file__).resolve().parents[1]
+    workspace_support = state == "live title and workspace activation"
+    title_support = state != "no compositor state"
     with tempfile.TemporaryDirectory(prefix="plainroot-labwc-panel-") as directory:
         root = Path(directory)
         for name in ("runtime", "config", "data", "cache", "state"):
@@ -28,12 +30,13 @@ def probe(build, labwc, capabilities):
             <allow>zwlr_layer_shell_v1</allow>
             <allow>zwlr_screencopy_manager_v1</allow>
         """
-        if capabilities:
+        if title_support:
             interfaces += """
-                <allow>ext_workspace_manager_v1</allow>
                 <allow>zwlr_foreign_toplevel_manager_v1</allow>
                 <allow>zwp_virtual_keyboard_manager_v1</allow>
             """
+        if workspace_support:
+            interfaces += "<allow>ext_workspace_manager_v1</allow>"
         (root / "config/labwc/rc.xml").write_text(f"""<?xml version="1.0"?>
             <labwc_config>
                 <desktops>
@@ -82,14 +85,18 @@ def probe(build, labwc, capabilities):
         def keyboard(*keys):
             subprocess.run([build / "plainroot-panel-virtual-keyboard", *keys], check=True)
 
-        def focus_bar():
-            def start_pixmap():
-                return screenshot().crop((0, 0, 200, 36)).tobytes()
+        def focus_bar(crop):
+            def pixmap():
+                return crop(screenshot()).tobytes()
 
-            unfocused = start_pixmap()
+            unfocused = pixmap()
             subprocess.run([*run_panel, "--focus"], check=True)
-            wait_for(lambda: start_pixmap() != unfocused,
+            wait_for(lambda: pixmap() != unfocused,
                      "the bar did not show a keyboard focus indicator")
+            return unfocused
+
+        def start_pixmap(image):
+            return image.crop((0, 0, 200, 36))
 
         with (
             (root / "panel.log").open("w") as panel_log,
@@ -116,32 +123,39 @@ def probe(build, labwc, capabilities):
                 consumers.append(panel)
                 wait_for(bar_rendered, "the fallback bar and clock did not render")
                 wait_for(host_registered, "the panel tray host did not register")
-                if capabilities:
-                    wait_for(lambda: len(set(screenshot().crop(
-                        (0, 0, 200, 36)).getdata())) > 4, "workspace chips did not render")
+                if workspace_support:
+                    wait_for(lambda: len(set(start_pixmap(screenshot()).getdata())) > 4,
+                             "workspace chips did not render")
+                if title_support:
                     keyboard("escape")  # Register a keyboard on the headless seat.
                 assert center_is_clear()
-                window = subprocess.Popen([build / "plainroot-panel-title-window"],
-                                          stdin=subprocess.PIPE)
+                title_only = title_support and not workspace_support
+                window_args = [build / "plainroot-panel-title-window"]
+                if title_only:
+                    window_args.append("--report-keys")
+                window = subprocess.Popen(window_args, stdin=subprocess.PIPE,
+                                          stdout=subprocess.PIPE if title_only else None,
+                                          bufsize=0)
                 consumers.append(window)
                 wait_for(lambda: (40, 52, 80) in screenshot().getdata(),
                          "the ordinary titled app did not render")
                 image = screenshot()
                 assert image.height > 36 and image.getpixel((0, 35)) == image.getpixel((0, 0))
                 assert (root / "panel.log").read_text().count("set_exclusive_zone(36)") == 1
-                if capabilities:
+                if title_support:
                     wait_for(lambda: not center_is_clear(), "the active title did not render")
+                if workspace_support:
                     original = center_pixmap(screenshot()).tobytes()
                     window.stdin.write(b"Panel Beta Updated Window\n")
                     window.stdin.flush()
                     wait_for(lambda: not center_is_clear() and
                              center_pixmap(screenshot()).tobytes() != original,
                              "an in-place title update did not redraw")
-                    focus_bar()
+                    focus_bar(start_pixmap)
                     keyboard("tab", "enter")
                     wait_for(center_is_clear, "switching to the empty workspace left a stale title")
                     assert (40, 52, 80) not in screenshot().getdata()
-                    focus_bar()
+                    focus_bar(start_pixmap)
                     keyboard("enter")
                     wait_for(lambda: not center_is_clear(),
                              "returning to the first workspace did not restore the title")
@@ -152,6 +166,32 @@ def probe(build, labwc, capabilities):
                     assert len(set(screenshot().crop(
                         (image.width - 180, 0, image.width - 70, 36)).getdata())) == 1, (
                         "an unavailable keyboard layout or power indicator was rendered")
+                elif title_support:
+                    assert subprocess.run([*run_panel, "--focus"],
+                                          capture_output=True).returncode == 1
+                    original = center_pixmap(screenshot()).tobytes()
+                    window.stdin.write(b"Panel overflow title " * 16 + b"\n")
+                    window.stdin.flush()
+                    wait_for(lambda: center_pixmap(screenshot()).tobytes() != original,
+                             "the long title did not render")
+
+                    def tooltip_pixels():
+                        return screenshot().crop(
+                            (image.width // 3, 36, image.width * 2 // 3, 90)).tobytes()
+
+                    closed = tooltip_pixels()
+                    baseline = focus_bar(center_pixmap)
+                    wait_for(lambda: tooltip_pixels() != closed,
+                             "keyboard focus did not open the tooltip for the title-only bar")
+                    keyboard("escape")
+                    wait_for(lambda: tooltip_pixels() == closed,
+                             "the first Escape did not dismiss the tooltip")
+                    assert center_pixmap(screenshot()).tobytes() != baseline
+                    keyboard("escape")
+                    wait_for(lambda: center_pixmap(screenshot()).tobytes() == baseline,
+                             "the bar did not release focus after Escape")
+                    keyboard("tab")
+                    assert next_line(window) == "key 15"
                 else:
                     assert len(set(image.crop((0, 0, image.width - 70, 36)).getdata())) == 1, (
                         "an unavailable workspace, title, keyboard, or power indicator was rendered"
@@ -159,9 +199,9 @@ def probe(build, labwc, capabilities):
                     assert subprocess.run([*run_panel, "--focus"],
                                           capture_output=True).returncode == 1
                 wire = (root / "panel.log").read_text()
-                for interface in ("ext_workspace_manager_v1", "zwlr_foreign_toplevel_manager_v1"):
-                    assert (f'"{interface}"' in wire) == capabilities, interface
-                if capabilities:
+                assert ('"ext_workspace_manager_v1"' in wire) == workspace_support
+                assert ('"zwlr_foreign_toplevel_manager_v1"' in wire) == title_support
+                if workspace_support:
                     assert len(re.findall(r"-> ext_workspace_manager_v1#\d+\.commit\(\)", wire)) == 2
                     assert wire.count(".activate()") == 2, wire[-5000:]
 
@@ -177,7 +217,6 @@ def probe(build, labwc, capabilities):
                     (image.width - 180, 0, image.width, 36)).getdata(),
                     "the tray icon remained after its app stopped")
                 assert panel.poll() is None
-                state = "live title and workspace activation" if capabilities else "no compositor state"
                 print(f"Labwc {image.width}x{image.height}: {state}. "
                       "The 36-unit bar, clock, and tray work without keyboard layout or UPower.")
             except Exception:
@@ -202,7 +241,8 @@ if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.argv[1] != "--private":
         raise SystemExit("Usage: compositor_fallback_live_test.py PANEL_BUILD LABWC")
     original_environment = os.environ.copy()
-    for capabilities in (False, True):
+    for state in ("no compositor state", "live title and workspace activation",
+                  "keyboard access to a title without workspace controls"):
         os.environ.clear()
         os.environ.update(original_environment)
-        probe(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), capabilities)
+        probe(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), state)

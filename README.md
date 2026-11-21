@@ -127,11 +127,11 @@ The live compositor-state probe also requires `grim` and Python Pillow:
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/hyprland_live_test.py build/plainroot-panel
 
-The Labwc probe starts two private headless displays on an isolated
-session bus. It checks the bar, clock, and tray with compositor state
-withheld, then enables the protocols and checks workspace switching from
-the keyboard and live active-window titles. It uses Mesa software Vulkan
-and runs without UPower.
+The Labwc probe starts private headless displays on an isolated session
+bus. It checks the bar, clock, and tray with compositor state withheld,
+workspace switching and title updates with both protocols available, and
+keyboard access to the title tooltip with only the title protocol
+available. It uses Mesa software Vulkan and runs without UPower.
 
     VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json MESA_VK_WSI_DEBUG=sw \
       python3 plainroot-panel/tests/compositor_fallback_live_test.py \

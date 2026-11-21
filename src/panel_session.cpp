@@ -268,7 +268,15 @@ struct BarSurface {
           return const_cast<plainroot_ui_widget *>(widget);
       }
     }
-    return nullptr;
+    uint64_t title_id = 0;
+    if (id != 0 &&
+        (plainroot_ui_widget_get_accessibility_id_v1(view.title, &title_id) !=
+             PLAINROOT_UI_RESULT_OK || title_id != id))
+      return nullptr;
+    uint32_t needs_tooltip = 0;
+    return plainroot_ui_label_get_overflow_tooltip_needed_v1(
+               view.title, &needs_tooltip) == PLAINROOT_UI_RESULT_OK && needs_tooltip
+        ? view.title : nullptr;
   }
 
   void set_compositor(const CompositorState &snapshot) {

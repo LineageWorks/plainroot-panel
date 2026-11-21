@@ -105,7 +105,12 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
     return plainroot_ui_widget_accessibility_perform_action_v1(
         view.title, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
   };
-  if (!require(focus_title() != PLAINROOT_UI_RESULT_OK,
+  const auto title_needs_tooltip = [&](uint32_t expected) {
+    uint32_t needed = 0;
+    return plainroot_ui_label_get_overflow_tooltip_needed_v1(
+               view.title, &needed) == PLAINROOT_UI_RESULT_OK && needed == expected;
+  };
+  if (!require(title_needs_tooltip(0) && focus_title() != PLAINROOT_UI_RESULT_OK,
                "a fully visible title adds no keyboard stop"))
     return false;
   if (!set_text(view.title, mixed_title) || !layout(1366)) return false;
@@ -114,7 +119,7 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   const auto title = bounds(view.title);
   plainroot_ui_accessibility_info_v1 accessible{};
   accessible.struct_size = sizeof(accessible);
-  if (!require(focus_title() == PLAINROOT_UI_RESULT_OK,
+  if (!require(title_needs_tooltip(1) && focus_title() == PLAINROOT_UI_RESULT_OK,
                "a truncated title is keyboard reachable") ||
       !require(plainroot_ui_widget_accessibility_v1(view.title, &accessible) ==
                    PLAINROOT_UI_RESULT_OK && accessible.name_utf8 != nullptr &&
