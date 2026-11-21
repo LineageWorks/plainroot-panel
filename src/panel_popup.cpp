@@ -25,12 +25,14 @@ PanelPopup::~PanelPopup() {
   }
 }
 
-bool PanelPopup::geometry(plainroot_toolkit_layer_popup_position_v1 &position) const {
+bool panel_popup_position(plainroot_toolkit_window *window, const plainroot_ui_widget *widget,
+                          uint32_t width, uint32_t height, bool align_right,
+                          plainroot_toolkit_layer_popup_position_v1 &position) {
   plainroot_ui_rect_v1 anchor{sizeof(anchor), 0, 0, 0, 0};
   plainroot_toolkit_window_state_v1 parent{};
   parent.struct_size = sizeof(parent);
-  if (plainroot_ui_widget_bounds_v1(anchor_, &anchor) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_toolkit_window_get_state(parent_, &parent) != PLAINROOT_TOOLKIT_RESULT_OK ||
+  if (plainroot_ui_widget_bounds_v1(widget, &anchor) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_toolkit_window_get_state(window, &parent) != PLAINROOT_TOOLKIT_RESULT_OK ||
       anchor.width <= 0 || anchor.height <= 0 || parent.width == 0 || parent.height == 0)
     return false;
   const auto x = std::clamp<int32_t>(std::floor(anchor.x), 0, parent.width - 1);
@@ -38,10 +40,14 @@ bool PanelPopup::geometry(plainroot_toolkit_layer_popup_position_v1 &position) c
                                           parent.height);
   const auto right = std::clamp<int32_t>(std::ceil(anchor.x + anchor.width),
                                          x + 1, parent.width);
-  const bool align_right = kind_ == Kind::workspace ? rtl_ : !rtl_;
   position = {sizeof(position), x, bottom - 1, uint32_t(right - x), 1,
-              std::min(240U, parent.width), height_, align_right ? 1U : 0U};
+              std::min(width, parent.width), height, align_right ? 1U : 0U};
   return true;
+}
+
+bool PanelPopup::geometry(plainroot_toolkit_layer_popup_position_v1 &position) const {
+  return panel_popup_position(parent_, anchor_, 240, height_,
+                              kind_ == Kind::workspace ? rtl_ : !rtl_, position);
 }
 
 bool PanelPopup::show(Kind kind, plainroot_toolkit_window *parent,

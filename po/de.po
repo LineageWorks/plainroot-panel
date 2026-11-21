@@ -121,3 +121,31 @@ msgstr "Zurück"
 #: src/tray_strip.cpp
 msgid "Close"
 msgstr "Schließen"
+
+#: src/volume_control.cpp
+msgid "Volume"
+msgstr "Lautstärke"
+
+#: src/volume_control.cpp
+msgid "Output volume"
+msgstr "Ausgabelautstärke"
+
+#: src/volume_control.cpp
+msgid "Input volume"
+msgstr "Eingangslautstärke"
+
+#: src/volume_control.cpp
+msgid "Mute output"
+msgstr "Ausgabe stummschalten"
+
+#: src/volume_control.cpp
+msgid "Mute input"
+msgstr "Eingang stummschalten"
+
+#: src/volume_control.cpp
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
+
+#: src/volume_control.cpp
+msgid "No default audio device"
+msgstr "Kein Standard-Audiogerät"

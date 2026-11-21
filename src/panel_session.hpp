@@ -1,6 +1,7 @@
 #ifndef PLAINROOT_PANEL_SESSION_HPP
 #define PLAINROOT_PANEL_SESSION_HPP
 
+#include "audio_volume_provider.hpp"
 #include "panel_config.hpp"
 #include "panel_control.hpp"
 #include "hyprland_provider.hpp"
@@ -37,6 +38,7 @@ class PanelSession final {
   int focus_bar(std::string_view output);
   void update_compositor(CompositorState state);
   void update_power(PowerState state);
+  void update_audio(const AudioLevels &levels);
   void update_tray(const std::vector<TrayItem> &items);
   void fail();
 
@@ -46,6 +48,7 @@ class PanelSession final {
   std::string clock_text_;
   CompositorState compositor_;
   PowerState power_;
+  AudioLevels audio_levels_;
   std::vector<TrayItem> tray_items_;
   int clock_fd_ = -1;
   unsigned clock_source_ = 0;
@@ -54,6 +57,7 @@ class PanelSession final {
   WaylandCompositorProvider wayland_;
   bool use_hyprland_ = false;
   UPowerProvider upower_;
+  AudioVolumeProvider audio_;
   StatusNotifierWatcher tray_watcher_;
   StatusNotifierHost tray_host_;
   PanelControl control_;

@@ -151,3 +151,31 @@ msgstr ""
 #: src/tray_strip.cpp
 msgid "Close"
 msgstr ""
+
+#: src/volume_control.cpp
+msgid "Volume"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Output volume"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Input volume"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Mute output"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Mute input"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "Unavailable"
+msgstr ""
+
+#: src/volume_control.cpp
+msgid "No default audio device"
+msgstr ""

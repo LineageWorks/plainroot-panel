@@ -6,6 +6,7 @@
 #include "tray_icon_lookup.hpp"
 #include "panel_popup.hpp"
 #include "title_tooltip.hpp"
+#include "volume_control.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -43,12 +44,13 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app) {}
+        title_tooltip(app), volume(app, session->audio_) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
     title_tooltip.close();
     popup.close();
+    volume.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
     if (context != nullptr) {
@@ -62,7 +64,16 @@ struct BarSurface {
     output_name = output.name;
     width = output.width_logical;
     context = create_status_bar_context(plainroot_i18n_language_tag_v1());
-    if (context == nullptr || !view.build(context, clock_text)) return false;
+    if (context == nullptr || !view.build(context, clock_text) ||
+        !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.popup.close();
+            surface.title_tooltip.close();
+            surface.volume.show(surface.window);
+          } catch (...) {}
+        }, this))
+      return false;
 
     plainroot_toolkit_layer_window_options_v1 options{};
     options.struct_size = sizeof(options);
@@ -150,6 +161,7 @@ struct BarSurface {
             if (surface.update_workspaces())
               plainroot_toolkit_window_request_redraw(surface.window);
             surface.popup.reposition_after_layout();
+            surface.volume.reposition_after_layout();
           } catch (...) {
           }
         }, this) == PLAINROOT_TOOLKIT_RESULT_OK;
@@ -163,6 +175,7 @@ struct BarSurface {
     if (pending_activation) return false;
     if (keyboard_active) return true;
     popup.close();
+    volume.close();
     if (plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
             window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_EXCLUSIVE) !=
         PLAINROOT_TOOLKIT_RESULT_OK)
@@ -194,6 +207,7 @@ struct BarSurface {
     restore_action_id = 0;
     title_tooltip.close();
     popup.close();
+    volume.close();
     (void)plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
         window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE);
   }
@@ -226,7 +240,9 @@ struct BarSurface {
     if (!keyboard_active) return;
     cancel_focus_timeout();
     if (!focused) {
-      if (const auto *anchor = popup.anchor())
+      const auto *anchor = popup.anchor();
+      if (anchor == nullptr) anchor = volume.anchor();
+      if (anchor != nullptr)
         (void)plainroot_ui_widget_get_accessibility_id_v1(anchor, &restore_action_id);
       else
         leave_keyboard();
@@ -248,7 +264,11 @@ struct BarSurface {
   }
 
   plainroot_ui_widget *find_action(uint64_t id = 0) const {
-    for (const auto *group : {view.workspaces, view.tray}) {
+    for (const auto *group : {view.workspaces, view.tray, view.volume}) {
+      uint8_t visible = 0;
+      if (plainroot_ui_widget_get_visible_v1(group, &visible) != PLAINROOT_UI_RESULT_OK ||
+          !visible)
+        continue;
       size_t count = 0;
       (void)plainroot_ui_widget_accessibility_child_count_v1(group, &count);
       for (size_t index = 0; index < count; ++index) {
@@ -293,8 +313,10 @@ struct BarSurface {
     keyboard = snapshot.keyboard_layout;
     if (view.set_compositor_labels(compositor.active_title,
                                    keyboard.short_name, keyboard.full_name) &&
-        update_workspaces())
+        update_workspaces()) {
       plainroot_toolkit_window_request_redraw(window);
+      volume.reposition_after_layout();
+    }
   }
 
   bool update_workspaces() {
@@ -338,8 +360,15 @@ struct BarSurface {
   }
 
   void set_power(PowerState state) {
-    if (view.set_power(state))
+    if (view.set_power(state)) {
       plainroot_toolkit_window_request_redraw(window);
+      volume.reposition_after_layout();
+    }
+  }
+
+  void set_audio(const AudioLevels &levels) {
+    volume.update(levels);
+    plainroot_toolkit_window_request_redraw(window);
   }
 
   void set_tray(const std::vector<TrayItem> &items) {
@@ -361,6 +390,7 @@ struct BarSurface {
   StatusBarView view;
   PanelPopup popup;
   TitleTooltip title_tooltip;
+  VolumeControl volume;
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
@@ -385,6 +415,9 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this),
       upower_([](void *data, PowerState state) {
         static_cast<PanelSession *>(data)->update_power(state);
+      }, this),
+      audio_([](void *data, const AudioLevels &levels) {
+        static_cast<PanelSession *>(data)->update_audio(levels);
       }, this),
       tray_host_([](void *data, const std::vector<TrayItem> &items) {
         static_cast<PanelSession *>(data)->update_tray(items);
@@ -430,6 +463,7 @@ bool PanelSession::start() {
       hyprland_.start(instance);
   if (use_hyprland_) wayland_.stop();
   upower_.start();
+  audio_.start();
   tray_watcher_.start();
   control_.start([](void *data, std::string_view output) {
     return static_cast<PanelSession *>(data)->focus_bar(output);
@@ -482,6 +516,12 @@ void PanelSession::update_power(PowerState state) {
   power_ = state;
   for (const auto &[id, surface] : surfaces_)
     surface->set_power(state);
+}
+
+void PanelSession::update_audio(const AudioLevels &levels) {
+  audio_levels_ = levels;
+  for (const auto &[id, surface] : surfaces_)
+    surface->set_audio(audio_levels_);
 }
 
 void PanelSession::update_tray(const std::vector<TrayItem> &items) {
@@ -551,6 +591,7 @@ bool PanelSession::reconcile_outputs() {
             if (!surface->create(output, clock_text_)) return nullptr;
             surface->set_compositor(compositor_);
             surface->set_power(power_);
+            surface->set_audio(audio_levels_);
             surface->set_tray(tray_items_);
             return surface;
           },

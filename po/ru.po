@@ -121,3 +121,31 @@ msgstr "Назад"
 #: src/tray_strip.cpp
 msgid "Close"
 msgstr "Закрыть"
+
+#: src/volume_control.cpp
+msgid "Volume"
+msgstr "Громкость"
+
+#: src/volume_control.cpp
+msgid "Output volume"
+msgstr "Громкость вывода"
+
+#: src/volume_control.cpp
+msgid "Input volume"
+msgstr "Громкость входа"
+
+#: src/volume_control.cpp
+msgid "Mute output"
+msgstr "Отключить звук на выходе"
+
+#: src/volume_control.cpp
+msgid "Mute input"
+msgstr "Отключить звук на входе"
+
+#: src/volume_control.cpp
+msgid "Unavailable"
+msgstr "Недоступно"
+
+#: src/volume_control.cpp
+msgid "No default audio device"
+msgstr "Нет аудиоустройства по умолчанию"

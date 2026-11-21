@@ -19,6 +19,7 @@ i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
+pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
 threads_dep = dependency('threads')
 systemd_dep = dependency('libsystemd')
@@ -59,6 +60,7 @@ executable(
   configuration_sources,
   protocol_sources,
   [
+    'src/audio_volume_provider.cpp',
     'src/main.cpp',
     'src/compositor_state.cpp',
     'src/dbus_connection.cpp',
@@ -75,11 +77,12 @@ executable(
     'src/tray_strip.cpp',
     'src/title_tooltip.cpp',
     'src/upower_provider.cpp',
+    'src/volume_control.cpp',
     'src/wayland_compositor_provider.cpp',
     'src/workspace_strip.cpp',
   ],
   dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
-                 jansson_dep, threads_dep, systemd_dep, wayland_dep],
+                 jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep],
   install: true,
 )
 

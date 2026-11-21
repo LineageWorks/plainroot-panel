@@ -10,6 +10,10 @@
 
 namespace plainroot::panel {
 
+bool panel_popup_position(plainroot_toolkit_window *parent, const plainroot_ui_widget *widget,
+                          uint32_t width, uint32_t height, bool align_right,
+                          plainroot_toolkit_layer_popup_position_v1 &position);
+
 class PanelPopup final {
  public:
   struct Entry {

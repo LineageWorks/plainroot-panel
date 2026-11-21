@@ -121,3 +121,31 @@ msgstr "رجوع"
 #: src/tray_strip.cpp
 msgid "Close"
 msgstr "إغلاق"
+
+#: src/volume_control.cpp
+msgid "Volume"
+msgstr "مستوى الصوت"
+
+#: src/volume_control.cpp
+msgid "Output volume"
+msgstr "مستوى صوت الإخراج"
+
+#: src/volume_control.cpp
+msgid "Input volume"
+msgstr "مستوى صوت الإدخال"
+
+#: src/volume_control.cpp
+msgid "Mute output"
+msgstr "كتم صوت الإخراج"
+
+#: src/volume_control.cpp
+msgid "Mute input"
+msgstr "كتم صوت الإدخال"
+
+#: src/volume_control.cpp
+msgid "Unavailable"
+msgstr "غير متاح"
+
+#: src/volume_control.cpp
+msgid "No default audio device"
+msgstr "لا يوجد جهاز صوت افتراضي"

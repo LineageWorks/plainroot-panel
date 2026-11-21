@@ -57,12 +57,14 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   }
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
-      !set_text(view.title, "Notes · ملاحظات") ||
-      !view.set_power({PowerActivity::charging, 85, false}) ||
-      !set_text(view.keyboard_layout, "EN") ||
-      !add_sample(context.get(), view.workspaces, "1  2  3") ||
-      !add_sample(context.get(), view.tray, "Mail") ||
-      !add_sample(context.get(), view.tray, "Sync"))
+      !require(set_text(view.title, "Notes · ملاحظات") &&
+                   view.set_power({PowerActivity::charging, 85, false}) &&
+                   set_text(view.keyboard_layout, "EN") &&
+                   add_sample(context.get(), view.workspaces, "1  2  3") &&
+                   add_sample(context.get(), view.tray, "Mail") &&
+                   add_sample(context.get(), view.tray, "Sync") &&
+                   add_sample(context.get(), view.volume, "Vol"),
+               "status bar sample content builds"))
     return false;
   for (auto *indicator : {view.tray, view.keyboard_layout})
     if (plainroot_ui_widget_set_visible_v1(indicator, true) != PLAINROOT_UI_RESULT_OK)
@@ -70,23 +72,35 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
 
   const auto layout = [&](float width) {
     const plainroot_ui_rect_v1 rect{sizeof(rect), 0, 0, width, 36};
-    return plainroot_ui_context_layout_v1(context.get(), &rect) ==
-        PLAINROOT_UI_RESULT_OK;
+    const auto result = plainroot_ui_context_layout_v1(context.get(), &rect);
+    if (result == PLAINROOT_UI_RESULT_OK) return true;
+    std::fprintf(stderr, "Status bar layout failed for %s at %.0f with enlarged=%d (%d)\n",
+                 language, width, enlarged, static_cast<int>(result));
+    return false;
   };
   const auto before = [rtl](plainroot_ui_rect_v1 first, plainroot_ui_rect_v1 second) {
     return rtl ? first.x >= second.x + second.width
                : first.x + first.width <= second.x;
   };
+  if (!layout(1366)) return false;
+  const float natural_title_width = bounds(view.title).width;
   for (float width : std::array{390.0F, 768.0F, 844.0F, 1024.0F, 1366.0F}) {
     if (!layout(width)) return false;
     const auto title = bounds(view.title);
+    const auto workspaces = bounds(view.workspaces);
+    const auto tray = bounds(view.tray);
+    const float left = rtl ? tray.x + tray.width : workspaces.x + workspaces.width;
+    const float right = rtl ? workspaces.x : tray.x;
+    const bool fits_at_center = (width - natural_title_width) / 2 >= left + 8 &&
+        (width + natural_title_width) / 2 <= right - 8;
     if (!require(title.width > 0, "the active title stays visible") ||
-        !require(width < 768 ||
+        !require((width < 1366 && !fits_at_center) ||
                      std::abs(title.x + title.width / 2 - width / 2) < 1,
                  "the active title aligns to the monitor midpoint when it fits") ||
         !require(before(bounds(view.workspaces), title) &&
                      before(title, bounds(view.tray)) &&
-                     before(bounds(view.tray), bounds(view.power)) &&
+                     before(bounds(view.tray), bounds(view.volume)) &&
+                     before(bounds(view.volume), bounds(view.power)) &&
                      before(bounds(view.power), bounds(view.keyboard_layout)) &&
                      before(bounds(view.keyboard_layout), bounds(view.clock)),
                  "status bar keeps all indicators in fixed logical order"))

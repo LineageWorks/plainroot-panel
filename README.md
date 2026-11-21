@@ -8,7 +8,11 @@ switching. On compact outputs, the active workspace opens the workspace menu
 when switching is available. Hyprland and compositors that expose
 `zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
 also supplies the main keyboard's active layout. Each indicator appears as
-its data becomes available. When UPower is available, the end region shows battery
+its data becomes available. The volume button sits before power and opens
+volume and mute controls for the default output and input. It follows
+default-device changes on PulseAudio-compatible servers, including PipeWire
+with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
+When UPower is available, the end region shows battery
 level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
@@ -29,6 +33,7 @@ integration. See the desktop status bar roadmap for design decisions and
 verification.
 
 The compositor adapter builds with wayland-protocols 1.39 or later. The
+volume provider builds with `libpulse-mainloop-glib`. The
 bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
 (`d783533489e1f75d6886c2ab5c5960090ef268f8`).
 
@@ -141,6 +146,12 @@ The power rendering probe uses a private UPower fixture with the same tools:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/upower_live_test.py build/plainroot-panel
+
+The volume probe uses its own PulseAudio server with virtual devices. It
+requires `pulseaudio` and `pactl` and runs inside a debug session.
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/volume_live_test.py build/plainroot-panel ar
 
 The tray probe also uses the editor's virtual pointer client to click the
 tray in the isolated session:

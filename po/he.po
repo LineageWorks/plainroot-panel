@@ -121,3 +121,31 @@ msgstr "חזרה"
 #: src/tray_strip.cpp
 msgid "Close"
 msgstr "סגירה"
+
+#: src/volume_control.cpp
+msgid "Volume"
+msgstr "עוצמת שמע"
+
+#: src/volume_control.cpp
+msgid "Output volume"
+msgstr "עוצמת הפלט"
+
+#: src/volume_control.cpp
+msgid "Input volume"
+msgstr "עוצמת הקלט"
+
+#: src/volume_control.cpp
+msgid "Mute output"
+msgstr "השתקת הפלט"
+
+#: src/volume_control.cpp
+msgid "Mute input"
+msgstr "השתקת הקלט"
+
+#: src/volume_control.cpp
+msgid "Unavailable"
+msgstr "לא זמין"
+
+#: src/volume_control.cpp
+msgid "No default audio device"
+msgstr "אין התקן שמע שמוגדר כברירת מחדל"

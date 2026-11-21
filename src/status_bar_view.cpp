@@ -2,6 +2,7 @@
 
 #include <plainroot/i18n/i18n.h>
 #include <plainroot/toolkit/toolkit.h>
+#include <plainroot/ui/style.h>
 
 #include <memory>
 
@@ -15,6 +16,11 @@ const char *_(const char *message) {
 bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
   return plainroot_ui_widget_add_child_v1(parent, child) ==
          PLAINROOT_UI_RESULT_OK;
+}
+
+bool style_class(plainroot_ui_widget *widget, std::string_view name) {
+  return plainroot_ui_widget_set_style_classes_v1(widget, name.data(), name.size()) ==
+      PLAINROOT_UI_RESULT_OK;
 }
 
 plainroot_ui_widget *make_label(plainroot_ui_context *context,
@@ -82,6 +88,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   };
   workspaces = group();
   tray = group();
+  volume = group();
   auto *end_indicators = group();
   title = make_label(context, {});
   power = power_indicator_.build(context);
@@ -89,8 +96,20 @@ bool StatusBarView::build(plainroot_ui_context *context,
   clock = make_label(context, clock_text);
 
   const std::string_view time_name = _("Local time");
-  return add(start, workspaces) && add(center, title) &&
-         add(end_indicators, tray) && add(end_indicators, power) &&
+  constexpr std::string_view stylesheet = R"(
+    .panel-volume { padding: 0px; border-radius: 18px; }
+    @media (max-width: 599px) {
+      .panel-bar { gap: var(--plainroot-space-1); }
+      .panel-indicators { gap: var(--plainroot-space-1); }
+    }
+  )";
+  return plainroot_ui_context_set_stylesheet_v1(
+             context, stylesheet.data(), stylesheet.size()) == PLAINROOT_UI_RESULT_OK &&
+         style_class(row, "panel-bar") &&
+         style_class(end_indicators, "panel-indicators") &&
+         style_class(tray, "panel-indicators") &&
+         add(start, workspaces) && add(center, title) &&
+         add(end_indicators, tray) && add(end_indicators, volume) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&
          add(row, end) && add(root, row) &&
