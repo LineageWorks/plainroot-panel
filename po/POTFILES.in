@@ -1,2 +1,2 @@
 src/main.cpp
-src/panel_session.cpp
+src/status_bar_view.cpp

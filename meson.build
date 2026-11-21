@@ -13,6 +13,7 @@ project(
 )
 
 toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.4')
+ui_dep = dependency('plainroot-ui', version: '>= 0.34.2')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
@@ -29,8 +30,9 @@ executable(
   [
     'src/main.cpp',
     'src/panel_session.cpp',
+    'src/status_bar_view.cpp',
   ],
-  dependencies: [toolkit_dep, config_dep, i18n_dep, core_dep, glib_dep],
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, glib_dep],
   install: true,
 )
 
@@ -55,3 +57,11 @@ install_data(
   install_dir: '/etc/plainroot',
   rename: 'panels.lua',
 )
+
+status_bar_test = executable(
+  'plainroot-panel-status-bar-test',
+  ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp'],
+  dependencies: [toolkit_dep, ui_dep, i18n_dep],
+  include_directories: include_directories('src'),
+)
+test('Panel fixed adaptive regions', status_bar_test)

@@ -1,0 +1,108 @@
+#include "status_bar_view.hpp"
+
+#include <plainroot/i18n/i18n.h>
+#include <plainroot/toolkit/toolkit.h>
+
+#include <memory>
+
+namespace plainroot::panel {
+namespace {
+
+const char *_(const char *message) {
+  return plainroot_i18n_gettext_v1("plainroot-panel", message);
+}
+
+bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
+  return plainroot_ui_widget_add_child_v1(parent, child) ==
+         PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_widget *make_label(plainroot_ui_context *context,
+                                std::string_view text) {
+  auto *widget = plainroot_ui_label_create_v1(
+      context, text.data(), static_cast<uint32_t>(text.size()),
+      PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  return plainroot_ui_label_set_typography_v1(
+             widget, PLAINROOT_UI_LABEL_LABEL_MEDIUM) == PLAINROOT_UI_RESULT_OK
+         ? widget : nullptr;
+}
+
+}  // namespace
+
+plainroot_ui_context *create_status_bar_context(const char *language) {
+  plainroot_toolkit_font_resolver_options_v1 font_options{};
+  font_options.struct_size = sizeof(font_options);
+  font_options.language = language;
+  const auto fonts = std::unique_ptr<plainroot_toolkit_font_set,
+      decltype(&plainroot_toolkit_font_set_destroy)>(
+      plainroot_toolkit_font_set_create_v1(&font_options),
+      plainroot_toolkit_font_set_destroy);
+
+  plainroot_ui_theme_v3 theme{};
+  theme.struct_size = sizeof(theme);
+  if (!fonts || plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_DARK, &theme) !=
+                    PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+
+  plainroot_ui_context_options_v5 options{};
+  options.struct_size = sizeof(options);
+  options.base.struct_size = sizeof(options.base);
+  options.base.base.struct_size = sizeof(options.base.base);
+  options.base.base.base.struct_size = sizeof(options.base.base.base);
+  auto &text_options = options.base.base.base.base;
+  text_options.struct_size = sizeof(text_options);
+  text_options.language = language;
+  text_options.text_direction =
+      plainroot_i18n_get_layout_direction_for_tag_v1(language) ==
+              PLAINROOT_I18N_LAYOUT_DIRECTION_RTL
+          ? PLAINROOT_UI_TEXT_RTL
+          : PLAINROOT_UI_TEXT_LTR;
+  options.base.theme = &theme;
+  return plainroot_toolkit_ui_context_create_with_fonts_v1(fonts.get(), &options);
+}
+
+bool StatusBarView::build(plainroot_ui_context *context,
+                          std::string_view clock_text) {
+  float padding = 8;
+  plainroot_ui_context_spacing_v2(context, PLAINROOT_UI_SPACE_2, &padding);
+  auto *root = plainroot_ui_padding_create_v1(context, padding, 0, padding, 0, 0);
+  auto *row = plainroot_ui_centered_row_create_v1(context, padding, 0);
+
+  const auto region = [context](uint32_t align) {
+    return plainroot_ui_alignment_create_v1(
+        context, align, PLAINROOT_UI_ALIGN_CENTER, 0);
+  };
+  auto *start = region(PLAINROOT_UI_ALIGN_START);
+  auto *center = region(PLAINROOT_UI_ALIGN_STRETCH);
+  auto *end = region(PLAINROOT_UI_ALIGN_END);
+
+  const auto group = [context, padding] {
+    return plainroot_ui_box_create_v1(
+        context, PLAINROOT_UI_AXIS_HORIZONTAL, padding, 0);
+  };
+  workspaces = group();
+  tray = group();
+  auto *end_indicators = group();
+  title = make_label(context, {});
+  power = make_label(context, {});
+  keyboard_layout = make_label(context, {});
+  clock = make_label(context, clock_text);
+
+  const std::string_view time_name = _("Local time");
+  return add(start, workspaces) && add(center, title) &&
+         add(end_indicators, tray) && add(end_indicators, power) &&
+         add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
+         add(end, end_indicators) && add(row, start) && add(row, center) &&
+         add(row, end) && add(root, row) &&
+         plainroot_ui_widget_set_visible_v1(tray, false) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_visible_v1(power, false) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_visible_v1(keyboard_layout, false) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_text_direction_v1(clock, PLAINROOT_UI_TEXT_LTR) ==
+             PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_accessible_name_v1(
+             clock, time_name.data(), static_cast<uint32_t>(time_name.size())) ==
+             PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_context_set_root_v1(context, root) == PLAINROOT_UI_RESULT_OK;
+}
+
+}  // namespace plainroot::panel

@@ -55,6 +55,6 @@ msgstr ""
 msgid "The status bar stopped unexpectedly."
 msgstr ""
 
-#: src/panel_session.cpp:96
+#: src/status_bar_view.cpp:91
 msgid "Local time"
 msgstr ""

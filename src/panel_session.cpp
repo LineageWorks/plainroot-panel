@@ -1,4 +1,5 @@
 #include "panel_session.hpp"
+#include "status_bar_view.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -10,51 +11,12 @@
 #include <array>
 #include <cerrno>
 #include <cstdio>
-#include <string_view>
 #include <utility>
 
 namespace plainroot::panel {
 namespace {
 
 constexpr uint32_t kBarHeight = 36;
-constexpr auto kDomain = "plainroot-panel";
-
-const char *_(const char *message) {
-  return plainroot_i18n_gettext_v1(kDomain, message);
-}
-
-plainroot_ui_context *create_context() {
-  const char *language = plainroot_i18n_language_tag_v1();
-  plainroot_toolkit_font_resolver_options_v1 font_options{};
-  font_options.struct_size = sizeof(font_options);
-  font_options.language = language;
-  const auto fonts = std::unique_ptr<plainroot_toolkit_font_set,
-      decltype(&plainroot_toolkit_font_set_destroy)>(
-      plainroot_toolkit_font_set_create_v1(&font_options),
-      plainroot_toolkit_font_set_destroy);
-
-  plainroot_ui_theme_v3 theme{};
-  theme.struct_size = sizeof(theme);
-  if (!fonts || plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_DARK, &theme) !=
-                    PLAINROOT_UI_RESULT_OK)
-    return nullptr;
-
-  plainroot_ui_context_options_v5 options{};
-  options.struct_size = sizeof(options);
-  options.base.struct_size = sizeof(options.base);
-  options.base.base.struct_size = sizeof(options.base.base);
-  options.base.base.base.struct_size = sizeof(options.base.base.base);
-  auto &text_options = options.base.base.base.base;
-  text_options.struct_size = sizeof(text_options);
-  text_options.language = language;
-  text_options.text_direction =
-      plainroot_i18n_get_layout_direction_v1() ==
-              PLAINROOT_I18N_LAYOUT_DIRECTION_RTL
-          ? PLAINROOT_UI_TEXT_RTL
-          : PLAINROOT_UI_TEXT_LTR;
-  options.base.theme = &theme;
-  return plainroot_toolkit_ui_context_create_with_fonts_v1(fonts.get(), &options);
-}
 
 std::string clock_field(unsigned value) {
   std::array<char, 24> text{};
@@ -82,28 +44,8 @@ struct BarSurface {
 
   bool create(const plainroot_toolkit_output_v1 &output,
               const std::string &clock_text) {
-    context = create_context();
-    if (context == nullptr) return false;
-
-    const auto alignment = plainroot_ui_alignment_create_v1(
-        context, PLAINROOT_UI_ALIGN_END, PLAINROOT_UI_ALIGN_CENTER, 0);
-    float inset = 8;
-    plainroot_ui_context_spacing_v2(context, PLAINROOT_UI_SPACE_2, &inset);
-    const auto root = plainroot_ui_padding_create_v1(
-        context, inset, 0, inset, 0, 0);
-    clock = plainroot_ui_label_create_v1(
-        context, clock_text.data(), static_cast<uint32_t>(clock_text.size()),
-        PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
-    const std::string_view accessible_name = _("Local time");
-    if (root == nullptr || alignment == nullptr || clock == nullptr ||
-        plainroot_ui_label_set_typography_v1(clock, PLAINROOT_UI_LABEL_LABEL_MEDIUM) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_text_direction_v1(clock, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_accessible_name_v1(clock, accessible_name.data(),
-          static_cast<uint32_t>(accessible_name.size())) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_add_child_v1(alignment, clock) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_add_child_v1(root, alignment) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_context_set_root_v1(context, root) != PLAINROOT_UI_RESULT_OK)
-      return false;
+    context = create_status_bar_context(plainroot_i18n_language_tag_v1());
+    if (context == nullptr || !view.build(context, clock_text)) return false;
 
     plainroot_toolkit_layer_window_options_v1 options{};
     options.struct_size = sizeof(options);
@@ -133,7 +75,7 @@ struct BarSurface {
 
   void set_clock(const std::string &text) {
     if (plainroot_ui_widget_set_text_v1(
-            clock, text.data(), static_cast<uint32_t>(text.size())) ==
+            view.clock, text.data(), static_cast<uint32_t>(text.size())) ==
         PLAINROOT_UI_RESULT_OK)
       plainroot_toolkit_window_request_redraw(window);
   }
@@ -141,7 +83,7 @@ struct BarSurface {
   plainroot_toolkit_application *application;
   plainroot_toolkit_window *window = nullptr;
   plainroot_ui_context *context = nullptr;
-  plainroot_ui_widget *clock = nullptr;
+  StatusBarView view;
 };
 
 PanelSession::PanelSession(plainroot_toolkit_application *application,
