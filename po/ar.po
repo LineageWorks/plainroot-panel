@@ -1,0 +1,42 @@
+# PlainrootDE status bar.
+# Distributed under the same license as plainroot-panel.
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-panel 0.1.0\n"
+"PO-Revision-Date: 2026-11-21 00:00+0000\n"
+"Last-Translator: PlainrootDE contributors\n"
+"Language-Team: PlainrootDE\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Unable to inspect the configuration file."
+msgstr "تعذّر فحص ملف الإعدادات."
+
+msgid "Unable to initialize localization."
+msgstr "تعذّرت تهيئة إعدادات اللغة."
+
+msgid "Usage: plainroot-panel [--config PATH]"
+msgstr "الاستخدام: plainroot-panel [--config PATH]"
+
+msgid "Unknown or incomplete option."
+msgstr "خيار غير معروف أو غير مكتمل."
+
+msgid "Unable to load the configuration file."
+msgstr "تعذّر تحميل ملف الإعدادات."
+
+msgid "Legacy panel settings now contribute only their monitor filters. Each selected monitor gets one themed top bar."
+msgstr "تُستخدم مرشّحات الشاشات فقط من إعدادات اللوحة القديمة. يظهر شريط علوي واحد بالسمة الحالية على كل شاشة محدّدة."
+
+msgid "Unable to connect the status bar to the display."
+msgstr "تعذّر توصيل شريط الحالة بخادم العرض."
+
+msgid "Unable to initialize the status bar."
+msgstr "تعذّرت تهيئة شريط الحالة."
+
+msgid "The status bar stopped unexpectedly."
+msgstr "توقّف شريط الحالة بشكل غير متوقّع."
+
+msgid "Local time"
+msgstr "الوقت المحلي"

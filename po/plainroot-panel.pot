@@ -1,0 +1,60 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Lineage Works
+# This file is distributed under the same license as the plainroot-panel package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-panel\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-21 15:58+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/main.cpp:41
+msgid "Unable to inspect the configuration file."
+msgstr ""
+
+#: src/main.cpp:64
+msgid "Unable to initialize localization."
+msgstr ""
+
+#: src/main.cpp:73 src/main.cpp:78
+msgid "Usage: plainroot-panel [--config PATH]"
+msgstr ""
+
+#: src/main.cpp:77
+msgid "Unknown or incomplete option."
+msgstr ""
+
+#: src/main.cpp:92
+msgid "Unable to load the configuration file."
+msgstr ""
+
+#: src/main.cpp:97
+msgid ""
+"Legacy panel settings now contribute only their monitor filters. Each "
+"selected monitor gets one themed top bar."
+msgstr ""
+
+#: src/main.cpp:109
+msgid "Unable to connect the status bar to the display."
+msgstr ""
+
+#: src/main.cpp:115
+msgid "Unable to initialize the status bar."
+msgstr ""
+
+#: src/main.cpp:121
+msgid "The status bar stopped unexpectedly."
+msgstr ""
+
+#: src/panel_session.cpp:96
+msgid "Local time"
+msgstr ""

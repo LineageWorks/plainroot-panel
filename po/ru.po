@@ -1,0 +1,42 @@
+# PlainrootDE status bar.
+# Distributed under the same license as plainroot-panel.
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-panel 0.1.0\n"
+"PO-Revision-Date: 2026-11-21 00:00+0000\n"
+"Last-Translator: PlainrootDE contributors\n"
+"Language-Team: PlainrootDE\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Unable to inspect the configuration file."
+msgstr "Не удалось проверить файл конфигурации."
+
+msgid "Unable to initialize localization."
+msgstr "Не удалось инициализировать локализацию."
+
+msgid "Usage: plainroot-panel [--config PATH]"
+msgstr "Использование: plainroot-panel [--config PATH]"
+
+msgid "Unknown or incomplete option."
+msgstr "Неизвестный или неполный параметр."
+
+msgid "Unable to load the configuration file."
+msgstr "Не удалось загрузить файл конфигурации."
+
+msgid "Legacy panel settings now contribute only their monitor filters. Each selected monitor gets one themed top bar."
+msgstr "Из прежних настроек панели применяются только фильтры мониторов. На каждом выбранном мониторе появится одна верхняя панель в текущей теме."
+
+msgid "Unable to connect the status bar to the display."
+msgstr "Не удалось подключить строку состояния к серверу отображения."
+
+msgid "Unable to initialize the status bar."
+msgstr "Не удалось инициализировать строку состояния."
+
+msgid "The status bar stopped unexpectedly."
+msgstr "Работа строки состояния неожиданно прервалась."
+
+msgid "Local time"
+msgstr "Местное время"

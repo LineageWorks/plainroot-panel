@@ -1,57 +1,36 @@
 # plainroot-panel
 
-plainroot-panel creates an empty layer surface for each configured panel. The
-default is one opaque black panel, 36 logical units thick, at the top of every
-output. Panels that share an edge stack inward in configuration order and
-reserve their space from maximized windows.
+PlainrootDE's top status bar uses one themed Wayland layer surface on each
+enabled output and reserves 36 logical units of work area. It currently shows
+a localized 24-hour clock at the logical end. The process keeps running if the
+last eligible output is disconnected and creates a bar when it returns.
 
-The application uses plainroot-toolkit for its application loop, Wayland layer
-surfaces, and Vulkan rendering. Configuration is loaded through
-plainroot-config; the panel owns its schema and the toolkit stays independent
-of panel settings.
+The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
+integration. See the desktop status bar roadmap for the upcoming built-in
+components.
 
 ## Configuration
 
-The user config at
-$XDG_CONFIG_HOME/plainroot/panel/config.lua, or
-$HOME/.config/plainroot/panel/config.lua when XDG_CONFIG_HOME is unset or
-relative, takes precedence over /etc/plainroot/panels.lua. If neither exists,
-the default black shared panel is used. Pass --config PATH to select a file.
-The example is installed at /usr/share/plainroot-panel/examples/config.lua and
-the staged system config is placed at /etc/plainroot/panels.lua.
+`--config PATH` selects a configuration file. Otherwise the panel looks for
+`$XDG_CONFIG_HOME/plainroot/panel/config.lua`, falling back to
+`$HOME/.config/plainroot/panel/config.lua` when `XDG_CONFIG_HOME` is unset or
+relative, and then to `/etc/plainroot/panels.lua`. With no configuration, all
+outputs are enabled.
 
     return {
-      panels = {
-        {
-          id = "main",
-          monitors = "all",
-          -- deny_monitors = { "DP-2" },
-          anchor = "top",
-          background = "#000000",
-        },
-        {
-          id = "external",
-          monitors = "DP-1",
-          anchor = "start",
-          direction = "rtl",
-          background = "#18202a",
-        },
-      },
+      monitors = "all",
+      deny_monitors = { "DP-2" },
     }
 
-monitors accepts "all", one exact Wayland monitor name, or a list of exact
-monitor names. deny_monitors accepts the same forms and removes matching
-outputs after the allow selection; "all" excludes every output for that panel.
-For example, monitors = "all" with deny_monitors = { "DP-2" } creates a shared
-panel everywhere except DP-2. The optional anchor is "top", "bottom", "start",
-or "end" and defaults to "top". Top and bottom create horizontal panels;
-start and end create vertical panels. The optional direction is "ltr" or "rtl"
-and defaults to the active locale direction from plainroot-i18n; it determines
-which physical edge start and end use.
-Multiple panel definitions can target the same monitor and edge; they stack
-inward in list order. Each panel requires a unique id, which is also used as
-its layer-shell namespace.
-Background colors use opaque #RRGGBB hex notation.
+`monitors` and `deny_monitors` accept `"all"`, an exact Wayland output name,
+or a list of names. A disconnected named output can become eligible when it
+connects.
+
+Existing `panels` lists still load. The panel applies each entry's inclusion
+and exclusion rules and takes the union of the selected outputs. Old
+placement, direction, and background values are accepted for migration.
+The new bar uses the top edge, locale direction, and the selected desktop
+theme. Existing files are left as written.
 
 ## Build and run
 
@@ -59,6 +38,7 @@ From the plainroot-desktop development root:
 
     just build
     just run-panel
+    just --set locale ar run-panel
     just stage
 
 To select a particular configuration, pass it to the executable:
@@ -71,6 +51,11 @@ The staged runner loads .stage/etc/plainroot/panels.lua automatically:
 
 The compositor must provide the wlr-layer-shell protocol. The panel reports
 an error and exits when that capability is unavailable.
+
+The hotplug probe runs in an isolated nested Hyprland session:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/output_lifecycle.py build/plainroot-panel/plainroot-panel
 
 ## License
 

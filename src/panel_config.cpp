@@ -3,6 +3,7 @@
 
 #include <plainroot/config/config.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iterator>
@@ -127,18 +128,10 @@ int hex_digit(char value) {
   return -1;
 }
 
-bool parse_color(std::string_view value, std::array<float, 4> *color) {
-  if (color == nullptr || value.size() != 7 || value.front() != '#')
-    return false;
-  std::array<float, 3> channels{};
-  for (size_t index = 0; index < channels.size(); ++index) {
-    const int high = hex_digit(value[1 + index * 2]);
-    const int low = hex_digit(value[2 + index * 2]);
-    if (high < 0 || low < 0) return false;
-    channels[index] = static_cast<float>(high * 16 + low) / 255.0F;
-  }
-  *color = {channels[0], channels[1], channels[2], 1.0F};
-  return true;
+bool valid_color(std::string_view value) {
+  return value.size() == 7 && value.front() == '#' &&
+         std::all_of(value.begin() + 1, value.end(),
+                     [](char digit) { return hex_digit(digit) >= 0; });
 }
 
 bool valid_id(std::string_view value) {
@@ -180,10 +173,17 @@ std::string default_config_path() {
   return (config_home / "plainroot" / "panel" / "config.lua").string();
 }
 
+bool PanelConfiguration::matches(std::string_view name) const {
+  return filters.empty() || std::any_of(
+      filters.begin(), filters.end(), [name](const auto &filter) {
+        return filter.monitors.matches(name) &&
+               !filter.deny_monitors.matches(name);
+      });
+}
+
 bool load_configuration(const std::string &path,
                         PanelConfiguration *configuration,
-                        std::string *error,
-                        LayoutDirection default_direction) {
+                        std::string *error) {
   if (configuration == nullptr || error == nullptr) return false;
   error->clear();
 
@@ -191,86 +191,81 @@ bool load_configuration(const std::string &path,
   if (!plainroot::config::Document::load_lua(path, &document, error))
     return false;
 
-  plainroot::config::Diagnostics diagnostics;
-  if (!document.validate(configuration_schema(), &diagnostics)) {
-    format_diagnostics(diagnostics, error);
-    return false;
-  }
+  const auto root = document.root();
+  const auto parse_filter = [error](auto value, const std::string &prefix,
+                                    OutputFilter *filter) {
+    return parse_monitor_selection(value.get("monitors"), prefix + "monitors",
+                                   true, &filter->monitors, error) &&
+           parse_monitor_selection(value.get("deny_monitors"),
+                                   prefix + "deny_monitors", false,
+                                   &filter->deny_monitors, error);
+  };
 
   PanelConfiguration parsed;
-  std::set<std::string> ids;
-  const auto panels = document.root().get("panels");
-  parsed.panels.reserve(panels.size());
-  for (size_t index = 0; index < panels.size(); ++index) {
-    const auto panel_value = panels.at(index);
-    PanelDefinition panel;
-    panel.direction = default_direction;
-    panel.id = panel_value.get("id").string();
-    const std::string panel_path = "panels[" + std::to_string(index + 1) + "]";
-    for (size_t key_index = 0; key_index < panel_value.size(); ++key_index) {
-      const auto key = panel_value.key_at(key_index);
-      if (key != "id" && key != "monitors" && key != "deny_monitors" &&
-          key != "background" && key != "anchor" && key != "direction") {
-        *error = panel_path + "." + std::string(key) +
-                 " is not a recognized key";
+  const auto panels = root.get("panels");
+  if (!panels.valid()) {
+    for (size_t index = 0; index < root.size(); ++index) {
+      const auto key = root.key_at(index);
+      if (key != "monitors" && key != "deny_monitors") {
+        *error = std::string(key) + " is not a recognized key";
         return false;
       }
     }
-    if (!parse_monitor_selection(panel_value.get("monitors"),
-                                 panel_path + ".monitors", true,
-                                 &panel.monitors, error) ||
-        !parse_monitor_selection(panel_value.get("deny_monitors"),
-                                 panel_path + ".deny_monitors", false,
-                                 &panel.deny_monitors, error))
+    OutputFilter filter;
+    if (!parse_filter(root, "", &filter)) return false;
+    parsed.filters.push_back(std::move(filter));
+  } else {
+    plainroot::config::Diagnostics diagnostics;
+    if (!document.validate(configuration_schema(), &diagnostics)) {
+      format_diagnostics(diagnostics, error);
       return false;
-    const auto anchor = panel_value.get("anchor");
-    if (anchor.valid()) {
-      const auto value = anchor.string();
-      if (value == "top")
-        panel.anchor = PanelAnchor::kTop;
-      else if (value == "bottom")
-        panel.anchor = PanelAnchor::kBottom;
-      else if (value == "start")
-        panel.anchor = PanelAnchor::kStart;
-      else if (value == "end")
-        panel.anchor = PanelAnchor::kEnd;
-      else {
-        *error = panel_path +
-                 ".anchor must be 'top', 'bottom', 'start', or 'end'";
-        return false;
-      }
     }
-    const auto direction = panel_value.get("direction");
-    if (direction.valid()) {
-      const auto value = direction.string();
-      if (value == "ltr")
-        panel.direction = LayoutDirection::kLtr;
-      else if (value == "rtl")
-        panel.direction = LayoutDirection::kRtl;
-      else {
-        *error = panel_path + ".direction must be 'ltr' or 'rtl'";
-        return false;
-      }
-    }
-    const auto background = panel_value.get("background");
-    panel.background = background.valid() ? std::string(background.string())
-                                         : "#000000";
 
-    if (!valid_id(panel.id)) {
-      *error = "panels[" + std::to_string(index + 1) +
-               "].id must use only letters, digits, '-' or '_'";
-      return false;
+    parsed.migrated_layout = true;
+    parsed.filters.reserve(panels.size());
+    std::set<std::string> ids;
+    for (size_t index = 0; index < panels.size(); ++index) {
+      const auto panel = panels.at(index);
+      const std::string prefix = "panels[" + std::to_string(index + 1) + "].";
+      for (size_t key_index = 0; key_index < panel.size(); ++key_index) {
+        const auto key = panel.key_at(key_index);
+        if (key != "id" && key != "monitors" && key != "deny_monitors" &&
+            key != "background" && key != "anchor" && key != "direction") {
+          *error = prefix + std::string(key) + " is not a recognized key";
+          return false;
+        }
+      }
+      const std::string id(panel.get("id").string());
+      if (!valid_id(id)) {
+        *error = prefix + "id must use only letters, digits, '-' or '_'";
+        return false;
+      }
+      if (!ids.insert(id).second) {
+        *error = "panel id is duplicated: " + id;
+        return false;
+      }
+      const auto anchor = panel.get("anchor");
+      if (anchor.valid() && anchor.string() != "top" &&
+          anchor.string() != "bottom" && anchor.string() != "start" &&
+          anchor.string() != "end") {
+        *error = prefix + "anchor must be 'top', 'bottom', 'start', or 'end'";
+        return false;
+      }
+      const auto direction = panel.get("direction");
+      if (direction.valid() && direction.string() != "ltr" &&
+          direction.string() != "rtl") {
+        *error = prefix + "direction must be 'ltr' or 'rtl'";
+        return false;
+      }
+      const auto background = panel.get("background");
+      if (background.valid() && !valid_color(background.string())) {
+        *error = prefix + "background must be a #RRGGBB color";
+        return false;
+      }
+      OutputFilter filter;
+      if (!parse_filter(panel, prefix, &filter)) return false;
+      parsed.filters.push_back(std::move(filter));
     }
-    if (!ids.insert(panel.id).second) {
-      *error = "panel id is duplicated: " + panel.id;
-      return false;
-    }
-    if (!parse_color(panel.background, &panel.clear_color)) {
-      *error = "panels[" + std::to_string(index + 1) +
-               "].background must be a #RRGGBB color";
-      return false;
-    }
-    parsed.panels.push_back(std::move(panel));
   }
   *configuration = std::move(parsed);
   return true;
