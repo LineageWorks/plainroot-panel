@@ -184,6 +184,7 @@ bool PanelSession::start() {
   const auto instance = hyprland_instance_path();
   if (!instance.empty()) hyprland_.start(instance);
   upower_.start();
+  tray_watcher_.start();
   return clock_source_ != 0 &&
          plainroot_toolkit_application_set_outputs_changed_callback_v1(
              application_,

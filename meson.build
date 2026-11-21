@@ -38,6 +38,7 @@ executable(
     'src/panel_session.cpp',
     'src/power_indicator.cpp',
     'src/status_bar_view.cpp',
+    'src/status_notifier_watcher.cpp',
     'src/upower_provider.cpp',
     'src/workspace_strip.cpp',
   ],
@@ -116,5 +117,21 @@ upower_fixture = executable(
 )
 dbus_run_session = find_program('dbus-run-session')
 test('Panel UPower service lifecycle', dbus_run_session,
-     args: ['--', python, files('tests/upower_provider_test.py'),
+     args: ['--', python.full_path(), files('tests/upower_provider_test.py'),
             upower_probe, upower_fixture])
+
+status_notifier_probe = executable(
+  'plainroot-panel-status-notifier-watcher-probe',
+  ['tests/status_notifier_watcher_probe.cpp', 'src/status_notifier_watcher.cpp',
+   'src/dbus_connection.cpp'],
+  dependencies: [glib_dep, systemd_dep],
+  include_directories: include_directories('src'),
+)
+status_notifier_fixture = executable(
+  'plainroot-panel-status-notifier-fixture',
+  'tests/status_notifier_fixture.cpp',
+  dependencies: [systemd_dep],
+)
+test('Panel StatusNotifier watcher fallback', dbus_run_session,
+     args: ['--', python.full_path(), files('tests/status_notifier_watcher_test.py'),
+            status_notifier_probe, status_notifier_fixture])

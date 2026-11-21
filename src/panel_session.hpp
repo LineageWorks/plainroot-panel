@@ -4,6 +4,7 @@
 #include "panel_config.hpp"
 #include "hyprland_provider.hpp"
 #include "upower_provider.hpp"
+#include "status_notifier_watcher.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
 
@@ -42,6 +43,7 @@ class PanelSession final {
   bool failed_ = false;
   HyprlandProvider hyprland_;
   UPowerProvider upower_;
+  StatusNotifierWatcher tray_watcher_;
 };
 
 }  // namespace plainroot::panel
