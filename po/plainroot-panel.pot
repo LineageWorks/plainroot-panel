@@ -58,3 +58,7 @@ msgstr ""
 #: src/status_bar_view.cpp:91
 msgid "Local time"
 msgstr ""
+
+#: src/status_bar_view.cpp:116
+msgid "Keyboard layout"
+msgstr ""

@@ -1,8 +1,11 @@
 # plainroot-panel
 
 PlainrootDE's top status bar uses one themed Wayland layer surface on each
-enabled output and reserves 36 logical units of work area. It currently shows
-a localized 24-hour clock at the logical end. The process keeps running if the
+enabled output and reserves 36 logical units of work area. The local
+24-hour clock follows the selected locale. On Hyprland, workspace controls
+show nearby workspaces and switch between them, the focused output shows
+its visible window title, and the end region shows the main keyboard's
+active layout. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
 
 The panel uses plainroot-toolkit for Wayland, Vulkan, and desktop theme
@@ -56,6 +59,11 @@ The hotplug probe runs in an isolated nested Hyprland session:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
       python3 plainroot-panel/tests/output_lifecycle.py build/plainroot-panel/plainroot-panel
+
+The live compositor-state probe also requires `grim` and Python Pillow:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
+      python3 plainroot-panel/tests/hyprland_live_test.py build/plainroot-panel
 
 ## License
 

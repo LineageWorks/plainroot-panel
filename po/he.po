@@ -40,3 +40,6 @@ msgstr "פעולת שורת המצב הופסקה במפתיע."
 
 msgid "Local time"
 msgstr "שעה מקומית"
+
+msgid "Keyboard layout"
+msgstr "פריסת מקלדת"

@@ -1,0 +1,143 @@
+"""Exercise the live provider with a private pair of Hyprland-like sockets."""
+
+import json
+from pathlib import Path
+from queue import Empty, Queue
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+
+
+class Compositor:
+    def __init__(self, directory):
+        self.directory = directory
+        self.control = self.listen(".socket.sock")
+        self.events = self.listen(".socket2.sock")
+        self.workspace = 1
+        self.title = "Initial title"
+        self.layout = "English (US)"
+        self.layout_index = 0
+        self.stopping = threading.Event()
+        self.ready = threading.Event()
+        self.activated = Queue()
+        self.client = None
+        self.worker = threading.Thread(target=self.serve, daemon=True)
+        self.worker.start()
+
+    def listen(self, name):
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(str(self.directory / name))
+        listener.listen()
+        return listener
+
+    def send(self, *messages):
+        assert self.ready.wait(3)
+        for text in messages:
+            self.client.sendall(text.encode())
+
+    def reply(self, request):
+        if request == "j/monitors":
+            return [{"id": 1, "name": "test-output", "focused": True,
+                     "activeWorkspace": {"id": self.workspace, "name": str(self.workspace)}}]
+        if request == "j/workspaces":
+            return [{"id": item, "name": str(item), "monitor": "test-output"}
+                    for item in (1, 2)]
+        if request == "j/activewindow":
+            return {"monitor": 1, "title": self.title}
+        if request == "j/devices":
+            return {"keyboards": [{"main": True, "layout": "us,ara",
+                                   "active_keymap": self.layout,
+                                   "active_layout_index": self.layout_index}]}
+        self.activated.put(request)
+        if request == '/dispatch hl.dsp.focus({workspace="\\050"})':
+            self.workspace = 2
+            self.send("workspacev2>>2,2\n")
+            return "ok"
+        return "unknown request"
+
+    def serve(self):
+        while not self.stopping.is_set():
+            ready, _, _ = select.select([self.control, self.events], [], [], 0.05)
+            for listener in ready:
+                connection, _ = listener.accept()
+                if listener is self.events:
+                    self.client = connection
+                    self.ready.set()
+                    continue
+                with connection:
+                    connection.settimeout(1)
+                    request = bytearray()
+                    while block := connection.recv(4096):
+                        request.extend(block)
+                    reply = self.reply(request.decode())
+                    text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False)
+                    connection.sendall(text.encode())
+
+    def stop(self):
+        self.stopping.set()
+        self.worker.join(timeout=2)
+        assert not self.worker.is_alive()
+        if self.client is not None:
+            self.client.close()
+        self.control.close()
+        self.events.close()
+        (self.directory / ".socket.sock").unlink()
+        (self.directory / ".socket2.sock").unlink()
+
+
+def expect(messages, expected):
+    try:
+        value = messages.get(timeout=3)
+    except Empty as error:
+        raise AssertionError(f"no state received while waiting for {expected!r}") from error
+    assert value == expected, (value, expected)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="pr-panel-") as directory:
+        path = Path(directory)
+        compositor = Compositor(path)
+        process = subprocess.Popen(
+            [sys.argv[1], path, "test-output", "2"],
+            stdout=subprocess.PIPE, text=True,
+        )
+        messages = Queue()
+
+        def collect():
+            for line in process.stdout:
+                messages.put(line.rstrip("\n"))
+
+        reader = threading.Thread(target=collect, daemon=True)
+        reader.start()
+        try:
+            expect(messages, "1\tInitial title\tUS")
+            expect(compositor.activated, '/dispatch hl.dsp.focus({workspace="\\050"})')
+            expect(messages, "2\tInitial title\tUS")
+            compositor.title = "Edited title"
+            compositor.send("windowti", "tlev2>>123,Edited title\n")
+            expect(messages, "2\tEdited title\tUS")
+            compositor.layout = "Arabic"
+            compositor.layout_index = 1
+            compositor.send("activelayout>>main,Arabic\n")
+            expect(messages, "2\tEdited title\tARA")
+
+            compositor.stop()
+            compositor = None
+            expect(messages, "unavailable")
+            compositor = Compositor(path)
+            expect(messages, "1\tInitial title\tUS")
+        finally:
+            process.terminate()
+            process.wait(timeout=3)
+            reader.join(timeout=1)
+            if compositor is not None:
+                compositor.stop()
+
+    print("Hyprland provider snapshot, activation, event, and reconnect checks passed.")
+
+
+if __name__ == "__main__":
+    main()

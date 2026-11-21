@@ -40,3 +40,6 @@ msgstr "Die Statusleiste wurde unerwartet beendet."
 
 msgid "Local time"
 msgstr "Ortszeit"
+
+msgid "Keyboard layout"
+msgstr "Tastaturbelegung"

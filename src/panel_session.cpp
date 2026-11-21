@@ -1,5 +1,6 @@
 #include "panel_session.hpp"
 #include "status_bar_view.hpp"
+#include "workspace_strip.hpp"
 
 #include <plainroot/core/datetime.h>
 #include <plainroot/i18n/i18n.h>
@@ -31,7 +32,8 @@ std::string clock_field(unsigned value) {
 }  // namespace
 
 struct BarSurface {
-  explicit BarSurface(plainroot_toolkit_application *app) : application(app) {}
+  BarSurface(plainroot_toolkit_application *app, HyprlandProvider *provider)
+      : application(app), hyprland(provider) {}
 
   ~BarSurface() {
     if (window != nullptr)
@@ -44,6 +46,8 @@ struct BarSurface {
 
   bool create(const plainroot_toolkit_output_v1 &output,
               const std::string &clock_text) {
+    output_name = output.name;
+    width = output.width_logical;
     context = create_status_bar_context(plainroot_i18n_language_tag_v1());
     if (context == nullptr || !view.build(context, clock_text)) return false;
 
@@ -70,7 +74,43 @@ struct BarSurface {
       std::fprintf(stderr, "plainroot-panel: %s: %s\n", output.name, error.data());
       return false;
     }
-    return true;
+    return plainroot_toolkit_window_set_resize_callback_v1(
+        window, [](void *data, plainroot_toolkit_window *,
+                   const plainroot_toolkit_window_state_v1 *state,
+                   const plainroot_ui_rect_v1 *) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          if (surface.width == state->width) return;
+          surface.width = state->width;
+          try {
+            if (surface.update_workspaces())
+              plainroot_toolkit_window_request_redraw(surface.window);
+          } catch (...) {
+          }
+        }, this) == PLAINROOT_TOOLKIT_RESULT_OK;
+  }
+
+  void set_compositor(const CompositorState &snapshot) {
+    const auto found = snapshot.outputs.find(output_name);
+    const CompositorOutput empty;
+    const auto &next = found == snapshot.outputs.end() ? empty : found->second;
+    if (next == compositor && snapshot.keyboard_layout == keyboard) return;
+    compositor = next;
+    keyboard = snapshot.keyboard_layout;
+    if (view.set_compositor_labels(compositor.active_title,
+                                   keyboard.short_name, keyboard.full_name) &&
+        update_workspaces())
+      plainroot_toolkit_window_request_redraw(window);
+  }
+
+  bool update_workspaces() {
+    return workspace_strip.update(context, view.workspaces, compositor, width,
+        [](void *data, const Workspace &workspace) {
+          auto *provider = static_cast<HyprlandProvider *>(data);
+          try {
+            provider->activate_workspace(workspace);
+          } catch (...) {
+          }
+        }, hyprland);
   }
 
   void set_clock(const std::string &text) {
@@ -81,14 +121,23 @@ struct BarSurface {
   }
 
   plainroot_toolkit_application *application;
+  HyprlandProvider *hyprland;
   plainroot_toolkit_window *window = nullptr;
   plainroot_ui_context *context = nullptr;
   StatusBarView view;
+  WorkspaceStrip workspace_strip;
+  CompositorOutput compositor;
+  KeyboardLayout keyboard;
+  std::string output_name;
+  uint32_t width = 0;
 };
 
 PanelSession::PanelSession(plainroot_toolkit_application *application,
                            const PanelConfiguration &configuration)
-    : application_(application), configuration_(configuration) {}
+    : application_(application), configuration_(configuration),
+      hyprland_([](void *data, CompositorState state) {
+        static_cast<PanelSession *>(data)->update_compositor(std::move(state));
+      }, this) {}
 
 PanelSession::~PanelSession() {
   plainroot_toolkit_application_set_outputs_changed_callback_v1(
@@ -124,6 +173,8 @@ bool PanelSession::start() {
         return G_SOURCE_REMOVE;
       }, this);
 
+  const auto instance = hyprland_instance_path();
+  if (!instance.empty()) hyprland_.start(instance);
   return clock_source_ != 0 &&
          plainroot_toolkit_application_set_outputs_changed_callback_v1(
              application_,
@@ -137,6 +188,12 @@ bool PanelSession::start() {
 void PanelSession::fail() {
   failed_ = true;
   plainroot_toolkit_application_quit(application_);
+}
+
+void PanelSession::update_compositor(CompositorState state) {
+  compositor_ = std::move(state);
+  for (const auto &[id, surface] : surfaces_)
+    surface->set_compositor(compositor_);
 }
 
 bool PanelSession::update_clock() {
@@ -187,8 +244,9 @@ bool PanelSession::reconcile_outputs() {
   });
   for (const auto &[id, output] : eligible) {
     if (surfaces_.contains(id)) continue;
-    auto surface = std::make_unique<BarSurface>(application_);
+    auto surface = std::make_unique<BarSurface>(application_, &hyprland_);
     if (!surface->create(output, clock_text_)) return false;
+    surface->set_compositor(compositor_);
     surfaces_.emplace(id, std::move(surface));
   }
   return true;

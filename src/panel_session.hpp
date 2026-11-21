@@ -2,6 +2,7 @@
 #define PLAINROOT_PANEL_SESSION_HPP
 
 #include "panel_config.hpp"
+#include "hyprland_provider.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
 
@@ -25,15 +26,18 @@ class PanelSession final {
  private:
   bool reconcile_outputs();
   bool update_clock();
+  void update_compositor(CompositorState state);
   void fail();
 
   plainroot_toolkit_application *application_;
   const PanelConfiguration &configuration_;
   std::map<uint64_t, std::unique_ptr<BarSurface>> surfaces_;
   std::string clock_text_;
+  CompositorState compositor_;
   int clock_fd_ = -1;
   unsigned clock_source_ = 0;
   bool failed_ = false;
+  HyprlandProvider hyprland_;
 };
 
 }  // namespace plainroot::panel

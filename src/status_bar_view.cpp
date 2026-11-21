@@ -105,4 +105,25 @@ bool StatusBarView::build(plainroot_ui_context *context,
          plainroot_ui_context_set_root_v1(context, root) == PLAINROOT_UI_RESULT_OK;
 }
 
+bool StatusBarView::set_compositor_labels(std::string_view window_title,
+                                          std::string_view keyboard_short,
+                                          std::string_view keyboard_full) {
+  const auto set_text = [](plainroot_ui_widget *widget, std::string_view text) {
+    return plainroot_ui_widget_set_text_v1(
+        widget, text.data(), static_cast<uint32_t>(text.size())) ==
+        PLAINROOT_UI_RESULT_OK;
+  };
+  const std::string_view layout_name = _("Keyboard layout");
+  return set_text(title, window_title) &&
+         set_text(keyboard_layout, keyboard_short) &&
+         plainroot_ui_widget_set_visible_v1(
+             keyboard_layout, !keyboard_short.empty()) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_accessible_name_v1(
+             keyboard_layout, layout_name.data(),
+             static_cast<uint32_t>(layout_name.size())) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_accessible_description_v1(
+             keyboard_layout, keyboard_full.data(),
+             static_cast<uint32_t>(keyboard_full.size())) == PLAINROOT_UI_RESULT_OK;
+}
+
 }  // namespace plainroot::panel

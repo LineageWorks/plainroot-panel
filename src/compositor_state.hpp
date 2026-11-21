@@ -1,0 +1,44 @@
+#ifndef PLAINROOT_PANEL_COMPOSITOR_STATE_HPP
+#define PLAINROOT_PANEL_COMPOSITOR_STATE_HPP
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace plainroot::panel {
+
+struct Workspace {
+  int64_t id = 0;
+  std::string name;
+  bool operator==(const Workspace &) const = default;
+};
+
+struct CompositorOutput {
+  std::optional<Workspace> active_workspace;
+  std::vector<Workspace> workspaces;
+  std::string active_title;
+  bool operator==(const CompositorOutput &) const = default;
+};
+
+struct KeyboardLayout {
+  std::string short_name;
+  std::string full_name;
+  bool operator==(const KeyboardLayout &) const = default;
+};
+
+struct CompositorState {
+  std::map<std::string, CompositorOutput, std::less<>> outputs;
+  KeyboardLayout keyboard_layout;
+  bool operator==(const CompositorState &) const = default;
+};
+
+std::optional<CompositorState> parse_hyprland_state(
+    std::string_view monitors, std::string_view workspaces,
+    std::string_view active_window, std::string_view devices);
+
+}  // namespace plainroot::panel
+
+#endif

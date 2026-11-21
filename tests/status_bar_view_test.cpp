@@ -1,4 +1,5 @@
 #include "status_bar_view.hpp"
+#include "workspace_strip.hpp"
 
 #include <array>
 #include <cmath>
@@ -94,9 +95,55 @@ bool check_layout(const char *language, bool rtl) {
                  "a long mixed-direction title stays between the side groups");
 }
 
+bool check_workspace_controls() {
+  using namespace plainroot::panel;
+  const auto context = std::unique_ptr<plainroot_ui_context,
+      decltype(&plainroot_ui_context_destroy)>(
+          create_status_bar_context("en"), plainroot_ui_context_destroy);
+  StatusBarView view;
+  if (!context || !view.build(context.get(), "17:04")) return false;
+  WorkspaceStrip strip;
+  CompositorOutput output;
+  for (int id = 1; id <= 7; ++id)
+    output.workspaces.push_back({id, std::to_string(id)});
+  output.active_workspace = output.workspaces[3];
+  int64_t requested_workspace = 0;
+  const auto activate = [](void *data, const Workspace &workspace) {
+    *static_cast<int64_t *>(data) = workspace.id;
+  };
+  const plainroot_ui_rect_v1 bar{sizeof(bar), 0, 0, 390, 36};
+  if (!strip.update(context.get(), view.workspaces, output, 390,
+                    activate, &requested_workspace) ||
+      plainroot_ui_context_layout_v1(context.get(), &bar) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  size_t count = 0;
+  const plainroot_ui_widget *current = nullptr;
+  const plainroot_ui_widget *next = nullptr;
+  if (plainroot_ui_widget_accessibility_child_count_v1(view.workspaces, &count) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_accessibility_child_at_v1(view.workspaces, 1, &current) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_accessibility_child_at_v1(view.workspaces, 2, &next) !=
+          PLAINROOT_UI_RESULT_OK)
+    return false;
+  uint32_t active = 0;
+  uint32_t next_selected = 0;
+  return require(count == 3 &&
+                     plainroot_ui_chip_get_selected_v1(current, &active) ==
+                         PLAINROOT_UI_RESULT_OK && active != 0,
+                 "the compact workspace strip preserves the current workspace") &&
+         require(plainroot_ui_widget_accessibility_perform_action_v1(
+                     const_cast<plainroot_ui_widget *>(next),
+                     PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) == PLAINROOT_UI_RESULT_OK &&
+                     requested_workspace == 5 &&
+                     plainroot_ui_chip_get_selected_v1(next, &next_selected) ==
+                         PLAINROOT_UI_RESULT_OK && next_selected == 0,
+                 "activation requests the target and waits for compositor confirmation");
+}
+
 }  // namespace
 
 int main() {
   return check_layout("en", false) && check_layout("ar", true) &&
-      check_layout("he", true) ? 0 : 1;
+      check_layout("he", true) && check_workspace_controls() ? 0 : 1;
 }

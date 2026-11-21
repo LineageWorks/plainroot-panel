@@ -18,6 +18,8 @@ config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
+jansson_dep = dependency('jansson')
+threads_dep = dependency('threads')
 
 configuration_sources = [
   'src/panel_config.cpp',
@@ -29,10 +31,14 @@ executable(
   configuration_sources,
   [
     'src/main.cpp',
+    'src/compositor_state.cpp',
+    'src/hyprland_provider.cpp',
     'src/panel_session.cpp',
     'src/status_bar_view.cpp',
+    'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, glib_dep],
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, glib_dep,
+                 jansson_dep, threads_dep],
   install: true,
 )
 
@@ -60,8 +66,34 @@ install_data(
 
 status_bar_test = executable(
   'plainroot-panel-status-bar-test',
-  ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp'],
+  ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp', 'src/workspace_strip.cpp'],
   dependencies: [toolkit_dep, ui_dep, i18n_dep],
   include_directories: include_directories('src'),
 )
 test('Panel fixed adaptive regions', status_bar_test)
+
+compositor_state_test = executable(
+  'plainroot-panel-compositor-state-test',
+  ['tests/compositor_state_test.cpp', 'src/compositor_state.cpp'],
+  dependencies: [jansson_dep],
+  include_directories: include_directories('src'),
+)
+test('Panel Hyprland snapshot decoding', compositor_state_test)
+
+hyprland_provider_probe = executable(
+  'plainroot-panel-hyprland-provider-probe',
+  ['tests/hyprland_provider_probe.cpp', 'src/hyprland_provider.cpp',
+   'src/compositor_state.cpp'],
+  dependencies: [glib_dep, jansson_dep, threads_dep],
+  include_directories: include_directories('src'),
+)
+
+python = find_program('python3')
+test('Panel Hyprland provider lifecycle', python,
+     args: [files('tests/hyprland_provider_test.py'), hyprland_provider_probe])
+
+executable(
+  'plainroot-panel-title-window',
+  'tests/wayland_title_window.cpp',
+  dependencies: [dependency('plainroot-wayland'), dependency('wayland-client')],
+)

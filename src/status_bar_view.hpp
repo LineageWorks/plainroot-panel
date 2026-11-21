@@ -18,6 +18,9 @@ struct StatusBarView final {
   plainroot_ui_widget *clock = nullptr;
 
   bool build(plainroot_ui_context *context, std::string_view clock_text);
+  bool set_compositor_labels(std::string_view window_title,
+                             std::string_view keyboard_short,
+                             std::string_view keyboard_full);
 };
 
 }  // namespace plainroot::panel

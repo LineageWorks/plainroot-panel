@@ -40,3 +40,6 @@ msgstr "Работа строки состояния неожиданно пре
 
 msgid "Local time"
 msgstr "Местное время"
+
+msgid "Keyboard layout"
+msgstr "Раскладка клавиатуры"
