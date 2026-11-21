@@ -95,6 +95,7 @@ int main(int argc, char **argv) {
   for (int index = 1; index < argc; ++index) {
     const std::string_view key(argv[index]);
     const uint32_t code = key == "down" ? KEY_DOWN : key == "up" ? KEY_UP
+        : key == "left" ? KEY_LEFT : key == "right" ? KEY_RIGHT
         : key == "enter" ? KEY_ENTER : key == "escape" ? KEY_ESC
         : key == "tab" || key == "shift-tab" ? KEY_TAB
         : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME

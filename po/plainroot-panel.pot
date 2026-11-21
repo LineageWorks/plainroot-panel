@@ -268,3 +268,39 @@ msgstr ""
 #: src/session_menu.cpp
 msgid "System\nMonitor"
 msgstr ""
+
+#: src/session_menu.cpp
+msgid "No notifications"
+msgstr ""
+
+#: src/session_menu.cpp
+msgid "Notifications"
+msgstr ""
+
+#: src/session_menu.cpp
+msgid "Widget settings"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Desktop widgets"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Edit mode"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Loading widget settings…"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Widget service unavailable"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Could not update widget settings"
+msgstr ""
+
+#: src/widget_settings.cpp
+msgid "Updating widget settings…"
+msgstr ""

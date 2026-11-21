@@ -238,3 +238,39 @@ msgstr "מראה"
 #: src/session_menu.cpp
 msgid "System\nMonitor"
 msgstr "צג\nהמערכת"
+
+#: src/session_menu.cpp
+msgid "No notifications"
+msgstr "אין התראות"
+
+#: src/session_menu.cpp
+msgid "Notifications"
+msgstr "התראות"
+
+#: src/session_menu.cpp
+msgid "Widget settings"
+msgstr "הגדרות וידג׳טים"
+
+#: src/widget_settings.cpp
+msgid "Desktop widgets"
+msgstr "וידג׳טים בשולחן העבודה"
+
+#: src/widget_settings.cpp
+msgid "Edit mode"
+msgstr "מצב עריכה"
+
+#: src/widget_settings.cpp
+msgid "Loading widget settings…"
+msgstr "הגדרות הווידג׳טים נטענות…"
+
+#: src/widget_settings.cpp
+msgid "Widget service unavailable"
+msgstr "שירות הווידג׳טים אינו זמין"
+
+#: src/widget_settings.cpp
+msgid "Could not update widget settings"
+msgstr "עדכון הגדרות הווידג׳טים נכשל"
+
+#: src/widget_settings.cpp
+msgid "Updating widget settings…"
+msgstr "הגדרות הווידג׳טים מתעדכנות…"

@@ -63,7 +63,8 @@ def main():
             panel = None
             try:
                 def power_actions():
-                    return (root / "power").read_text().splitlines()[1:]
+                    return [line for line in (root / "power").read_text().splitlines()[1:]
+                            if not line.startswith("widgets ")]
 
                 def app_actions():
                     return actions.read_text().splitlines()
@@ -146,7 +147,7 @@ def main():
                 if pointer.is_file():
                     click(26 if rtl else width - 26, 18)
                     wait_for(lambda: pixels() != closed, "pointer did not open the system menu")
-                    click(width // 2, 325)
+                    click(width // 2, height - 4)
                     wait_for(lambda: pixels() == closed, "click-away did not dismiss the menu")
 
                 def confirm(index):
@@ -181,8 +182,64 @@ def main():
                         expected.append(f"{shortcut} ")
                         wait_for(lambda: app_actions() == expected, f"pointer missed {shortcut} tile")
                         wait_for(lambda: pixels() == closed, f"{shortcut} left the system menu open")
+
+                def widgets_call(method, *parameters):
+                    return subprocess.check_output([
+                        "gdbus", "call", "--session", "--dest", "org.plainroot.Plugins",
+                        "--object-path", "/org/plainroot/Plugins", "--method",
+                        f"org.plainroot.Plugins1.{method}", *parameters,
+                    ], text=True).strip()
+
+                def widget_state(method, expected):
+                    return widgets_call(method) == f"({str(expected).lower()},)"
+
+                def open_widget_tab():
+                    open_menu()
+                    notifications = pixels(235, min(height, 420))
+                    key(*(["tab"] * 7), "left" if rtl else "right")
+                    wait_for(lambda: pixels(235, min(height, 420)) != notifications,
+                             "Widget settings tab did not open")
+
+                def close_widget_tab():
+                    key("escape")
+                    wait_for(lambda: pixels() == closed, "widget settings did not close")
+                    key("escape")
+
+                open_widget_tab()
+                key("tab", "enter")
+                wait_for(lambda: widget_state("GetWidgetsEnabled", False),
+                         "the panel did not hide desktop widgets")
+                assert widget_state("GetEditMode", False)
+                close_widget_tab()
+
+                open_widget_tab()
+                key("tab", "enter")
+                wait_for(lambda: widget_state("GetWidgetsEnabled", True),
+                         "the panel did not show desktop widgets")
+                close_widget_tab()
+
+                open_widget_tab()
+                key("tab", "tab", "enter")
+                wait_for(lambda: widget_state("GetEditMode", True), "the editor did not start")
+                wait_for(lambda: pixels() == closed, "the menu did not release input to the editor")
+
+                open_widget_tab()
+                key("tab", "tab", "enter")
+                wait_for(lambda: widget_state("GetEditMode", False), "the editor did not stop")
+                close_widget_tab()
+                open_widget_tab()
+                live_widgets = pixels(285, min(height, 420))
+                widgets_call("SetWidgetsEnabled", "false")
+                wait_for(lambda: pixels(285, min(height, 420)) != live_widgets,
+                         "an external widget change did not refresh the switches")
+                close_widget_tab()
+                requests = [line for line in (root / "power").read_text().splitlines()
+                            if line.startswith("widgets ")]
+                assert requests == ["widgets SetWidgetsEnabled 0", "widgets SetWidgetsEnabled 1",
+                                    "widgets SetEditMode 1", "widgets SetEditMode 0",
+                                    "widgets SetWidgetsEnabled 0"], requests
                 assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
-                print(f"{locale} {width}×{height}: all four confirmations and three shortcuts passed.")
+                print(f"{locale} {width}×{height}: confirmations, shortcuts, and widget settings passed.")
             finally:
                 for process in (panel, service):
                     if process is not None and process.poll() is None:

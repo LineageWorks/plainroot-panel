@@ -238,3 +238,39 @@ msgstr "Erschei-\nnungsbild"
 #: src/session_menu.cpp
 msgid "System\nMonitor"
 msgstr "System-\nmonitor"
+
+#: src/session_menu.cpp
+msgid "No notifications"
+msgstr "Keine Benachrichtigungen"
+
+#: src/session_menu.cpp
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+#: src/session_menu.cpp
+msgid "Widget settings"
+msgstr "Widget-Einstellungen"
+
+#: src/widget_settings.cpp
+msgid "Desktop widgets"
+msgstr "Desktop-Widgets"
+
+#: src/widget_settings.cpp
+msgid "Edit mode"
+msgstr "Bearbeitungsmodus"
+
+#: src/widget_settings.cpp
+msgid "Loading widget settings…"
+msgstr "Widget-Einstellungen werden geladen…"
+
+#: src/widget_settings.cpp
+msgid "Widget service unavailable"
+msgstr "Widget-Dienst nicht verfügbar"
+
+#: src/widget_settings.cpp
+msgid "Could not update widget settings"
+msgstr "Widget-Einstellungen konnten nicht aktualisiert werden"
+
+#: src/widget_settings.cpp
+msgid "Updating widget settings…"
+msgstr "Widget-Einstellungen werden aktualisiert…"

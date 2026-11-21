@@ -1,6 +1,8 @@
 #ifndef PLAINROOT_PANEL_SESSION_MENU_HPP
 #define PLAINROOT_PANEL_SESSION_MENU_HPP
 
+#include "widget_settings.hpp"
+
 #include <plainroot/toolkit/toolkit.h>
 
 #include <array>
@@ -18,9 +20,11 @@ class SessionMenu final {
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
-             plainroot_ui_button_activated_fn open, Activate activate, void *data);
+             plainroot_ui_button_activated_fn open, Activate activate,
+             WidgetSettings::EditorStarted editor_started, void *data);
   void show(plainroot_toolkit_window *parent);
   void close();
+  void set_available_height(uint32_t height);
   void reposition_after_layout();
   const plainroot_ui_widget *anchor() const { return popup_ ? button_ : nullptr; }
   plainroot_ui_widget *button() const { return button_; }
@@ -33,10 +37,10 @@ class SessionMenu final {
 
   bool build_popup();
   bool add_shortcuts(plainroot_ui_widget *column);
+  bool add_tabs(plainroot_ui_widget *column);
   bool position(plainroot_toolkit_layer_popup_position_v1 &result) const;
   bool reposition();
   void confirm(SessionAction action);
-  void show_confirmation();
   void activate(SessionAction action);
 
   plainroot_toolkit_application *app_;
@@ -49,9 +53,14 @@ class SessionMenu final {
   plainroot_ui_button_activated_fn open_ = nullptr;
   Activate activate_ = nullptr;
   void *data_ = nullptr;
+  WidgetSettings::EditorStarted editor_started_ = nullptr;
+  WidgetSettings widget_settings_;
+  plainroot_ui_widget *viewport_ = nullptr;
+  plainroot_ui_widget *tabs_ = nullptr;
+  std::array<plainroot_ui_widget *, 2> pages_{};
+  uint32_t available_height_ = 0;
   unsigned reposition_source_ = 0;
   std::optional<SessionAction> confirmation_;
-  bool confirmation_open_ = false;
   std::array<ActionButton, 4> action_buttons_{{
       {this, SessionAction::restart}, {this, SessionAction::shutdown},
       {this, SessionAction::logout}, {this, SessionAction::lock}}};

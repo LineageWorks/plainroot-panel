@@ -29,6 +29,12 @@ initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
+Two tabs below the shortcut grid show Notifications and Widget settings.
+The Notifications tab displays an empty state. The Widget settings switches
+control the running desktop widget host. Hiding widgets exits edit mode and
+disables the Edit mode switch. Starting the editor closes the menu so it can
+receive desktop input.
+
 The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon
 files, or names in the hicolor and Adwaita fallback themes.

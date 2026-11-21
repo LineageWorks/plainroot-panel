@@ -238,3 +238,39 @@ msgstr "المظهر"
 #: src/session_menu.cpp
 msgid "System\nMonitor"
 msgstr "مراقب\nالنظام"
+
+#: src/session_menu.cpp
+msgid "No notifications"
+msgstr "لا توجد إشعارات"
+
+#: src/session_menu.cpp
+msgid "Notifications"
+msgstr "الإشعارات"
+
+#: src/session_menu.cpp
+msgid "Widget settings"
+msgstr "إعدادات الأدوات"
+
+#: src/widget_settings.cpp
+msgid "Desktop widgets"
+msgstr "أدوات سطح المكتب"
+
+#: src/widget_settings.cpp
+msgid "Edit mode"
+msgstr "وضع التحرير"
+
+#: src/widget_settings.cpp
+msgid "Loading widget settings…"
+msgstr "جارٍ تحميل إعدادات الأدوات…"
+
+#: src/widget_settings.cpp
+msgid "Widget service unavailable"
+msgstr "خدمة الأدوات غير متاحة"
+
+#: src/widget_settings.cpp
+msgid "Could not update widget settings"
+msgstr "تعذّر تحديث إعدادات الأدوات"
+
+#: src/widget_settings.cpp
+msgid "Updating widget settings…"
+msgstr "جارٍ تحديث إعدادات الأدوات…"

@@ -18,6 +18,7 @@ config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
+plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.1')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
@@ -81,10 +82,11 @@ executable(
     'src/upower_provider.cpp',
     'src/volume_control.cpp',
     'src/wayland_compositor_provider.cpp',
+    'src/widget_settings.cpp',
     'src/workspace_strip.cpp',
   ],
   dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
-                 jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep],
+                 jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep],
   install: true,
 )
 

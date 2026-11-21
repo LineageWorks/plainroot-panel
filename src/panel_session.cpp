@@ -65,6 +65,7 @@ struct BarSurface {
               const std::string &clock_text) {
     output_name = output.name;
     width = output.width_logical;
+    set_menu_height(output.height_logical);
     context = create_status_bar_context(plainroot_i18n_language_tag_v1());
     if (context == nullptr || !view.build(context, clock_text) ||
         !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *) {
@@ -91,6 +92,8 @@ struct BarSurface {
               session->session_actions_.run(action, session->compositor_pid_);
             });
           } catch (...) {}
+        }, [](void *data) {
+          static_cast<BarSurface *>(data)->leave_keyboard();
         }, this))
       return false;
 
@@ -189,6 +192,10 @@ struct BarSurface {
 
   bool has_keyboard_action() const {
     return find_action() != nullptr;
+  }
+
+  void set_menu_height(uint32_t output_height) {
+    session_menu.set_available_height(output_height > kBarHeight ? output_height - kBarHeight : 0);
   }
 
   bool enter_keyboard() {
@@ -628,6 +635,7 @@ bool PanelSession::reconcile_outputs() {
           [](BarSurface &surface, const auto &output) {
             surface.tray.set_position(output.x, output.y);
             surface.title_tooltip.set_output_height(output.height_logical);
+            surface.set_menu_height(output.height_logical);
           }))
     return false;
   if (surfaces_.empty())

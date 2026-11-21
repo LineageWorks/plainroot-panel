@@ -238,3 +238,39 @@ msgstr "Оформ-\nление"
 #: src/session_menu.cpp
 msgid "System\nMonitor"
 msgstr "Системный\nмонитор"
+
+#: src/session_menu.cpp
+msgid "No notifications"
+msgstr "Нет уведомлений"
+
+#: src/session_menu.cpp
+msgid "Notifications"
+msgstr "Уведомления"
+
+#: src/session_menu.cpp
+msgid "Widget settings"
+msgstr "Настройки виджетов"
+
+#: src/widget_settings.cpp
+msgid "Desktop widgets"
+msgstr "Виджеты рабочего стола"
+
+#: src/widget_settings.cpp
+msgid "Edit mode"
+msgstr "Режим редактирования"
+
+#: src/widget_settings.cpp
+msgid "Loading widget settings…"
+msgstr "Загрузка настроек виджетов…"
+
+#: src/widget_settings.cpp
+msgid "Widget service unavailable"
+msgstr "Служба виджетов недоступна"
+
+#: src/widget_settings.cpp
+msgid "Could not update widget settings"
+msgstr "Не удалось обновить настройки виджетов"
+
+#: src/widget_settings.cpp
+msgid "Updating widget settings…"
+msgstr "Обновление настроек виджетов…"
