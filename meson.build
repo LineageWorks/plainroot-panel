@@ -19,6 +19,7 @@ i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
+notifications_dep = dependency('plainroot-notifications', version: '>= 0.2.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
@@ -66,6 +67,7 @@ executable(
     'src/compositor_state.cpp',
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
+    'src/notification_list.cpp',
     'src/panel_session.cpp',
     'src/panel_control.cpp',
     'src/panel_popup.cpp',
@@ -86,7 +88,8 @@ executable(
     'src/workspace_strip.cpp',
   ],
   dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
-                 jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep],
+                 jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep,
+                 notifications_dep],
   install: true,
 )
 

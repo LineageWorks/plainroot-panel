@@ -239,7 +239,11 @@ msgstr "Erschei-\nnungsbild"
 msgid "System\nMonitor"
 msgstr "System-\nmonitor"
 
-#: src/session_menu.cpp
+#: src/notification_list.cpp
+msgid "Notification"
+msgstr "Benachrichtigung"
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr "Keine Benachrichtigungen"
 

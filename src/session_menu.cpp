@@ -341,21 +341,15 @@ bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
 
 bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
   tabs_ = plainroot_ui_tabs_create_v1(popup_context_, 0);
-  auto *empty = plainroot_ui_alignment_create_v1(
-      popup_context_, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
-  const std::string_view no_notifications = _("No notifications");
-  auto *label = plainroot_ui_label_create_v1(popup_context_, no_notifications.data(),
-      no_notifications.size(), PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0);
+  auto *notifications = notification_list_.build(popup_context_);
   auto *settings = widget_settings_.build(popup_context_, [](void *data) {
     auto &menu = *static_cast<SessionMenu *>(data);
     menu.close();
     menu.editor_started_(menu.data_);
   }, this, output_);
-  if (!add(empty, label) || plainroot_ui_widget_set_minimum_size_v1(empty, 0, 128) !=
-          PLAINROOT_UI_RESULT_OK || !add(column, tabs_))
-    return false;
+  if (!add(column, tabs_)) return false;
   const std::array<std::string_view, 2> names{_("Notifications"), _("Widget settings")};
-  const std::array content{empty, settings};
+  const std::array content{notifications, settings};
   for (size_t index = 0; index < names.size(); ++index) {
     // The labels for these icon-only headers are exposed through accessibility.
     auto *page = plainroot_ui_tab_create_v1(popup_context_, " ", 1);
@@ -397,6 +391,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
       plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
     return;
   }
+  if (notifications_dirty_ && notification_list_.update(history_)) notifications_dirty_ = false;
   parent_ = parent;
   plainroot_toolkit_layer_popup_options_v1 options{};
   options.struct_size = sizeof(options);
@@ -415,6 +410,14 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
   widget_settings_.attach(popup_, tabs_);
   (void)plainroot_ui_widget_accessibility_perform_action_v1(
       first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+}
+
+void SessionMenu::notifications_changed() {
+  notifications_dirty_ = true;
+  if (popup_ != nullptr && notification_list_.update(history_)) {
+    notifications_dirty_ = false;
+    plainroot_toolkit_window_request_redraw(popup_);
+  }
 }
 
 void SessionMenu::close() {

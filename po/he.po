@@ -239,7 +239,11 @@ msgstr "מראה"
 msgid "System\nMonitor"
 msgstr "צג\nהמערכת"
 
-#: src/session_menu.cpp
+#: src/notification_list.cpp
+msgid "Notification"
+msgstr "התראה"
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr "אין התראות"
 

@@ -269,7 +269,11 @@ msgstr ""
 msgid "System\nMonitor"
 msgstr ""
 
-#: src/session_menu.cpp
+#: src/notification_list.cpp
+msgid "Notification"
+msgstr ""
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr ""
 

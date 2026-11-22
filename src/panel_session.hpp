@@ -5,6 +5,7 @@
 #include "panel_config.hpp"
 #include "panel_control.hpp"
 #include "hyprland_provider.hpp"
+#include "notification_list.hpp"
 #include "session_actions.hpp"
 #include "upower_provider.hpp"
 #include "status_notifier_watcher.hpp"
@@ -12,6 +13,7 @@
 #include "wayland_compositor_provider.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
+#include <plainroot/notifications/client.h>
 
 #include <map>
 #include <memory>
@@ -41,10 +43,13 @@ class PanelSession final {
   void update_power(PowerState state);
   void update_audio(const AudioLevels &levels);
   void update_tray(const std::vector<TrayItem> &items);
+  void update_notifications(const plainroot_notification_history_entry_v1 *entries, size_t count);
   void fail();
 
   plainroot_toolkit_application *application_;
   const PanelConfiguration &configuration_;
+  std::vector<NotificationEntry> notifications_;
+  plainroot_notification_history_watch *notification_watch_ = nullptr;
   std::map<uint64_t, std::unique_ptr<BarSurface>> surfaces_;
   std::string clock_text_;
   CompositorState compositor_;

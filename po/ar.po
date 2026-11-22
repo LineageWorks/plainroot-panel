@@ -239,7 +239,11 @@ msgstr "المظهر"
 msgid "System\nMonitor"
 msgstr "مراقب\nالنظام"
 
-#: src/session_menu.cpp
+#: src/notification_list.cpp
+msgid "Notification"
+msgstr "إشعار"
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr "لا توجد إشعارات"
 

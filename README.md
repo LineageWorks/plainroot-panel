@@ -30,8 +30,10 @@ exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
 Two tabs below the shortcut grid show Notifications and Widget settings.
-The Notifications tab displays an empty state. The Widget settings switches
-control the running desktop widget host. Hiding widgets exits edit mode and
+The Notifications tab lists unattended notifications that timed out, newest
+first, with their summaries and optional bodies. It updates as notifications
+expire and shares the daemon's in-memory history across displays. The Widget
+settings switches control the running desktop widget host. Hiding widgets exits edit mode and
 disables the Edit mode switch. Starting the editor closes the menu so it can
 receive desktop input. The available widget previews below Edit mode place a
 widget at the center of the current display and open the editor. When the

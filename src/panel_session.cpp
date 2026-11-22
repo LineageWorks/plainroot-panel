@@ -45,7 +45,8 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(app, session->audio_), session_menu(app) {}
+        title_tooltip(app), volume(app, session->audio_),
+        session_menu(app, session->notifications_) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
@@ -484,6 +485,7 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this) {}
 
 PanelSession::~PanelSession() {
+  plainroot_notification_history_watch_destroy_v1(notification_watch_);
   plainroot_toolkit_application_set_outputs_changed_callback_v1(
       application_, nullptr, nullptr);
   if (clock_source_ != 0) g_source_remove(clock_source_);
@@ -526,6 +528,13 @@ bool PanelSession::start() {
   upower_.start();
   audio_.start();
   tray_watcher_.start();
+  notification_watch_ = plainroot_notification_history_watch_create_v1(
+      [](void *data, const plainroot_notification_history_entry_v1 *entries, size_t count) {
+        try {
+          static_cast<PanelSession *>(data)->update_notifications(entries, count);
+        } catch (...) {
+        }
+      }, this);
   control_.start([](void *data, std::string_view output) {
     return static_cast<PanelSession *>(data)->focus_bar(output);
   }, this);
@@ -601,6 +610,20 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
   tray_items_ = std::move(next);
   for (const auto &[id, surface] : surfaces_)
     surface->set_tray(tray_items_);
+}
+
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v1 *entries,
+                                        size_t count) {
+  std::vector<NotificationEntry> next;
+  next.reserve(count);
+  for (size_t index = 0; index < count; ++index) {
+    const auto &entry = entries[index];
+    next.push_back({entry.id, entry.summary, entry.body});
+  }
+  if (next == notifications_) return;
+  notifications_ = std::move(next);
+  for (const auto &[id, surface] : surfaces_)
+    surface->session_menu.notifications_changed();
 }
 
 bool PanelSession::update_clock() {

@@ -239,7 +239,11 @@ msgstr "Оформ-\nление"
 msgid "System\nMonitor"
 msgstr "Системный\nмонитор"
 
-#: src/session_menu.cpp
+#: src/notification_list.cpp
+msgid "Notification"
+msgstr "Уведомление"
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr "Нет уведомлений"
 

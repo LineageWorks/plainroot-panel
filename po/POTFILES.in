@@ -2,6 +2,7 @@ src/main.cpp
 src/status_bar_view.cpp
 src/power_indicator.cpp
 src/session_menu.cpp
+src/notification_list.cpp
 src/widget_settings.cpp
 src/volume_control.cpp
 src/tray_strip.cpp

@@ -1,6 +1,7 @@
 #ifndef PLAINROOT_PANEL_SESSION_MENU_HPP
 #define PLAINROOT_PANEL_SESSION_MENU_HPP
 
+#include "notification_list.hpp"
 #include "widget_settings.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
@@ -8,6 +9,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace plainroot::panel {
 
@@ -17,7 +19,8 @@ class SessionMenu final {
  public:
   using Activate = void (*)(void *, SessionAction);
 
-  explicit SessionMenu(plainroot_toolkit_application *app) : app_(app) {}
+  SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history)
+      : app_(app), history_(history) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
@@ -25,6 +28,7 @@ class SessionMenu final {
              WidgetSettings::EditorStarted editor_started, void *data, const std::string &output);
   void show(plainroot_toolkit_window *parent);
   void close();
+  void notifications_changed();
   void stop_widget_editing() { widget_settings_.stop_editing(); }
   void set_available_height(uint32_t height);
   void reposition_after_layout();
@@ -46,6 +50,7 @@ class SessionMenu final {
   void activate(SessionAction action);
 
   plainroot_toolkit_application *app_;
+  const std::vector<NotificationEntry> &history_;
   plainroot_toolkit_window *parent_ = nullptr;
   plainroot_toolkit_window *popup_ = nullptr;
   plainroot_ui_context *bar_context_ = nullptr;
@@ -57,6 +62,8 @@ class SessionMenu final {
   void *data_ = nullptr;
   WidgetSettings::EditorStarted editor_started_ = nullptr;
   WidgetSettings widget_settings_;
+  NotificationList notification_list_;
+  bool notifications_dirty_ = true;
   std::string output_;
   plainroot_ui_widget *viewport_ = nullptr;
   plainroot_ui_widget *tabs_ = nullptr;
