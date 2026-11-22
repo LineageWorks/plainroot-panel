@@ -115,7 +115,9 @@ For a repeatable two-output title workload in a private Hyprland session:
       --build build/plainroot-panel --outputs 2 --workload title
 
 Use `--workload idle` for an idle run and `--binary PATH` to compare another
-build in the same session. The runner reports one JSON record per sample
+build in the same session. The `tray`, `popup`, and `hotplug` workloads also
+record memory after activity stops. Use `--cycles` to sample repeated
+workloads in the same process. The runner reports one JSON record per sample
 with CPU normalized to one core, per-thread CPU and context switches, and
 RSS and PSS in KiB. A separate `--runs 1 --profile PATH` run records Toolkit
 layout and rendering diagnostics and counts frames submitted during the sample.

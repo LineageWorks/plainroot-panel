@@ -104,33 +104,95 @@ def running(arguments, **kwargs):
 
 
 @contextmanager
-def title_replay(build):
-    with running([build / "plainroot-panel-title-window"], stdin=subprocess.PIPE,
-                 text=True) as frame:
-        window = wait_for(lambda: next((entry for entry in json.loads(hypr("-j", "clients"))
-                                        if entry.get("pid") == frame.pid), None),
-                          "title fixture did not map")
-        address = window["address"]
-        assert hypr("dispatch", f'hl.dsp.focus({{window="address:{address}"}})').strip() == "ok"
-        stop = threading.Event()
+def repeat(action, interval):
+    stop = threading.Event()
+    errors = []
 
-        def send_titles():
-            for number in cycle((0, 1)):
-                if stop.is_set() or frame.poll() is not None:
-                    return
-                frame.stdin.write(f"Panel benchmark title {number}\n")
-                frame.stdin.flush()
-                stop.wait(0.05)
-
-        worker = threading.Thread(target=send_titles)
-        worker.start()
+    def perform():
         try:
+            for index in cycle((0, 1)):
+                if stop.is_set():
+                    return
+                action(index)
+                stop.wait(interval)
+        except Exception as error:
+            errors.append(error)
+
+    worker = threading.Thread(target=perform)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join()
+    if errors:
+        raise errors[0]
+
+
+@contextmanager
+def workload(name, build, binary, panel, outputs):
+    if name == "idle":
+        yield
+    elif name == "title":
+        with running([build / "plainroot-panel-title-window"], stdin=subprocess.PIPE,
+                     text=True) as frame:
+            window = wait_for(lambda: next((entry for entry in json.loads(hypr("-j", "clients"))
+                                            if entry.get("pid") == frame.pid), None),
+                              "title fixture did not map")
+            address = window["address"]
+            assert hypr("dispatch", f'hl.dsp.focus({{window="address:{address}"}})').strip() == "ok"
+
+            def edit_title(index):
+                frame.stdin.write(f"Panel benchmark title {index}\n")
+                frame.stdin.flush()
+
+            with repeat(edit_title, 0.05):
+                yield
+    elif name == "tray":
+        with running([build / "plainroot-panel-tray-item-fixture", "freedesktop"],
+                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as item:
+            if item.stdout.readline().strip() != "ready":
+                raise RuntimeError("tray fixture could not register")
+
+            def replace_icon(index):
+                item.stdin.write("large\n" if index else "small\n")
+                item.stdin.flush()
+                if item.stdout.readline().strip() != "updated":
+                    raise RuntimeError("tray fixture could not update its icon")
+
+            with repeat(replace_icon, 0.08):
+                yield
+    elif name == "popup":
+        keyboard = build / "plainroot-panel-virtual-keyboard"
+        output = next(iter(outputs))
+
+        def toggle_menu(index):
+            if index == 0:
+                subprocess.run([binary, "--focus", output], check=True, timeout=4)
+                subprocess.run([keyboard, "shift-tab", "enter"], check=True, timeout=4)
+            else:
+                subprocess.run([keyboard, "escape", "escape"], check=True, timeout=4)
+
+        with repeat(toggle_menu, 0.3):
             yield
+        subprocess.run([keyboard, "escape", "escape"], check=True, timeout=4)
+    else:
+        output = "plainroot-panel-cycle"
+
+        def toggle_output(index):
+            if index == 0:
+                assert hypr("output", "create", "headless", output).strip() == "ok"
+                wait_for(lambda: check_bar(panel, output), "hotplugged panel did not map")
+            else:
+                assert hypr("output", "remove", output).strip() == "ok"
+                wait_for(lambda: output not in monitors(), "hotplugged output did not disappear")
+
+        try:
+            with repeat(toggle_output, 1.0):
+                yield
         finally:
-            stop.set()
-            worker.join()
-            if frame.poll() is not None:
-                raise RuntimeError("title fixture stopped during benchmark")
+            if output in monitors():
+                hypr("output", "remove", output)
 
 
 def main():
@@ -140,16 +202,18 @@ def main():
     parser.add_argument("--pid", type=int, help="measure an existing panel in the host session")
     parser.add_argument("--seconds", type=int, default=65)
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--cycles", type=int, default=1,
+                        help="measure and settle repeated workloads in the same panel process")
     parser.add_argument("--profile", type=Path, help="write a separate Toolkit profiling run")
-    parser.add_argument("--workload", choices=["idle", "title"], default="idle")
+    parser.add_argument("--workload", choices=["idle", "title", "tray", "popup", "hotplug"], default="idle")
     parser.add_argument("--outputs", type=int, choices=[1, 2], default=1)
     args = parser.parse_args()
-    if args.seconds < 1 or args.runs < 1 or bool(args.build) == bool(args.pid):
-        parser.error("provide either --build or --pid, with positive --seconds and --runs")
+    if min(args.seconds, args.runs, args.cycles) < 1 or bool(args.build) == bool(args.pid):
+        parser.error("provide either --build or --pid, with positive sample sizes")
     if args.profile and args.runs != 1:
         parser.error("a profiling file holds one run, use --runs 1")
     if args.pid:
-        if args.profile or args.workload != "idle":
+        if args.profile or args.workload != "idle" or args.cycles != 1:
             parser.error("a profiled or scripted replay requires --build")
         for run in range(1, args.runs + 1):
             print(json.dumps({"pid": args.pid, "run": run, **measure(args.pid, args.seconds, None)}),
@@ -183,11 +247,15 @@ def main():
                     wait_for(lambda: check_bar(panel, output),
                              f"panel did not map on {output}")
                 time.sleep(3)
-                if args.workload == "title":
-                    stack.enter_context(title_replay(build))
-                result = measure(panel.pid, args.seconds, args.profile)
-                print(json.dumps({"panel": str(binary), "workload": args.workload,
-                                  "run": run, "outputs": outputs, **result}), flush=True)
+                for sample in range(1, args.cycles + 1):
+                    with workload(args.workload, build, binary, panel, outputs):
+                        result = measure(panel.pid, args.seconds, args.profile)
+                    if args.workload != "idle":
+                        time.sleep(2)
+                        result["memory_settled_kib"] = memory(Path(f"/proc/{panel.pid}"))
+                    print(json.dumps({"panel": str(binary), "workload": args.workload,
+                                      "run": run, "cycle": sample, "outputs": outputs, **result}),
+                          flush=True)
 
 
 if __name__ == "__main__":
