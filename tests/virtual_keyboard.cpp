@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
         : key == "enter" ? KEY_ENTER : key == "escape" ? KEY_ESC
         : key == "tab" || key == "shift-tab" ? KEY_TAB
         : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME
-        : key == "end" ? KEY_END
+        : key == "end" ? KEY_END : key == "delete" ? KEY_DELETE
         : key == "shift-f10" ? KEY_F10 : 0;
     if (code == 0) return 2;
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
