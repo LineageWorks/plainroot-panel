@@ -67,7 +67,18 @@ struct BarSurface {
     width = output.width_logical;
     set_menu_height(output.height_logical);
     context = create_status_bar_context(plainroot_i18n_language_tag_v1());
-    if (context == nullptr || !view.build(context, clock_text) ||
+    if (context == nullptr || !view.build(context, clock_text,
+        [](void *data, plainroot_ui_widget *) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.popup.close();
+            surface.volume.close();
+            surface.session_menu.close();
+            surface.activate_after_keyboard([&surface] {
+              surface.session_menu.stop_widget_editing();
+            });
+          } catch (...) {}
+        }, this) ||
         !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
@@ -294,7 +305,7 @@ struct BarSurface {
   }
 
   plainroot_ui_widget *find_action(uint64_t id = 0) const {
-    for (const auto *group : {view.workspaces, view.tray, view.volume}) {
+    for (const auto *group : {view.edit_actions, view.workspaces, view.tray, view.volume}) {
       uint8_t visible = 0;
       if (plainroot_ui_widget_get_visible_v1(group, &visible) != PLAINROOT_UI_RESULT_OK ||
           !visible)
@@ -337,14 +348,16 @@ struct BarSurface {
     const auto found = snapshot.outputs.find(output_name);
     const CompositorOutput empty;
     const auto &next = found == snapshot.outputs.end() ? empty : found->second;
-    if (next == compositor && snapshot.keyboard_layout == keyboard) return;
+    const bool edit_changed = snapshot.widget_editing != widget_editing;
+    if (next == compositor && snapshot.keyboard_layout == keyboard && !edit_changed) return;
     if (popup.is_open(PanelPopup::Kind::workspace) &&
-        (next.workspaces != compositor.workspaces ||
+        (edit_changed || next.workspaces != compositor.workspaces ||
          next.active_workspace != compositor.active_workspace))
       popup.close();
     if (next.active_title != compositor.active_title) title_tooltip.close();
     compositor = next;
     keyboard = snapshot.keyboard_layout;
+    widget_editing = snapshot.widget_editing;
     if (view.set_compositor_labels(compositor.active_title,
                                    keyboard.short_name, keyboard.full_name) &&
         update_workspaces()) {
@@ -354,6 +367,8 @@ struct BarSurface {
   }
 
   bool update_workspaces() {
+    if (!view.set_widget_editing(widget_editing, width)) return false;
+    if (widget_editing) return true;
     return workspace_strip.update(context, view.workspaces, compositor, width,
         [](void *data, const Workspace &workspace) {
           auto &surface = *static_cast<BarSurface *>(data);
@@ -388,7 +403,7 @@ struct BarSurface {
   }
 
   void activate_workspace(const Workspace &workspace) {
-    if (!workspace.activatable) return;
+    if (widget_editing || !workspace.activatable) return;
     activate_after_keyboard([session = session, workspace] {
       session->activate_workspace(workspace);
     });
@@ -436,6 +451,7 @@ struct BarSurface {
   unsigned focus_timeout = 0;
   std::function<void()> pending_activation;
   uint64_t restore_action_id = 0;
+  bool widget_editing = false;
   bool keyboard_active = false;
   bool bar_focused = false;
 };

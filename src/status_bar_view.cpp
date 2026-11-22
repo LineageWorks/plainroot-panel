@@ -68,7 +68,8 @@ plainroot_ui_context *create_status_bar_context(const char *language) {
 }
 
 bool StatusBarView::build(plainroot_ui_context *context,
-                          std::string_view clock_text) {
+                          std::string_view clock_text,
+                          plainroot_ui_button_activated_fn exit_edit_mode, void *data) {
   float padding = 8;
   plainroot_ui_context_spacing_v2(context, PLAINROOT_UI_SPACE_2, &padding);
   auto *root = plainroot_ui_padding_create_v1(context, padding, 0, padding, 0, 0);
@@ -86,7 +87,12 @@ bool StatusBarView::build(plainroot_ui_context *context,
     return plainroot_ui_box_create_v1(
         context, PLAINROOT_UI_AXIS_HORIZONTAL, padding, 0);
   };
+  auto *start_controls = group();
   workspaces = group();
+  edit_actions = group();
+  const std::string_view exit_label = _("Exit edit mode");
+  exit_button_ = plainroot_ui_button_create_v1(
+      context, exit_label.data(), exit_label.size(), 0, exit_edit_mode, data);
   tray = group();
   volume = group();
   session_menu = group();
@@ -100,6 +106,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   constexpr std::string_view stylesheet = R"(
     .panel-volume { padding: 0px; border-radius: 18px; }
     .panel-action-icon { padding: 0px; border-radius: 18px; }
+    .panel-exit-edit { padding: 0px 12px; border-radius: 16px; }
     @media (max-width: 599px) {
       .panel-bar { gap: var(--plainroot-space-1); }
       .panel-indicators { gap: var(--plainroot-space-1); }
@@ -110,7 +117,15 @@ bool StatusBarView::build(plainroot_ui_context *context,
          style_class(row, "panel-bar") &&
          style_class(end_indicators, "panel-indicators") &&
          style_class(tray, "panel-indicators") &&
-         add(start, workspaces) && add(center, title) &&
+         style_class(exit_button_, "panel-exit-edit") &&
+         plainroot_ui_button_set_style_v1(exit_button_, PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL) ==
+             PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_minimum_size_v1(exit_button_, 0, 32) == PLAINROOT_UI_RESULT_OK &&
+         add(edit_actions, exit_button_) && add(start_controls, workspaces) &&
+         add(start_controls, edit_actions) && add(start, start_controls) &&
+         set_widget_editing(false, 0) && add(center, title) &&
+         plainroot_ui_widget_set_accessible_name_v1(
+             exit_button_, exit_label.data(), exit_label.size()) == PLAINROOT_UI_RESULT_OK &&
          add(end_indicators, tray) && add(end_indicators, volume) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end_indicators, session_menu) &&
@@ -124,6 +139,17 @@ bool StatusBarView::build(plainroot_ui_context *context,
              clock, time_name.data(), static_cast<uint32_t>(time_name.size())) ==
              PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_context_set_root_v1(context, root) == PLAINROOT_UI_RESULT_OK;
+}
+
+bool StatusBarView::set_widget_editing(bool editing, uint32_t width) {
+  if (editing) {
+    const std::string_view label = width < 600 ? _("Exit") : _("Exit edit mode");
+    if (plainroot_ui_widget_set_text_v1(exit_button_, label.data(), label.size()) !=
+        PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
+  return plainroot_ui_widget_set_visible_v1(workspaces, !editing) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_visible_v1(edit_actions, editing) == PLAINROOT_UI_RESULT_OK;
 }
 
 bool StatusBarView::set_compositor_labels(std::string_view window_title,

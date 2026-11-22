@@ -34,7 +34,10 @@ The Notifications tab displays an empty state. The Widget settings switches
 control the running desktop widget host. Hiding widgets exits edit mode and
 disables the Edit mode switch. Starting the editor closes the menu so it can
 receive desktop input. The available widget previews below Edit mode place a
-widget at the center of the current display and open the editor.
+widget at the center of the current display and open the editor. When the
+Hyprland widget edit workspace is active, **Exit edit mode** replaces the
+workspace controls and returns to the previous workspace. Compact bars
+label the button **Exit**.
 
 The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon

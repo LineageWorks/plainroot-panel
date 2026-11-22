@@ -7,7 +7,7 @@ import socket
 import subprocess
 import sys
 
-from hyprland_live_test import hypr, screenshot, wait_for
+from hyprland_live_test import hypr, screenshot, select_workspace, wait_for
 
 
 def main():
@@ -45,6 +45,19 @@ def main():
                                f"org.plainroot.Plugins1.{method}", *arguments],
                               check=check, capture_output=True, text=True).stdout.strip()
 
+    def monitor():
+        return next(item for item in json.loads(hypr("-j", "monitors")) if item["name"] == output)
+
+    def edit_workspace():
+        special = monitor().get("specialWorkspace", {}).get("name", "")
+        return special if special.startswith("special:plainroot-widget-edit-") else None
+
+    def workspace_selector():
+        return monitor()["activeWorkspace"]["name"]
+
+    def workspace_pixels():
+        return screenshot(output).crop((8, 0, 138, 36)).tobytes()
+
     def click(x, y):
         subprocess.run([pointer, str(x), str(y), str(width), str(height)], check=True)
 
@@ -78,6 +91,9 @@ def main():
             wait_for(lambda: any(item["namespace"] == "org.plainroot.Panel" for item in
                                  json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
                      "the panel did not map")
+            select_workspace(4)
+            previous_submap = json.loads(hypr("-j", "submap"))
+            normal_workspace_strip = workspace_pixels()
             call("SetWidgetsEnabled", "false")
             desktop = menu_pixels()
             click(width - 26, 18)
@@ -101,6 +117,13 @@ def main():
 
             wait_for(lambda: editor_above(clock), "the widget editor did not map above the centered clock")
             assert call("GetEditMode") == "(true,)"
+            special = wait_for(edit_workspace, "adding a widget did not open its special workspace")
+            base_workspace = workspace_selector()
+            assert base_workspace == special.removeprefix("special:") + "-base"
+            assert json.loads(hypr("-j", "submap")) == special.removeprefix("special:")
+            assert hypr("dispatch", "hl.dsp.focus({workspace=5})") == "ok"
+            wait_for(lambda: edit_workspace() == special and workspace_selector() == base_workspace,
+                     "a workspace switch escaped widget editing")
             drag(width // 2, height // 2, width // 2 + 48, height // 2 + 12)
             wait_for(lambda: widgets()[0]["bounds_percent"]["x"] > bounds["x"],
                      "dragging the centered clock did not save its new position")
@@ -129,6 +152,8 @@ def main():
             wait_for(lambda: not widgets() and clock not in widget_layers() and editor not in widget_layers(),
                      "Delete did not remove the final widget and close edit mode")
             assert call("GetEditMode") == "(false,)"
+            wait_for(lambda: workspace_selector() == "4" and not edit_workspace(),
+                     "removing the last widget did not return to the previous workspace")
 
             daemon.terminate()
             assert daemon.wait(timeout=8) == 0
@@ -140,6 +165,27 @@ def main():
                     call("AddWidget", "1", output)
                     wait_for(lambda: clock in widget_layers() and len(widgets()) == 1,
                              "the picker could not add a removed widget again")
+                    wait_for(edit_workspace, "reentering edit mode did not open a workspace")
+                    wait_for(lambda: workspace_pixels() != normal_workspace_strip,
+                             "the status bar did not replace the workspace buttons")
+                    click(32 if width < 600 else 65, 18)
+                    wait_for(lambda: call("GetEditMode") == "(false,)" and not edit_workspace(),
+                             "the status bar Exit button did not leave edit mode")
+                    assert workspace_selector() == "4"
+                    assert json.loads(hypr("-j", "submap")) == previous_submap
+
+                    original_special = "special:picker-existing"
+                    assert hypr("dispatch", f'hl.dsp.focus({{workspace="{original_special}"}})') == "ok"
+                    wait_for(lambda: monitor()["specialWorkspace"]["name"] == original_special,
+                             "the existing special workspace did not open")
+                    call("SetEditMode", "true")
+                    wait_for(edit_workspace, "edit mode did not open before daemon termination")
+                    restarted.kill()
+                    restarted.wait(timeout=8)
+                    wait_for(lambda: monitor()["specialWorkspace"]["name"] == original_special,
+                             "the compositor did not restore the previous special workspace")
+                    assert workspace_selector() == "4"
+                    assert json.loads(hypr("-j", "submap")) == previous_submap
                 finally:
                     restarted.terminate()
             print(f"{locale} {width}×{height}: placed, dragged, and removed widgets with the real daemon.")

@@ -52,6 +52,16 @@ int main() {
                "format the main keyboard's active layout"))
     return 1;
 
+  const auto editing = parse_hyprland_state(
+      R"([{"name":"eDP-1","specialWorkspace":{"name":"special:plainroot-widget-edit-5"}}])",
+      "[]", "{}", "{}");
+  const auto ordinary_special = parse_hyprland_state(
+      R"([{"name":"eDP-1","specialWorkspace":{"name":"special:music"}}])", "[]", "{}", "{}");
+  if (!require(editing && editing->widget_editing && ordinary_special &&
+                   !ordinary_special->widget_editing && !state->widget_editing,
+               "recognize the reserved widget edit workspace"))
+    return 1;
+
   const auto no_input = parse_hyprland_state(monitors, "[]", "{}", "{}");
   const auto switched = parse_hyprland_state(monitors, "[]",
       R"({"monitor":1,"workspace":{"id":1},"title":"Previous window"})", "{}");

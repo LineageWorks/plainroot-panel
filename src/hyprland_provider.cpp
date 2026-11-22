@@ -115,7 +115,7 @@ bool is_state_event(std::string_view event) {
       "destroyworkspace", "destroyworkspacev2", "moveworkspace",
       "moveworkspacev2", "renameworkspace", "monitoradded",
       "monitoraddedv2", "monitorremoved", "monitorremovedv2",
-      "activelayout", "activespecial", "configreloaded",
+      "activelayout", "activespecial", "activespecialv2", "configreloaded",
   });
   return std::ranges::find(state_events, name) != state_events.end();
 }

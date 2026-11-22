@@ -1,6 +1,7 @@
 #include "compositor_state.hpp"
 
 #include <jansson.h>
+#include <plainroot/plugins/client.h>
 
 #include <algorithm>
 #include <memory>
@@ -115,6 +116,8 @@ std::optional<CompositorState> parse_hyprland_state(
     auto name = text_field(value, "name", 127);
     if (name.empty() || json_is_true(json_object_get(value, "disabled"))) continue;
     if (json_is_true(json_object_get(value, "focused"))) result.focused_output = name;
+    const auto special = text_field(json_object_get(value, "specialWorkspace"), "name", 256);
+    result.widget_editing |= special.starts_with("special:" PLAINROOT_PLUGINS_EDIT_WORKSPACE_PREFIX);
     auto &output = result.outputs[std::move(name)];
     output.active_workspace = read_workspace(json_object_get(value, "activeWorkspace"));
     if (shows_active_window(value, active.get()))

@@ -18,7 +18,7 @@ config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
-plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.2')
+plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
@@ -134,7 +134,7 @@ test('Panel fixed adaptive regions', status_bar_test)
 compositor_state_test = executable(
   'plainroot-panel-compositor-state-test',
   ['tests/compositor_state_test.cpp', 'src/compositor_state.cpp'],
-  dependencies: [jansson_dep],
+  dependencies: [jansson_dep, plugins_client_dep],
   include_directories: include_directories('src'),
 )
 test('Panel Hyprland snapshot decoding', compositor_state_test)
@@ -143,7 +143,7 @@ hyprland_provider_probe = executable(
   'plainroot-panel-hyprland-provider-probe',
   ['tests/hyprland_provider_probe.cpp', 'src/hyprland_provider.cpp',
    'src/compositor_state.cpp'],
-  dependencies: [glib_dep, jansson_dep, threads_dep],
+  dependencies: [glib_dep, jansson_dep, threads_dep, plugins_client_dep],
   include_directories: include_directories('src'),
 )
 

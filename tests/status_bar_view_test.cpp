@@ -120,6 +120,29 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
       return false;
   }
 
+  for (uint32_t width : {390u, 844u, 1366u}) {
+    uint8_t show_workspaces = 1;
+    uint8_t show_exit = 0;
+    const plainroot_ui_widget *exit = nullptr;
+    size_t actions = 0;
+    if (!require(view.set_widget_editing(true, width) && layout(width) &&
+                     plainroot_ui_widget_get_visible_v1(view.workspaces, &show_workspaces) ==
+                         PLAINROOT_UI_RESULT_OK && !show_workspaces &&
+                     plainroot_ui_widget_get_visible_v1(view.edit_actions, &show_exit) ==
+                         PLAINROOT_UI_RESULT_OK && show_exit &&
+                     plainroot_ui_widget_accessibility_child_count_v1(view.edit_actions, &actions) ==
+                         PLAINROOT_UI_RESULT_OK && actions == 1 &&
+                     plainroot_ui_widget_accessibility_child_at_v1(view.edit_actions, 0, &exit) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_widget_accessibility_perform_action_v1(
+                         const_cast<plainroot_ui_widget *>(exit), PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     before(bounds(view.edit_actions), bounds(view.tray)),
+                 "one keyboard reachable exit action replaces workspace controls at the logical start"))
+      return false;
+  }
+  if (!view.set_widget_editing(false, 0)) return false;
+
   constexpr std::string_view mixed_title =
       "Meeting notes — تقرير عربي عن المستند المفتوح — "
       "a long English and Arabic title with a long filename and an emoji 📄";

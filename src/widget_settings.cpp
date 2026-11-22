@@ -103,7 +103,6 @@ plainroot_ui_widget *WidgetSettings::build(plainroot_ui_context *context,
           status_label_, PLAINROOT_UI_LABEL_BODY_SMALL) != PLAINROOT_UI_RESULT_OK ||
       !build_previews(context, column))
     return nullptr;
-  update_view();
   return padding;
 }
 
@@ -173,6 +172,11 @@ void WidgetSettings::detach() {
   if (poll_source_ != 0) g_source_remove(std::exchange(poll_source_, 0));
   window_ = nullptr;
   tabs_ = nullptr;
+}
+
+void WidgetSettings::stop_editing() {
+  if (changing_) queued_ = Request{Command::stop_edit};
+  else enqueue({Command::stop_edit});
 }
 
 void WidgetSettings::enqueue(Request request) {
@@ -253,6 +257,7 @@ void WidgetSettings::finish(const Task &task) {
   if (updated || task.request.command != Command::refresh) update_view();
   if (queued_) {
     const auto next = *std::exchange(queued_, std::nullopt);
+    changing_ = true;
     start(next);
   } else if (opens_editor && !change_failed_ && window_ != nullptr) {
     editor_started_(callback_data_);
@@ -260,6 +265,7 @@ void WidgetSettings::finish(const Task &task) {
 }
 
 void WidgetSettings::update_view() {
+  if (window_ == nullptr) return;
   // Setting the checked value also invokes the switch callback.
   syncing_ = true;
   (void)plainroot_ui_switch_set_checked_v1(show_widgets_, widgets_visible_);

@@ -24,6 +24,7 @@ class WidgetSettings final {
                             const std::string &output);
   void attach(plainroot_toolkit_window *window, plainroot_ui_widget *tabs);
   void detach();
+  void stop_editing();
 
  private:
   enum class Command { refresh, show, hide, start_edit, stop_edit, add_widget };
