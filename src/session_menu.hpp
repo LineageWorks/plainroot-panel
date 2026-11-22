@@ -19,8 +19,9 @@ class SessionMenu final {
  public:
   using Activate = void (*)(void *, SessionAction);
 
-  SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history)
-      : app_(app), history_(history) {}
+  SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
+              plainroot_notification_history_watch *watch)
+      : app_(app), history_(history), notification_list_(watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
@@ -67,6 +68,8 @@ class SessionMenu final {
   WidgetSettings widget_settings_;
   NotificationList notification_list_;
   bool notifications_dirty_ = true;
+  unsigned notification_focus_source_ = 0;
+  plainroot_ui_widget *notification_focus_ = nullptr;
   std::string output_;
   plainroot_ui_widget *viewport_ = nullptr;
   plainroot_ui_widget *tabs_ = nullptr;

@@ -249,6 +249,10 @@ msgid "Notification"
 msgstr "إشعار"
 
 #: src/notification_list.cpp
+msgid "Dismiss notification"
+msgstr "إغلاق الإشعار"
+
+#: src/notification_list.cpp
 msgid "No notifications"
 msgstr "لا توجد إشعارات"
 

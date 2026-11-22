@@ -304,6 +304,7 @@ bool SessionMenu::build_popup() {
     .panel-action-icon { padding: 0px; border-radius: 24px; }
     .panel-app-card { padding: 0px; }
     .panel-app-shortcut { padding: 0px; border-radius: 12px; }
+    .notification-info-dismiss { color: var(--plainroot-color-on-info-container); }
   )";
   // The native popup has fixed bounds and follows the active theme. Keep its
   // insets independent of theme spacing and allow larger captions to scroll.
@@ -457,15 +458,30 @@ void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
   notifications_dirty_ = true;
   if (badge_count_ != history_.size() && update_notification_badge())
     plainroot_toolkit_window_request_redraw(bar);
-  if (popup_ != nullptr && notification_list_.update(history_)) {
+  if (popup_ != nullptr && notification_list_.update(history_, &notification_focus_)) {
     notifications_dirty_ = false;
     plainroot_toolkit_window_request_redraw(popup_);
+    if (notification_focus_ != nullptr && notification_focus_source_ == 0) {
+      // Wait for Toolkit to lay out the new rows before scrolling to focus.
+      notification_focus_source_ = g_idle_add([](void *data) -> gboolean {
+        auto &menu = *static_cast<SessionMenu *>(data);
+        menu.notification_focus_source_ = 0;
+        auto *target = std::exchange(menu.notification_focus_, nullptr);
+        if (target != nullptr && plainroot_ui_widget_accessibility_perform_action_v1(
+                target, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) == PLAINROOT_UI_RESULT_OK)
+          plainroot_toolkit_window_request_redraw(menu.popup_);
+        return G_SOURCE_REMOVE;
+      }, this);
+    }
   }
 }
 
 void SessionMenu::close() {
   widget_settings_.detach();
   if (reposition_source_ != 0) g_source_remove(std::exchange(reposition_source_, 0));
+  if (notification_focus_source_ != 0)
+    g_source_remove(std::exchange(notification_focus_source_, 0));
+  notification_focus_ = nullptr;
   confirmation_.reset();
   parent_ = nullptr;
   if (popup_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(popup_, nullptr));

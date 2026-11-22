@@ -46,7 +46,7 @@ struct BarSurface {
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
         title_tooltip(app), volume(app, session->audio_),
-        session_menu(app, session->notifications_) {}
+        session_menu(app, session->notifications_, session->notification_watch_) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
@@ -493,6 +493,13 @@ PanelSession::~PanelSession() {
 }
 
 bool PanelSession::start() {
+  notification_watch_ = plainroot_notification_history_watch_create_v2(
+      [](void *data, const plainroot_notification_history_entry_v2 *entries, size_t count) {
+        try {
+          static_cast<PanelSession *>(data)->update_notifications(entries, count);
+        } catch (...) {
+        }
+      }, this);
   clock_fd_ = timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK);
   if (clock_fd_ < 0 || !update_clock() || !reconcile_outputs())
     return false;
@@ -528,13 +535,6 @@ bool PanelSession::start() {
   upower_.start();
   audio_.start();
   tray_watcher_.start();
-  notification_watch_ = plainroot_notification_history_watch_create_v1(
-      [](void *data, const plainroot_notification_history_entry_v1 *entries, size_t count) {
-        try {
-          static_cast<PanelSession *>(data)->update_notifications(entries, count);
-        } catch (...) {
-        }
-      }, this);
   control_.start([](void *data, std::string_view output) {
     return static_cast<PanelSession *>(data)->focus_bar(output);
   }, this);
@@ -612,13 +612,13 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
     surface->set_tray(tray_items_);
 }
 
-void PanelSession::update_notifications(const plainroot_notification_history_entry_v1 *entries,
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v2 *entries,
                                         size_t count) {
   std::vector<NotificationEntry> next;
   next.reserve(count);
   for (size_t index = 0; index < count; ++index) {
     const auto &entry = entries[index];
-    next.push_back({entry.id, entry.summary, entry.body});
+    next.push_back({entry.id, entry.summary, entry.body, entry.urgency});
   }
   if (next == notifications_) return;
   notifications_ = std::move(next);
