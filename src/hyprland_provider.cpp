@@ -106,21 +106,43 @@ std::string request(const std::filesystem::path &path, std::string_view command)
   return {};
 }
 
-bool is_state_event(std::string_view event) {
+enum SnapshotPart : unsigned {
+  monitors_part = 1U << 0,
+  workspaces_part = 1U << 1,
+  active_window_part = 1U << 2,
+  devices_part = 1U << 3,
+  desktop_parts = monitors_part | workspaces_part | active_window_part,
+  all_parts = desktop_parts | devices_part,
+};
+
+constexpr auto snapshot_requests = std::to_array<std::string_view>({
+    "j/monitors", "j/workspaces", "j/activewindow", "j/devices",
+});
+
+unsigned changed_snapshot_parts(std::string_view event) {
   const auto name = event.substr(0, event.find(">>"));
-  constexpr auto state_events = std::to_array<std::string_view>({
+  if (name == "windowtitle" || name == "windowtitlev2")
+    return active_window_part;
+  if (name == "activelayout") return devices_part;
+  if (name == "activewindow" || name == "activewindowv2")
+    return monitors_part | active_window_part;
+  constexpr auto desktop_events = std::to_array<std::string_view>({
       "workspace", "workspacev2", "focusedmon", "focusedmonv2",
-      "activewindow", "activewindowv2", "windowtitle", "windowtitlev2",
       "closewindow", "createworkspace", "createworkspacev2",
       "destroyworkspace", "destroyworkspacev2", "moveworkspace",
-      "moveworkspacev2", "renameworkspace", "monitoradded",
-      "monitoraddedv2", "monitorremoved", "monitorremovedv2",
-      "activelayout", "activespecial", "activespecialv2", "configreloaded",
+      "moveworkspacev2", "renameworkspace", "activespecial", "activespecialv2",
   });
-  return std::ranges::find(state_events, name) != state_events.end();
+  if (std::ranges::find(desktop_events, name) != desktop_events.end())
+    return desktop_parts;
+  constexpr auto full_snapshot_events = std::to_array<std::string_view>({
+      "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2",
+      "configreloaded",
+  });
+  return std::ranges::find(full_snapshot_events, name) != full_snapshot_events.end()
+      ? static_cast<unsigned>(all_parts) : 0U;
 }
 
-bool consume_events(int fd, std::string &unread, bool &refresh) {
+bool consume_events(int fd, std::string &unread, unsigned &changed_parts) {
   std::array<char, 4096> buffer{};
   for (unsigned read_count = 0; read_count < 16; ++read_count) {
     const auto size = recv(fd, buffer.data(), buffer.size(), 0);
@@ -133,7 +155,7 @@ bool consume_events(int fd, std::string &unread, bool &refresh) {
     size_t offset = 0;
     for (auto end = unread.find('\n'); end != std::string::npos;
          end = unread.find('\n', offset)) {
-      refresh |= is_state_event(std::string_view(unread).substr(offset, end - offset));
+      changed_parts |= changed_snapshot_parts(std::string_view(unread).substr(offset, end - offset));
       offset = end + 1;
     }
     unread.erase(0, offset);
@@ -282,53 +304,54 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
     const auto event_socket = connect_socket(events, Clock::now() + 350ms);
     if (event_socket) {
       bool legacy_dispatch = false;
-      bool refresh = true;
+      unsigned refresh = all_parts;
       auto refresh_at = Clock::now();
+      // Recheck seat capabilities if the compositor omits device-removal events.
+      auto check_devices_at = refresh_at + 15s;
+      std::array<std::string, snapshot_requests.size()> snapshots;
       std::string unread;
       while (!stop.stop_requested()) {
-        if (refresh && Clock::now() >= refresh_at) {
-          auto monitors = request(control, "j/monitors");
-          if (monitors.empty() || stop.stop_requested()) break;
-          auto workspaces = request(control, "j/workspaces");
-          if (workspaces.empty() || stop.stop_requested()) break;
-          auto active_window = request(control, "j/activewindow");
-          if (active_window.empty() || stop.stop_requested()) break;
-          auto devices = request(control, "j/devices");
-          if (stop.stop_requested()) break;
-          auto next = parse_hyprland_state(monitors, workspaces, active_window, devices);
+        const auto now = Clock::now();
+        if (now >= check_devices_at) {
+          if (refresh == 0) refresh_at = now;
+          refresh |= devices_part;
+          check_devices_at = now + 15s;
+        }
+        if (refresh != 0 && now >= refresh_at) {
+          bool valid = true;
+          for (size_t index = 0; index < snapshots.size() && valid; ++index) {
+            if ((refresh & (1U << index)) == 0) continue;
+            snapshots[index] = request(control, snapshot_requests[index]);
+            valid = !snapshots[index].empty() && !stop.stop_requested();
+          }
+          if (!valid) break;
+          if ((refresh & devices_part) != 0) check_devices_at = Clock::now() + 15s;
+          auto next = parse_hyprland_state(snapshots[0], snapshots[1], snapshots[2], snapshots[3]);
           if (!next) break;
           emit(std::move(*next));
-          refresh = false;
+          refresh = 0;
         }
         std::array<pollfd, 2> ready{{
             {command_fd_, POLLIN, 0},
             {event_socket.get(), POLLIN, 0},
         }};
-        // Recheck seat capabilities if a compositor omits a device-removal event.
-        const auto refresh_wait = std::chrono::ceil<std::chrono::milliseconds>(
-            refresh_at - Clock::now());
-        const int timeout_ms = refresh
-            ? static_cast<int>(std::clamp(refresh_wait, 0ms, 24ms).count())
-            : 15000;
-        const int result = poll(ready.data(), ready.size(), timeout_ms);
-        if (result == 0) {
-          refresh = true;
-          refresh_at = Clock::now();
-          continue;
-        }
+        const auto deadline = refresh != 0 ? std::min(refresh_at, check_devices_at) : check_devices_at;
+        const auto refresh_wait = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
+        const int result = poll(ready.data(), ready.size(),
+                                static_cast<int>(std::max(refresh_wait, 0ms).count()));
+        if (result == 0) continue;
         if (result < 0) {
           if (errno == EINTR) continue;
           break;
         }
-        bool state_event = false;
+        unsigned changed_parts = 0;
         if (ready[1].revents != 0 &&
             ((ready[1].revents & POLLIN) == 0 ||
-             !consume_events(event_socket.get(), unread, state_event)))
+             !consume_events(event_socket.get(), unread, changed_parts)))
           break;
-        if (state_event && !refresh) {
-          refresh = true;
+        if (changed_parts != 0 && refresh == 0)
           refresh_at = Clock::now() + 24ms;
-        }
+        refresh |= changed_parts;
         if (ready[0].revents == 0) continue;
         drain_signal(command_fd_);
         if (stop.stop_requested()) break;
@@ -339,8 +362,8 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
         }
         if (selected) {
           dispatch_workspace(control, *selected, legacy_dispatch);
-          refresh = true;
-          refresh_at = Clock::now();
+          if (refresh == 0) refresh_at = Clock::now() + 24ms;
+          refresh |= desktop_parts;
         }
       }
     }

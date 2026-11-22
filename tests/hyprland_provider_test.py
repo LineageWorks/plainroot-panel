@@ -23,6 +23,7 @@ class Compositor:
         self.stopping = threading.Event()
         self.ready = threading.Event()
         self.activated = Queue()
+        self.snapshots = Queue()
         self.client = None
         self.worker = threading.Thread(target=self.serve, daemon=True)
         self.worker.start()
@@ -39,6 +40,8 @@ class Compositor:
             self.client.sendall(text.encode())
 
     def reply(self, request):
+        if request.startswith("j/"):
+            self.snapshots.put(request)
         if request == "j/monitors":
             return [{"id": 1, "name": "test-output", "focused": True,
                      "activeWorkspace": {"id": self.workspace, "name": str(self.workspace)}}]
@@ -116,13 +119,19 @@ def main():
             expect(messages, "1\tInitial title\tUS")
             expect(compositor.activated, '/dispatch hl.dsp.focus({workspace="\\050"})')
             expect(messages, "2\tInitial title\tUS")
+            while not compositor.snapshots.empty():
+                compositor.snapshots.get_nowait()
             compositor.title = "Edited title"
             compositor.send("windowti", "tlev2>>123,Edited title\n")
             expect(messages, "2\tEdited title\tUS")
+            expect(compositor.snapshots, "j/activewindow")
+            assert compositor.snapshots.empty(), "title changes should fetch only the active window"
             compositor.layout = "Arabic"
             compositor.layout_index = 1
             compositor.send("activelayout>>main,Arabic\n")
             expect(messages, "2\tEdited title\tARA")
+            expect(compositor.snapshots, "j/devices")
+            assert compositor.snapshots.empty(), "layout changes should fetch only input devices"
 
             compositor.stop()
             compositor = None
