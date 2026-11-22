@@ -23,7 +23,7 @@ constexpr uint32_t menu_gap = 8;
 constexpr uint32_t card_inset = 8;
 constexpr uint32_t action_size = 48;
 constexpr uint32_t shortcut_height = 104;
-constexpr uint32_t menu_height = 400;
+constexpr uint32_t menu_height = 580;
 constexpr uint32_t bottom_gap = 12;
 constexpr float shortcut_top = 16;
 constexpr float icon_size = 24;
@@ -234,7 +234,9 @@ SessionMenu::~SessionMenu() {
 
 bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *group,
                         plainroot_ui_button_activated_fn open, Activate activate,
-                        WidgetSettings::EditorStarted editor_started, void *data) {
+                        WidgetSettings::EditorStarted editor_started, void *data,
+                        const std::string &output) {
+  output_ = output;
   bar_context_ = context;
   open_ = open;
   activate_ = activate;
@@ -348,7 +350,7 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
     auto &menu = *static_cast<SessionMenu *>(data);
     menu.close();
     menu.editor_started_(menu.data_);
-  }, this);
+  }, this, output_);
   if (!add(empty, label) || plainroot_ui_widget_set_minimum_size_v1(empty, 0, 128) !=
           PLAINROOT_UI_RESULT_OK || !add(column, tabs_))
     return false;

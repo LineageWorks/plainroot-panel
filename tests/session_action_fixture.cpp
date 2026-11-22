@@ -50,12 +50,30 @@ int set_widget_state(sd_bus_message *message, void *data, sd_bus_error *error) {
   return sd_bus_reply_method_return(message, "");
 }
 
+int get_widget_types(sd_bus_message *message, void *, sd_bus_error *) {
+  return sd_bus_reply_method_return(message, "u", 7u);
+}
+
+int add_widget(sd_bus_message *message, void *data, sd_bus_error *) {
+  uint32_t widget = 0;
+  const char *output = nullptr;
+  const auto result = sd_bus_message_read(message, "us", &widget, &output);
+  if (result < 0) return result;
+  auto &widgets = *static_cast<Widgets *>(data);
+  widgets.visible = widgets.editing = 1;
+  std::printf("widgets AddWidget %u %s\n", widget, output);
+  std::fflush(stdout);
+  return sd_bus_reply_method_return(message, "");
+}
+
 const sd_bus_vtable widget_methods[] = {
     SD_BUS_VTABLE_START(0),
     SD_BUS_METHOD("GetWidgetsEnabled", "", "b", get_widget_state<&Widgets::visible>, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("SetWidgetsEnabled", "b", "", set_widget_state<&Widgets::visible>, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("GetEditMode", "", "b", get_widget_state<&Widgets::editing>, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("SetEditMode", "b", "", set_widget_state<&Widgets::editing>, SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("GetWidgetTypes", "", "u", get_widget_types, SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("AddWidget", "us", "", add_widget, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_VTABLE_END,
 };
 

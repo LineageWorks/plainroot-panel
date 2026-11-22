@@ -274,3 +274,18 @@ msgstr "עדכון הגדרות הווידג׳טים נכשל"
 #: src/widget_settings.cpp
 msgid "Updating widget settings…"
 msgstr "הגדרות הווידג׳טים מתעדכנות…"
+
+msgid "Available widgets"
+msgstr "וידג׳טים זמינים"
+
+msgid "No widgets available"
+msgstr "אין וידג׳טים זמינים"
+
+msgid "Clock"
+msgstr "שעון"
+
+msgid "Weather"
+msgstr "מזג אוויר"
+
+msgid "Sound visualizer"
+msgstr "מציג גלי קול"

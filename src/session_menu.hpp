@@ -7,6 +7,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 
 namespace plainroot::panel {
 
@@ -21,7 +22,7 @@ class SessionMenu final {
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, Activate activate,
-             WidgetSettings::EditorStarted editor_started, void *data);
+             WidgetSettings::EditorStarted editor_started, void *data, const std::string &output);
   void show(plainroot_toolkit_window *parent);
   void close();
   void set_available_height(uint32_t height);
@@ -55,6 +56,7 @@ class SessionMenu final {
   void *data_ = nullptr;
   WidgetSettings::EditorStarted editor_started_ = nullptr;
   WidgetSettings widget_settings_;
+  std::string output_;
   plainroot_ui_widget *viewport_ = nullptr;
   plainroot_ui_widget *tabs_ = nullptr;
   std::array<plainroot_ui_widget *, 2> pages_{};

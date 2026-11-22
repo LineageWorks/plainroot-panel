@@ -232,12 +232,17 @@ def main():
                 widgets_call("SetWidgetsEnabled", "false")
                 wait_for(lambda: pixels(285, min(height, 420)) != live_widgets,
                          "an external widget change did not refresh the switches")
-                close_widget_tab()
+                # Even while widgets are hidden, the previews can place one and
+                # re-enable the desktop editor on this output.
+                key("tab", "tab", "enter")
+                wait_for(lambda: widget_state("GetWidgetsEnabled", True) and
+                         widget_state("GetEditMode", True), "the clock preview did not start editing")
+                wait_for(lambda: pixels() == closed, "the placement did not dismiss the panel popup")
                 requests = [line for line in (root / "power").read_text().splitlines()
                             if line.startswith("widgets ")]
                 assert requests == ["widgets SetWidgetsEnabled 0", "widgets SetWidgetsEnabled 1",
                                     "widgets SetEditMode 1", "widgets SetEditMode 0",
-                                    "widgets SetWidgetsEnabled 0"], requests
+                                    "widgets SetWidgetsEnabled 0", f"widgets AddWidget 1 {output}"], requests
                 assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
                 print(f"{locale} {width}×{height}: confirmations, shortcuts, and widget settings passed.")
             finally:

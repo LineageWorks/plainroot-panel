@@ -33,7 +33,8 @@ Two tabs below the shortcut grid show Notifications and Widget settings.
 The Notifications tab displays an empty state. The Widget settings switches
 control the running desktop widget host. Hiding widgets exits edit mode and
 disables the Edit mode switch. Starting the editor closes the menu so it can
-receive desktop input.
+receive desktop input. The available widget previews below Edit mode place a
+widget at the center of the current display and open the editor.
 
 The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon

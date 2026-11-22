@@ -274,3 +274,18 @@ msgstr "تعذّر تحديث إعدادات الأدوات"
 #: src/widget_settings.cpp
 msgid "Updating widget settings…"
 msgstr "جارٍ تحديث إعدادات الأدوات…"
+
+msgid "Available widgets"
+msgstr "الأدوات المتاحة"
+
+msgid "No widgets available"
+msgstr "لا توجد أدوات متاحة"
+
+msgid "Clock"
+msgstr "الساعة"
+
+msgid "Weather"
+msgstr "الطقس"
+
+msgid "Sound visualizer"
+msgstr "عارض الصوت"

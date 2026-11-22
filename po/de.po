@@ -274,3 +274,18 @@ msgstr "Widget-Einstellungen konnten nicht aktualisiert werden"
 #: src/widget_settings.cpp
 msgid "Updating widget settings…"
 msgstr "Widget-Einstellungen werden aktualisiert…"
+
+msgid "Available widgets"
+msgstr "Verfügbare Widgets"
+
+msgid "No widgets available"
+msgstr "Keine Widgets verfügbar"
+
+msgid "Clock"
+msgstr "Uhr"
+
+msgid "Weather"
+msgstr "Wetter"
+
+msgid "Sound visualizer"
+msgstr "Audio-Visualisierung"

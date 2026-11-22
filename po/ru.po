@@ -274,3 +274,18 @@ msgstr "Не удалось обновить настройки виджетов
 #: src/widget_settings.cpp
 msgid "Updating widget settings…"
 msgstr "Обновление настроек виджетов…"
+
+msgid "Available widgets"
+msgstr "Доступные виджеты"
+
+msgid "No widgets available"
+msgstr "Нет доступных виджетов"
+
+msgid "Clock"
+msgstr "Часы"
+
+msgid "Weather"
+msgstr "Погода"
+
+msgid "Sound visualizer"
+msgstr "Визуализатор звука"

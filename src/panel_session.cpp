@@ -94,7 +94,7 @@ struct BarSurface {
           } catch (...) {}
         }, [](void *data) {
           static_cast<BarSurface *>(data)->leave_keyboard();
-        }, this))
+        }, this, output_name))
       return false;
 
     plainroot_toolkit_layer_window_options_v1 options{};

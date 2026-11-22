@@ -304,3 +304,18 @@ msgstr ""
 #: src/widget_settings.cpp
 msgid "Updating widget settings…"
 msgstr ""
+
+msgid "Available widgets"
+msgstr ""
+
+msgid "No widgets available"
+msgstr ""
+
+msgid "Clock"
+msgstr ""
+
+msgid "Weather"
+msgstr ""
+
+msgid "Sound visualizer"
+msgstr ""
