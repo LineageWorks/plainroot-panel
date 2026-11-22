@@ -493,8 +493,8 @@ PanelSession::~PanelSession() {
 }
 
 bool PanelSession::start() {
-  notification_watch_ = plainroot_notification_history_watch_create_v2(
-      [](void *data, const plainroot_notification_history_entry_v2 *entries, size_t count) {
+  notification_watch_ = plainroot_notification_history_watch_create_v3(
+      [](void *data, const plainroot_notification_history_entry_v3 *entries, size_t count) {
         try {
           static_cast<PanelSession *>(data)->update_notifications(entries, count);
         } catch (...) {
@@ -612,13 +612,28 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
     surface->set_tray(tray_items_);
 }
 
-void PanelSession::update_notifications(const plainroot_notification_history_entry_v2 *entries,
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v3 *entries,
                                         size_t count) {
   std::vector<NotificationEntry> next;
   next.reserve(count);
   for (size_t index = 0; index < count; ++index) {
     const auto &entry = entries[index];
-    next.push_back({entry.id, entry.summary, entry.body, entry.urgency});
+    std::shared_ptr<const NotificationIcon> icon;
+    if (entry.icon.rgba != nullptr) {
+      const auto &pixels = entry.icon;
+      const std::span rgba(pixels.rgba, size_t(pixels.width) * pixels.height * 4);
+      const auto previous = std::ranges::find(notifications_, entry.base.id, &NotificationEntry::id);
+      if (previous != notifications_.end() && previous->icon &&
+          previous->icon->width == pixels.width && previous->icon->height == pixels.height &&
+          std::ranges::equal(previous->icon->rgba, rgba)) {
+        icon = previous->icon;
+      } else {
+        icon = std::make_shared<NotificationIcon>(NotificationIcon{
+            pixels.width, pixels.height, {rgba.begin(), rgba.end()}});
+      }
+    }
+    next.push_back({entry.base.id, entry.base.summary, entry.base.body, entry.base.urgency,
+                    std::move(icon)});
   }
   if (next == notifications_) return;
   notifications_ = std::move(next);

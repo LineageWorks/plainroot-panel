@@ -433,7 +433,6 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
       plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
     return;
   }
-  if (notifications_dirty_ && notification_list_.update(history_)) notifications_dirty_ = false;
   parent_ = parent;
   plainroot_toolkit_layer_popup_options_v1 options{};
   options.struct_size = sizeof(options);
@@ -447,6 +446,16 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
     close();
     return;
   }
+  if (plainroot_toolkit_window_set_ready_callback_v1(popup_,
+          [](void *data, plainroot_toolkit_window *window) {
+            auto &menu = *static_cast<SessionMenu *>(data);
+            if (menu.popup_ != window) return;
+            menu.notification_list_.attach(window);
+            (void)menu.notification_list_.update(menu.history_);
+          }, this) != PLAINROOT_TOOLKIT_RESULT_OK) {
+    close();
+    return;
+  }
   (void)plainroot_ui_tabs_set_active_v1(tabs_, 0);
   (void)plainroot_ui_scroll_area_set_offset_v1(viewport_, 0, 0);
   widget_settings_.attach(popup_, tabs_);
@@ -455,11 +464,9 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
 }
 
 void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
-  notifications_dirty_ = true;
   if (badge_count_ != history_.size() && update_notification_badge())
     plainroot_toolkit_window_request_redraw(bar);
   if (popup_ != nullptr && notification_list_.update(history_, &notification_focus_)) {
-    notifications_dirty_ = false;
     plainroot_toolkit_window_request_redraw(popup_);
     if (notification_focus_ != nullptr && notification_focus_source_ == 0) {
       // Wait for Toolkit to lay out the new rows before scrolling to focus.
@@ -482,6 +489,7 @@ void SessionMenu::close() {
   if (notification_focus_source_ != 0)
     g_source_remove(std::exchange(notification_focus_source_, 0));
   notification_focus_ = nullptr;
+  notification_list_.detach();
   confirmation_.reset();
   parent_ = nullptr;
   if (popup_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(popup_, nullptr));

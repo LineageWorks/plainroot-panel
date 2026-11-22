@@ -67,7 +67,6 @@ class SessionMenu final {
   WidgetSettings::EditorStarted editor_started_ = nullptr;
   WidgetSettings widget_settings_;
   NotificationList notification_list_;
-  bool notifications_dirty_ = true;
   unsigned notification_focus_source_ = 0;
   plainroot_ui_widget *notification_focus_ = nullptr;
   std::string output_;

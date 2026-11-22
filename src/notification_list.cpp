@@ -4,6 +4,8 @@
 #include <plainroot/ui/content.h>
 #include <plainroot/ui/style.h>
 
+#include <glib.h>
+
 #include <algorithm>
 #include <string_view>
 #include <utility>
@@ -21,8 +23,59 @@ bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
 
 }  // namespace
 
+bool NotificationList::add_icon(plainroot_ui_widget *row,
+                                const std::shared_ptr<const NotificationIcon> &icon,
+                                std::vector<Texture> &textures) {
+  if (!icon) return true;
+  const auto existing = std::ranges::find(textures_, icon, &Texture::icon);
+  plainroot_render_image_id texture = 0;
+  if (existing != textures_.end()) {
+    texture = existing->id;
+  } else {
+    const plainroot_toolkit_image_data_v1 pixels{sizeof(pixels), icon->width, icon->height,
+        size_t(icon->width) * 4, icon->rgba.data(), icon->rgba.size()};
+    if (plainroot_toolkit_window_create_image_v1(window_, &pixels, &texture, nullptr, 0) !=
+        PLAINROOT_TOOLKIT_RESULT_OK)
+      return true;
+  }
+  textures.push_back({icon, texture});
+  constexpr float icon_size = 32;
+  return add(row, plainroot_ui_image_create_v1(context_, texture, icon->width, icon->height,
+      icon_size, icon_size, PLAINROOT_UI_IMAGE_FIT_CONTAIN, nullptr, 0, 0));
+}
+
+void NotificationList::retire_unused(std::span<const Texture> previous,
+                                     std::span<const Texture> current) {
+  for (const auto &texture : previous)
+    if (std::ranges::find(current, texture.id, &Texture::id) == current.end())
+      retired_.push_back(texture.id);
+  if (cleanup_source_ == 0 && !retired_.empty()) {
+    cleanup_source_ = g_timeout_add(250, [](gpointer data) -> gboolean {
+      auto &list = *static_cast<NotificationList *>(data);
+      std::erase_if(list.retired_, [&list](plainroot_render_image_id texture) {
+        return plainroot_toolkit_window_destroy_image_v1(list.window_, texture, nullptr, 0) ==
+            PLAINROOT_TOOLKIT_RESULT_OK;
+      });
+      if (!list.retired_.empty()) return G_SOURCE_CONTINUE;
+      list.cleanup_source_ = 0;
+      return G_SOURCE_REMOVE;
+    }, this);
+  }
+}
+
+void NotificationList::detach() {
+  if (cleanup_source_ != 0) g_source_remove(std::exchange(cleanup_source_, 0));
+  if (list_ != nullptr) plainroot_ui_widget_destroy_subtree_v1(std::exchange(list_, nullptr));
+  buttons_.clear();
+  // Toolkit releases all images when it destroys the window.
+  textures_.clear();
+  retired_.clear();
+  window_ = nullptr;
+}
+
 plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
-                                                const NotificationEntry &entry) {
+                                                const NotificationEntry &entry,
+                                                std::vector<Texture> &textures) {
   auto *row = plainroot_ui_list_item_create_v1(context_, 0);
   const bool has_body = !entry.body.empty();
   const bool info = entry.urgency == PLAINROOT_NOTIFICATION_LOW;
@@ -33,7 +86,8 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
   auto *text = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 4, 1);
   auto *title = plainroot_ui_label_create_v1(context_, summary.data(), summary.size(),
       title_color, 0);
-  if (!add(list, row) || !add(row, text) || !add(text, title) ||
+  if (!add(list, row) || !add_icon(row, entry.icon, textures) ||
+      !add(row, text) || !add(text, title) ||
       plainroot_ui_list_item_set_variant_v1(row, variant) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(title, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
@@ -84,22 +138,28 @@ plainroot_ui_widget *NotificationList::build(plainroot_ui_context *context) {
 
 bool NotificationList::update(std::span<const NotificationEntry> entries,
                               plainroot_ui_widget **next_focus) {
+  if (window_ == nullptr) return false;
   std::vector<DismissButton> buttons;
+  std::vector<Texture> textures;
   buttons.reserve(entries.size());
+  textures.reserve(entries.size());
+  retired_.reserve(retired_.size() + std::max(entries.size(), textures_.size()));
   plainroot_ui_widget *next = nullptr;
   if (!entries.empty()) {
     next = plainroot_ui_list_create_v1(context_, 0);
     if (next == nullptr) return false;
     for (const auto &entry : entries) {
-      auto *close = add_entry(next, entry);
+      auto *close = add_entry(next, entry, textures);
       if (close == nullptr) {
         plainroot_ui_widget_destroy_subtree_v1(next);
+        retire_unused(textures, textures_);
         return false;
       }
       buttons.push_back({close, entry.id});
     }
     if (!add(root_, next)) {
       plainroot_ui_widget_destroy_subtree_v1(next);
+      retire_unused(textures, textures_);
       return false;
     }
   }
@@ -123,6 +183,8 @@ bool NotificationList::update(std::span<const NotificationEntry> entries,
   if (list_ != nullptr) plainroot_ui_widget_destroy_subtree_v1(list_);
   list_ = next;
   buttons_ = std::move(buttons);
+  retire_unused(textures_, textures);
+  textures_ = std::move(textures);
   return plainroot_ui_widget_set_visible_v1(empty_, entries.empty()) == PLAINROOT_UI_RESULT_OK;
 }
 
