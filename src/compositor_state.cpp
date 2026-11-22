@@ -4,6 +4,7 @@
 #include <plainroot/plugins/client.h>
 
 #include <algorithm>
+#include <charconv>
 #include <memory>
 
 namespace plainroot::panel {
@@ -27,11 +28,15 @@ std::string text_field(json_t *object, const char *key, size_t max_bytes) {
   return result;
 }
 
-std::optional<Workspace> read_workspace(json_t *value) {
+std::optional<Workspace> read_workspace(json_t *value,
+                                        const WorkspaceNames &default_names) {
   const auto id = json_integer_value(json_object_get(value, "id"));
   auto name = text_field(value, "name", 256);
   if (id == 0 || id == -1 || name.empty() || name.starts_with("special:"))
     return std::nullopt;
+  if (const auto configured = default_names.find(id);
+      configured != default_names.end() && name == std::to_string(id))
+    name = configured->second;
   return Workspace{id, std::move(name)};
 }
 
@@ -97,9 +102,31 @@ bool shows_active_window(json_t *monitor, json_t *window) {
 
 }  // namespace
 
+WorkspaceNames parse_hyprland_workspace_names(std::string_view rules) {
+  const auto list = decode(rules);
+  WorkspaceNames names;
+  size_t index = 0;
+  json_t *rule = nullptr;
+  json_array_foreach(list.get(), index, rule) {
+    if (!json_is_string(json_object_get(rule, "defaultName"))) continue;
+    const auto selector = text_field(rule, "workspaceString", 256);
+    const auto first = selector.find_first_not_of(' ');
+    if (first == std::string::npos) continue;
+    const auto *end = selector.data() + selector.find_last_not_of(' ') + 1;
+    int64_t id = 0;
+    const auto parsed = std::from_chars(selector.data() + first, end, id);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || id <= 0) continue;
+    auto name = text_field(rule, "defaultName", 256);
+    if (name.find_first_not_of(' ') != std::string::npos)
+      names.insert_or_assign(id, std::move(name));
+  }
+  return names;
+}
+
 std::optional<CompositorState> parse_hyprland_state(
     std::string_view monitors, std::string_view workspaces,
-    std::string_view active_window, std::string_view devices) {
+    std::string_view active_window, std::string_view devices,
+    const WorkspaceNames &default_names) {
   const auto monitor_list = decode(monitors);
   const auto workspace_list = decode(workspaces);
   const auto active = decode(active_window);
@@ -119,7 +146,8 @@ std::optional<CompositorState> parse_hyprland_state(
     const auto special = text_field(json_object_get(value, "specialWorkspace"), "name", 256);
     result.widget_editing |= special.starts_with("special:" PLAINROOT_PLUGINS_EDIT_WORKSPACE_PREFIX);
     auto &output = result.outputs[std::move(name)];
-    output.active_workspace = read_workspace(json_object_get(value, "activeWorkspace"));
+    output.active_workspace = read_workspace(
+        json_object_get(value, "activeWorkspace"), default_names);
     if (shows_active_window(value, active.get()))
       output.active_title = title;
   }
@@ -128,7 +156,7 @@ std::optional<CompositorState> parse_hyprland_state(
     const auto name = text_field(value, "monitor", 127);
     const auto output = result.outputs.find(name);
     if (output == result.outputs.end()) continue;
-    const auto workspace = read_workspace(value);
+    const auto workspace = read_workspace(value, default_names);
     if (workspace) output->second.workspaces.push_back(*workspace);
   }
 

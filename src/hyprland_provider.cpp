@@ -111,8 +111,9 @@ enum SnapshotPart : unsigned {
   workspaces_part = 1U << 1,
   active_window_part = 1U << 2,
   devices_part = 1U << 3,
+  workspace_rules_part = 1U << 4,
   desktop_parts = monitors_part | workspaces_part | active_window_part,
-  all_parts = desktop_parts | devices_part,
+  all_parts = desktop_parts | devices_part | workspace_rules_part,
 };
 
 constexpr auto snapshot_requests = std::to_array<std::string_view>({
@@ -124,6 +125,7 @@ unsigned changed_snapshot_parts(std::string_view event) {
   if (name == "windowtitle" || name == "windowtitlev2")
     return active_window_part;
   if (name == "activelayout") return devices_part;
+  if (name == "configreloaded") return all_parts;
   if (name == "activewindow" || name == "activewindowv2")
     return monitors_part | active_window_part;
   constexpr auto desktop_events = std::to_array<std::string_view>({
@@ -134,12 +136,11 @@ unsigned changed_snapshot_parts(std::string_view event) {
   });
   if (std::ranges::find(desktop_events, name) != desktop_events.end())
     return desktop_parts;
-  constexpr auto full_snapshot_events = std::to_array<std::string_view>({
+  constexpr auto monitor_events = std::to_array<std::string_view>({
       "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2",
-      "configreloaded",
   });
-  return std::ranges::find(full_snapshot_events, name) != full_snapshot_events.end()
-      ? static_cast<unsigned>(all_parts) : 0U;
+  return std::ranges::find(monitor_events, name) != monitor_events.end()
+      ? desktop_parts | devices_part : 0U;
 }
 
 bool consume_events(int fd, std::string &unread, unsigned &changed_parts) {
@@ -309,6 +310,7 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
       // Recheck seat capabilities if the compositor omits device-removal events.
       auto check_devices_at = refresh_at + 15s;
       std::array<std::string, snapshot_requests.size()> snapshots;
+      WorkspaceNames default_names;
       std::string unread;
       while (!stop.stop_requested()) {
         const auto now = Clock::now();
@@ -325,8 +327,11 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
             valid = !snapshots[index].empty() && !stop.stop_requested();
           }
           if (!valid) break;
+          if ((refresh & workspace_rules_part) != 0)
+            default_names = parse_hyprland_workspace_names(request(control, "j/workspacerules"));
           if ((refresh & devices_part) != 0) check_devices_at = Clock::now() + 15s;
-          auto next = parse_hyprland_state(snapshots[0], snapshots[1], snapshots[2], snapshots[3]);
+          auto next = parse_hyprland_state(snapshots[0], snapshots[1], snapshots[2],
+                                           snapshots[3], default_names);
           if (!next) break;
           emit(std::move(*next));
           refresh = 0;

@@ -38,9 +38,13 @@ struct CompositorState {
   bool operator==(const CompositorState &) const = default;
 };
 
+using WorkspaceNames = std::map<int64_t, std::string>;
+
+WorkspaceNames parse_hyprland_workspace_names(std::string_view rules);
 std::optional<CompositorState> parse_hyprland_state(
     std::string_view monitors, std::string_view workspaces,
-    std::string_view active_window, std::string_view devices);
+    std::string_view active_window, std::string_view devices,
+    const WorkspaceNames &default_names = {});
 
 }  // namespace plainroot::panel
 

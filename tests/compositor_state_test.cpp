@@ -1,5 +1,7 @@
 #include "compositor_state.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <string_view>
 
@@ -32,6 +34,7 @@ constexpr std::string_view devices = R"json({"keyboards": [
 
 int main() {
   using plainroot::panel::parse_hyprland_state;
+  using plainroot::panel::parse_hyprland_workspace_names;
   using plainroot::panel::Workspace;
   const auto state = parse_hyprland_state(monitors, workspaces, active, devices);
   if (!require(state && state->outputs.size() == 2,
@@ -39,17 +42,41 @@ int main() {
     return 1;
   const auto &internal = state->outputs.at("eDP-1");
   const auto &external = state->outputs.at("DP-2");
+  const std::array expected_internal{Workspace{1, "1"}, Workspace{2, "2"}, Workspace{10, "10"}};
+  const std::array expected_external{Workspace{4, "4"}, Workspace{-1337, "Coding"}};
   if (!require(state->focused_output == "eDP-1" &&
                    internal.active_title == "Report ملف.md" &&
                    external.active_title.empty(),
                "identify the focused output for the title and keyboard entry") ||
-      !require(internal.workspaces == std::vector<Workspace>{{1, "1"}, {2, "2"}, {10, "10"}},
+      !require(std::ranges::equal(internal.workspaces, expected_internal),
                "insert the current workspace and sort normal workspaces") ||
-      !require(external.workspaces == std::vector<Workspace>{{4, "4"}, {-1337, "Coding"}},
+      !require(std::ranges::equal(external.workspaces, expected_external),
                "identify named workspaces on their own output") ||
       !require(state->keyboard_layout.short_name == "ARA" &&
                    state->keyboard_layout.full_name == "Arabic",
                "format the main keyboard's active layout"))
+    return 1;
+
+  const auto names = parse_hyprland_workspace_names(R"([
+    {"workspaceString":"1","defaultName":"Web"},
+    {"workspaceString":" 2 ","defaultName":"أعمال"},
+    {"workspaceString":"4","defaultName":"   "},
+    {"workspaceString":"7","defaultName":"Hidden"},
+    {"workspaceString":"10","defaultName":"Files"},
+    {"workspaceString":"name:Coding","defaultName":"Other"}
+  ])");
+  const auto named = parse_hyprland_state(monitors, workspaces, active, devices, names);
+  const auto renamed = parse_hyprland_state(monitors,
+      R"([{"id":10,"monitor":"eDP-1","name":"My files"}])", active, devices, names);
+  const std::array expected_named{Workspace{1, "Web"}, Workspace{2, "أعمال"}, Workspace{10, "Files"}};
+  if (!require(named && named->outputs.at("eDP-1").active_workspace == Workspace{2, "أعمال"} &&
+                   std::ranges::equal(named->outputs.at("eDP-1").workspaces, expected_named) &&
+                   named->outputs.at("DP-2").workspaces == external.workspaces,
+               "apply default names to numbered workspaces without altering the workspace list") ||
+      !require(renamed && renamed->outputs.at("eDP-1").workspaces.back().name == "My files",
+               "preserve an explicit workspace name from the compositor") ||
+      !require(parse_hyprland_workspace_names("unknown request").empty(),
+               "ignore workspace rules when the compositor does not provide them"))
     return 1;
 
   const auto editing = parse_hyprland_state(

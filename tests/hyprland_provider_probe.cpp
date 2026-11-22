@@ -26,7 +26,9 @@ void changed(void *data, plainroot::panel::CompositorState state) {
   const auto &values = output->second;
   const auto active = values.active_workspace ? values.active_workspace->id : 0;
   std::cout << active << '\t' << values.active_title << '\t'
-            << state.keyboard_layout.short_name << '\n' << std::flush;
+            << state.keyboard_layout.short_name << '\t'
+            << (values.active_workspace ? values.active_workspace->name : "")
+            << '\n' << std::flush;
   if (probe.activation == 0 || probe.sent_activation) return;
   for (const auto &workspace : values.workspaces) {
     if (workspace.id != probe.activation) continue;

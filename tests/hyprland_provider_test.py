@@ -17,6 +17,7 @@ class Compositor:
         self.control = self.listen(".socket.sock")
         self.events = self.listen(".socket2.sock")
         self.workspace = 1
+        self.default_names = {1: "Web", 2: "Work"}
         self.title = "Initial title"
         self.layout = "English (US)"
         self.layout_index = 0
@@ -48,6 +49,9 @@ class Compositor:
         if request == "j/workspaces":
             return [{"id": item, "name": str(item), "monitor": "test-output"}
                     for item in (1, 2)]
+        if request == "j/workspacerules":
+            return [{"workspaceString": str(item), "defaultName": name}
+                    for item, name in self.default_names.items()]
         if request == "j/activewindow":
             return {"monitor": 1, "title": self.title}
         if request == "j/devices":
@@ -116,28 +120,35 @@ def main():
         reader = threading.Thread(target=collect, daemon=True)
         reader.start()
         try:
-            expect(messages, "1\tInitial title\tUS")
+            expect(messages, "1\tInitial title\tUS\tWeb")
             expect(compositor.activated, '/dispatch hl.dsp.focus({workspace="\\050"})')
-            expect(messages, "2\tInitial title\tUS")
+            expect(messages, "2\tInitial title\tUS\tWork")
             while not compositor.snapshots.empty():
                 compositor.snapshots.get_nowait()
             compositor.title = "Edited title"
             compositor.send("windowti", "tlev2>>123,Edited title\n")
-            expect(messages, "2\tEdited title\tUS")
+            expect(messages, "2\tEdited title\tUS\tWork")
             expect(compositor.snapshots, "j/activewindow")
             assert compositor.snapshots.empty(), "title changes should fetch only the active window"
             compositor.layout = "Arabic"
             compositor.layout_index = 1
             compositor.send("activelayout>>main,Arabic\n")
-            expect(messages, "2\tEdited title\tARA")
+            expect(messages, "2\tEdited title\tARA\tWork")
             expect(compositor.snapshots, "j/devices")
             assert compositor.snapshots.empty(), "layout changes should fetch only input devices"
+
+            compositor.default_names = {2: "أعمال"}
+            compositor.send("configreloaded>>\n")
+            expect(messages, "2\tEdited title\tARA\tأعمال")
+            compositor.default_names = {}
+            compositor.send("configreloaded>>\n")
+            expect(messages, "2\tEdited title\tARA\t2")
 
             compositor.stop()
             compositor = None
             expect(messages, "unavailable")
             compositor = Compositor(path)
-            expect(messages, "1\tInitial title\tUS")
+            expect(messages, "1\tInitial title\tUS\tWeb")
         finally:
             process.terminate()
             process.wait(timeout=3)
