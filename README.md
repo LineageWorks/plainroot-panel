@@ -101,6 +101,25 @@ The staged runner loads .stage/etc/plainroot/panels.lua automatically:
 The compositor must provide the wlr-layer-shell protocol. The panel reports
 an error and exits when that capability is unavailable.
 
+## Performance benchmarks
+
+Measure a running panel by PID from the workspace root:
+
+    python3 -B plainroot-panel/tests/panel_performance_live.py --pid PANEL_PID
+
+For a repeatable two-output title workload in a private Hyprland session:
+
+    PLAINROOT_DEBUG_SKIP_WALLPAPERD=1 PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 \
+      ./scripts/debug-session.sh --tablet-size 1366x768 --orientation landscape -- \
+      python3 -B plainroot-panel/tests/panel_performance_live.py \
+      --build build/plainroot-panel --outputs 2 --workload title
+
+Use `--workload idle` for an idle run and `--binary PATH` to compare another
+build in the same session. The runner reports one JSON record per sample
+with CPU normalized to one core, per-thread CPU and context switches, and
+RSS and PSS in KiB. A separate `--runs 1 --profile PATH` run records Toolkit
+layout and rendering diagnostics and counts frames submitted during the sample.
+
 ## Keyboard access
 
 Bind `plainroot-panel --focus` to a compositor shortcut. It requests focus
