@@ -14,6 +14,7 @@ struct BusSource {
   sd_bus *bus;
   gpointer fd_tag;
   uint64_t deadline;
+  unsigned registered_events;
 };
 
 gboolean prepare(GSource *source, gint *timeout) {
@@ -26,7 +27,11 @@ gboolean prepare(GSource *source, gint *timeout) {
   if ((events & POLLIN) != 0) flags |= G_IO_IN;
   if ((events & POLLOUT) != 0) flags |= G_IO_OUT;
   if ((events & POLLPRI) != 0) flags |= G_IO_PRI;
-  g_source_modify_unix_fd(source, watch.fd_tag, static_cast<GIOCondition>(flags));
+  if (flags != watch.registered_events) {
+    // GLib signals its wake descriptor whenever the poll registration changes.
+    g_source_modify_unix_fd(source, watch.fd_tag, static_cast<GIOCondition>(flags));
+    watch.registered_events = flags;
+  }
   if (watch.deadline == UINT64_MAX) return FALSE;
 
   const auto now = static_cast<uint64_t>(g_get_monotonic_time());
@@ -72,6 +77,7 @@ bool DbusConnection::open(Bus bus, Disconnected disconnected, void *data) {
   auto &watch = *reinterpret_cast<BusSource *>(source_);
   watch.bus = bus_;
   watch.deadline = UINT64_MAX;
+  watch.registered_events = G_IO_IN;
   watch.fd_tag = g_source_add_unix_fd(source_, fd, G_IO_IN);
   g_source_set_callback(source_, [](gpointer data) -> gboolean {
     auto &connection = *static_cast<DbusConnection *>(data);

@@ -184,6 +184,15 @@ executable(
   dependencies: [systemd_dep],
 )
 dbus_run_session = find_program('dbus-run-session')
+dbus_connection_test = executable(
+  'plainroot-panel-dbus-connection-test',
+  ['tests/dbus_connection_test.cpp', 'src/dbus_connection.cpp'],
+  dependencies: [glib_dep, systemd_dep],
+  include_directories: include_directories('src'),
+)
+test('Panel idle D-Bus connection', dbus_run_session,
+     args: ['--', dbus_connection_test], timeout: 10)
+
 test('Panel UPower service lifecycle', dbus_run_session,
      args: ['--', python.full_path(), files('tests/upower_provider_test.py'),
             upower_probe, upower_fixture])
