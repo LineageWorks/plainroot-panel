@@ -291,7 +291,7 @@ msgid "Sound visualizer"
 msgstr "Audio-Visualisierung"
 
 #: src/status_bar_view.cpp:93 src/status_bar_view.cpp:146
-msgid "Exit edit mode"
+msgid "Exit Edit"
 msgstr "Bearbeitungsmodus verlassen"
 
 #: src/status_bar_view.cpp:146

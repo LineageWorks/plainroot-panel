@@ -291,7 +291,7 @@ msgid "Sound visualizer"
 msgstr "عارض الصوت"
 
 #: src/status_bar_view.cpp:93 src/status_bar_view.cpp:146
-msgid "Exit edit mode"
+msgid "Exit Edit"
 msgstr "الخروج من وضع التحرير"
 
 #: src/status_bar_view.cpp:146

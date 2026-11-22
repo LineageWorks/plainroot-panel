@@ -90,7 +90,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   auto *start_controls = group();
   workspaces = group();
   edit_actions = group();
-  const std::string_view exit_label = _("Exit edit mode");
+  const std::string_view exit_label = _("Exit Edit");
   exit_button_ = plainroot_ui_button_create_v1(
       context, exit_label.data(), exit_label.size(), 0, exit_edit_mode, data);
   tray = group();
@@ -143,7 +143,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
 
 bool StatusBarView::set_widget_editing(bool editing, uint32_t width) {
   if (editing) {
-    const std::string_view label = width < 600 ? _("Exit") : _("Exit edit mode");
+    const std::string_view label = width < 600 ? _("Exit") : _("Exit Edit");
     if (plainroot_ui_widget_set_text_v1(exit_button_, label.data(), label.size()) !=
         PLAINROOT_UI_RESULT_OK)
       return false;

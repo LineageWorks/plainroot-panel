@@ -321,7 +321,7 @@ msgid "Sound visualizer"
 msgstr ""
 
 #: src/status_bar_view.cpp:93 src/status_bar_view.cpp:146
-msgid "Exit edit mode"
+msgid "Exit Edit"
 msgstr ""
 
 #: src/status_bar_view.cpp:146

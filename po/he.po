@@ -291,7 +291,7 @@ msgid "Sound visualizer"
 msgstr "מציג גלי קול"
 
 #: src/status_bar_view.cpp:93 src/status_bar_view.cpp:146
-msgid "Exit edit mode"
+msgid "Exit Edit"
 msgstr "יציאה ממצב עריכה"
 
 #: src/status_bar_view.cpp:146
