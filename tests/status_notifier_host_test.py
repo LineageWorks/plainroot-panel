@@ -48,13 +48,21 @@ def main():
 
         command(item, "blue")
         assert next_line(host) == "Fixture 32x16 27 81 227 192 normal"
+        command(item, "large")
+        assert next_line(host) == "Fixture 128x64 27 81 227 192 normal"
+        command(item, "small")
+        assert next_line(host) == "Fixture 32x16 27 81 227 192 normal"
         command(item, "passive")
         assert next_line(host) == "empty"
         command(item, "active")
         assert next_line(host) == "Fixture 32x16 27 81 227 192 normal"
+        item.stdin.write(b"reads\n")
+        full_reads = next_line(item)
         command(item, "menu")
         assert next_line(host) == "Fixture 32x16 27 81 227 192 menu"
         assert next_line(item) == "ContextMenu 345 -20"
+        item.stdin.write(b"reads\n")
+        assert next_line(item) == full_reads, "a property delta must not fetch the entire item"
 
         watcher.terminate()
         watcher.wait(timeout=3)

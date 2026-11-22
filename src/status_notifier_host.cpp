@@ -1,5 +1,7 @@
 #include "status_notifier_host.hpp"
 
+#include "tray_icon_lookup.hpp"
+
 #include <unistd.h>
 
 #include <algorithm>
@@ -28,7 +30,7 @@ bool read_property(sd_bus_message *message, const char *signature, Value *value)
          sd_bus_message_exit_container(message) >= 0;
 }
 
-bool read_icon(sd_bus_message *message, TrayIcon &icon) {
+bool read_icon(sd_bus_message *message, std::shared_ptr<const TrayIcon> &icon) {
   constexpr auto signature = "a(iiay)";
   if (sd_bus_message_verify_type(message, 'v', signature) <= 0)
     return sd_bus_message_skip(message, "v") > 0;
@@ -37,6 +39,9 @@ bool read_icon(sd_bus_message *message, TrayIcon &icon) {
     return false;
 
   int score = std::numeric_limits<int>::max();
+  uint32_t best_width = 0;
+  uint32_t best_height = 0;
+  const uint8_t *best_pixels = nullptr;
   int entry;
   while ((entry = sd_bus_message_enter_container(message, 'r', "iiay")) > 0) {
     int32_t width, height;
@@ -54,36 +59,34 @@ bool read_icon(sd_bus_message *message, TrayIcon &icon) {
     const int candidate = size >= 32 ? size - 32 : 2 * (32 - size);
     if (candidate >= score) continue;
     score = candidate;
-    icon.width = width;
-    icon.height = height;
-    icon.rgba.resize(length);
-    const auto *argb = static_cast<const uint8_t *>(bytes);
-    for (size_t offset = 0; offset < length; offset += 4) {
-      icon.rgba[offset] = argb[offset + 1];
-      icon.rgba[offset + 1] = argb[offset + 2];
-      icon.rgba[offset + 2] = argb[offset + 3];
-      icon.rgba[offset + 3] = argb[offset];
-    }
+    best_width = width;
+    best_height = height;
+    best_pixels = static_cast<const uint8_t *>(bytes);
   }
-  return entry == 0 && sd_bus_message_exit_container(message) >= 0 &&
-         sd_bus_message_exit_container(message) >= 0;
+  if (entry != 0 || sd_bus_message_exit_container(message) < 0 ||
+      sd_bus_message_exit_container(message) < 0)
+    return false;
+  if (best_pixels == nullptr) icon.reset();
+  else {
+    auto next = copy_tray_pixels(best_width, best_height, best_pixels,
+                                 size_t(best_width) * 4, TrayPixelFormat::argb);
+    if (!icon || *icon != next) icon = std::make_shared<TrayIcon>(std::move(next));
+  }
+  return true;
 }
 
 struct ItemProperties {
   TrayItem view;
-  TrayIcon normal;
-  TrayIcon attention;
+  std::shared_ptr<const TrayIcon> normal;
+  std::shared_ptr<const TrayIcon> attention;
   std::string attention_name;
   std::string status;
   std::string id;
 };
 
-bool read_item(sd_bus_message *message, ItemProperties &item) {
-  if (sd_bus_message_is_method_error(message, nullptr) != 0 ||
-      sd_bus_message_enter_container(message, 'a', "{sv}") <= 0)
-    return false;
+bool read_item_properties(sd_bus_message *message, ItemProperties &item, bool &recognized) {
+  if (sd_bus_message_enter_container(message, 'a', "{sv}") <= 0) return false;
   int entry;
-  bool recognized = false;
   while ((entry = sd_bus_message_enter_container(message, 'e', "sv")) > 0) {
     const char *property = nullptr;
     if (sd_bus_message_read(message, "s", &property) <= 0) return false;
@@ -101,8 +104,8 @@ bool read_item(sd_bus_message *message, ItemProperties &item) {
     if (text != nullptr) {
       const char *value = nullptr;
       valid = read_property(message, key == "Menu" ? "o" : "s", &value);
-      if (value != nullptr && std::string_view(value).size() <= 4096)
-        *text = value;
+      if (value != nullptr)
+        *text = std::string_view(value).size() <= 4096 ? value : "";
       recognized = true;
     } else if (key == "IconPixmap" || key == "AttentionIconPixmap") {
       valid = read_icon(message, key == "IconPixmap" ? item.normal : item.attention);
@@ -117,7 +120,7 @@ bool read_item(sd_bus_message *message, ItemProperties &item) {
     }
     if (!valid || sd_bus_message_exit_container(message) < 0) return false;
   }
-  return entry == 0 && sd_bus_message_exit_container(message) >= 0 && recognized;
+  return entry == 0 && sd_bus_message_exit_container(message) >= 0;
 }
 
 template<class Instance, void (Instance::*Handler)(sd_bus_message *)>
@@ -154,12 +157,45 @@ struct StatusNotifierHost::Item {
     const auto *signal_interface = sd_bus_message_get_interface(message);
     if (member == nullptr || signal_interface == nullptr) return;
     const std::string_view name(member);
-    if ((std::string_view(signal_interface) == interface &&
-         (name == "NewIcon" || name == "NewTitle" || name == "NewStatus" ||
-          name == "NewAttentionIcon" || name == "NewMenu")) ||
-        (std::string_view(signal_interface) == kProperties &&
-         name == "PropertiesChanged"))
+    if (std::string_view(signal_interface) == kProperties && name == "PropertiesChanged") {
+      properties_changed(message);
+      return;
+    }
+    if (std::string_view(signal_interface) != interface) return;
+    if (name == "NewStatus" && ready && request == nullptr) {
+      const char *status = nullptr;
+      if (sd_bus_message_read(message, "s", &status) > 0 && std::string_view(status).size() <= 4096) {
+        properties.status = status;
+        publish_properties(message);
+        return;
+      }
+    }
+    if (name == "NewIcon" || name == "NewTitle" || name == "NewStatus" ||
+        name == "NewAttentionIcon" || name == "NewMenu")
       refresh();
+  }
+
+  void properties_changed(sd_bus_message *message) {
+    const char *changed_interface = nullptr;
+    if (sd_bus_message_read(message, "s", &changed_interface) <= 0 ||
+        std::string_view(changed_interface) != interface)
+      return;
+    if (!ready || request != nullptr) {
+      refresh();
+      return;
+    }
+    auto next = properties;
+    bool recognized = false;
+    if (!read_item_properties(message, next, recognized) ||
+        sd_bus_message_enter_container(message, 'a', "s") <= 0 ||
+        sd_bus_message_at_end(message, 0) <= 0) {
+      refresh();
+      return;
+    }
+    if (recognized) {
+      properties = std::move(next);
+      publish_properties(message);
+    }
   }
 
   void refresh() {
@@ -179,8 +215,10 @@ struct StatusNotifierHost::Item {
 
   void received(sd_bus_message *message) {
     request = sd_bus_slot_unref(request);
-    ItemProperties properties;
-    if (!read_item(message, properties)) {
+    ItemProperties next;
+    bool recognized = false;
+    if (sd_bus_message_is_method_error(message, nullptr) != 0 ||
+        !read_item_properties(message, next, recognized) || !recognized) {
       if (!ready && !tried_alternate) {
         tried_alternate = true;
         interface = std::string_view(interface) == host.watchers_[0].item_interface
@@ -191,27 +229,32 @@ struct StatusNotifierHost::Item {
       }
       return;
     }
-    auto &next = properties.view;
+    if (properties.normal && next.normal && *properties.normal == *next.normal)
+      next.normal = properties.normal;
+    if (properties.attention && next.attention && *properties.attention == *next.attention)
+      next.attention = properties.attention;
+    properties = std::move(next);
+    if (dirty) refresh();
+    publish_properties(message);
+  }
+
+  void publish_properties(sd_bus_message *message) {
+    auto next = properties.view;
     next.address = address;
-    if (next.title.empty()) next.title = std::move(properties.id);
-    auto *icon = &properties.normal;
+    if (next.title.empty()) next.title = properties.id;
+    next.icon = properties.normal;
     if (properties.status == "NeedsAttention") {
-      if (!properties.attention.rgba.empty()) icon = &properties.attention;
+      if (properties.attention) next.icon = properties.attention;
       if (!properties.attention_name.empty()) {
-        next.icon_name = std::move(properties.attention_name);
-        if (properties.attention.rgba.empty()) icon = nullptr;
+        next.icon_name = properties.attention_name;
+        next.icon = properties.attention;
       }
-    }
-    if (icon != nullptr && !icon->rgba.empty()) {
-      next.icon = view.icon && *view.icon == *icon
-          ? view.icon : std::make_shared<TrayIcon>(std::move(*icon));
     }
     view = std::move(next);
     if (const char *sender = sd_bus_message_get_sender(message); sender != nullptr)
       owner = sender;
     ready = true;
     passive = properties.status == "Passive";
-    if (dirty) refresh();
     host.publish();
   }
 
@@ -221,6 +264,7 @@ struct StatusNotifierHost::Item {
   std::string address;
   std::string owner;
   const char *interface;
+  ItemProperties properties;
   TrayItem view;
   sd_bus_slot *match = nullptr;
   sd_bus_slot *request = nullptr;

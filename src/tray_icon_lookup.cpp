@@ -126,6 +126,32 @@ fs::path find_icon(const TrayItem &item) {
 
 }  // namespace
 
+TrayIcon copy_tray_pixels(uint32_t width, uint32_t height, const uint8_t *pixels,
+                          size_t stride, TrayPixelFormat format) {
+  // Tray glyphs are shown at 20 logical pixels. Keep headroom for high-DPI outputs.
+  constexpr uint32_t max_extent = 128;
+  const auto extent = std::max({width, height, max_extent});
+  TrayIcon icon{std::max(1U, width * max_extent / extent),
+                std::max(1U, height * max_extent / extent), {}};
+  icon.rgba.resize(size_t(icon.width) * icon.height * 4);
+  for (uint32_t y = 0; y < icon.height; ++y) {
+    const auto source_y = (2 * y + 1) * height / (2 * icon.height);
+    const auto *row = pixels + source_y * stride;
+    for (uint32_t x = 0; x < icon.width; ++x) {
+      const auto source_x = (2 * x + 1) * width / (2 * icon.width);
+      const auto *source = row + source_x * 4;
+      auto *destination = icon.rgba.data() + (size_t(y) * icon.width + x) * 4;
+      if (format == TrayPixelFormat::argb) {
+        std::copy_n(source + 1, 3, destination);
+        destination[3] = source[0];
+      } else {
+        std::copy_n(source, 4, destination);
+      }
+    }
+  }
+  return icon;
+}
+
 std::shared_ptr<const TrayIcon> load_tray_icon(const TrayItem &item) {
   if (item.icon || item.icon_name.empty()) return item.icon;
   const auto path = find_icon(item);
@@ -142,15 +168,8 @@ std::shared_ptr<const TrayIcon> load_tray_icon(const TrayItem &item) {
   if (plainroot_image_get_data_v1(image.get(), &data) != PLAINROOT_IMAGE_RESULT_OK ||
       data.width == 0 || data.height == 0 || data.width > 512 || data.height > 512)
     return {};
-  auto icon = std::make_shared<TrayIcon>();
-  icon->width = data.width;
-  icon->height = data.height;
-  const size_t stride = size_t(data.width) * 4;
-  icon->rgba.resize(stride * data.height);
-  for (size_t row = 0; row < data.height; ++row)
-    std::copy_n(data.rgba + row * data.row_stride, stride,
-                icon->rgba.data() + row * stride);
-  return icon;
+  return std::make_shared<TrayIcon>(copy_tray_pixels(
+      data.width, data.height, data.rgba, data.row_stride, TrayPixelFormat::rgba));
 }
 
 }  // namespace plainroot::panel

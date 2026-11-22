@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 
@@ -22,15 +23,20 @@ struct Item {
   std::string icon_name;
   std::array<unsigned char, 4> argb{255, 241, 36, 67};
   bool menu_only = false;
+  bool large_pixmap = false;
+  unsigned title_reads = 0;
   bool native_menu = false;
   bool alternate_label = false;
 };
 
 int get_property(sd_bus *, const char *, const char *, const char *property,
                  sd_bus_message *reply, void *data, sd_bus_error *) {
-  const auto &item = *static_cast<Item *>(data);
+  auto &item = *static_cast<Item *>(data);
   const std::string_view name(property);
-  if (name == "Title") return sd_bus_message_append(reply, "s", "Fixture");
+  if (name == "Title") {
+    ++item.title_reads;
+    return sd_bus_message_append(reply, "s", "Fixture");
+  }
   if (name == "Status") return sd_bus_message_append(reply, "s", item.status.c_str());
   if (name == "ItemIsMenu") return sd_bus_message_append(reply, "b", item.menu_only);
   if (name == "Menu")
@@ -47,11 +53,13 @@ int get_property(sd_bus *, const char *, const char *, const char *property,
         (result = sd_bus_message_append_array(reply, 'y', item.argb.data(), 4)) < 0 ||
         (result = sd_bus_message_close_container(reply)) < 0)
       return result;
-    std::array<unsigned char, 32 * 16 * 4> pixels;
+    const int width = item.large_pixmap ? 512 : 32;
+    const int height = width / 2;
+    std::vector<unsigned char> pixels(size_t(width) * height * 4);
     for (size_t offset = 0; offset < pixels.size(); offset += 4)
       std::copy(item.argb.begin(), item.argb.end(), pixels.begin() + offset);
     if ((result = sd_bus_message_open_container(reply, 'r', "iiay")) < 0 ||
-        (result = sd_bus_message_append(reply, "ii", 32, 16)) < 0 ||
+        (result = sd_bus_message_append(reply, "ii", width, height)) < 0 ||
         (result = sd_bus_message_append_array(reply, 'y', pixels.data(), pixels.size())) < 0 ||
         (result = sd_bus_message_close_container(reply)) < 0)
       return result;
@@ -199,8 +207,15 @@ int main(int argc, char **argv) {
 
     std::string command;
     if (!std::getline(std::cin, command)) break;
+    if (command == "reads") {
+      std::cout << item.title_reads << std::endl;
+      continue;
+    }
     if (command == "blue") {
       item.argb = {192, 27, 81, 227};
+      sd_bus_emit_signal(bus, kPath, item.interface, "NewIcon", "");
+    } else if (command == "large" || command == "small") {
+      item.large_pixmap = command == "large";
       sd_bus_emit_signal(bus, kPath, item.interface, "NewIcon", "");
     } else if (command == "passive" || command == "active") {
       item.status = command == "passive" ? "Passive" : "Active";
