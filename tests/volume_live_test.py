@@ -96,12 +96,15 @@ set-default-source panel_input_a
             background = image.getpixel((image.width // 2, 60))
             wait_for(lambda: screenshot(output).getpixel((image.width // 2, 5)) != background,
                      "the first bar frame did not render")
+            def start_mixer():
+                with (root / "pulse.log").open("a") as log:
+                    return subprocess.Popen([
+                        "pulseaudio", "-n", "--daemonize=no", "--use-pid-file=no",
+                        "--exit-idle-time=-1", "--file", config,
+                    ], env=env, stderr=log)
+
             unavailable = end_region()
-            with (root / "pulse.log").open("w") as log:
-                server = subprocess.Popen([
-                    "pulseaudio", "-n", "--daemonize=no", "--use-pid-file=no",
-                    "--exit-idle-time=-1", "--file", config,
-                ], env=env, stderr=log)
+            server = start_mixer()
             wait_for(socket.is_socket, "the private mixer did not start")
             configure_levels()
             wait_for(lambda: end_region() != unavailable, "the audio indicator did not appear")
@@ -157,10 +160,13 @@ set-default-source panel_input_a
             server.terminate()
             server.wait(timeout=5)
             wait_for(lambda: end_region() == unavailable, "the icon remained without audio")
+            server = start_mixer()
+            wait_for(socket.is_socket, "the private mixer did not restart")
+            wait_for(lambda: end_region() != unavailable, "the audio indicator did not recover")
             assert panel.poll() is None
             print(f"{locale} {image.width}×{image.height}: output and input volume, independent "
                   "mute with disabled sliders, default-device changes, zero volume, "
-                  "and mixer disconnect passed.")
+                  "and mixer restart passed.")
         except Exception:
             print(f"Panel exit status {panel.poll()}", file=sys.stderr)
             log_path = root / "pulse.log"

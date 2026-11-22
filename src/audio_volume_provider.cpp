@@ -68,6 +68,7 @@ void AudioVolumeProvider::state_changed() {
   if (state == PA_CONTEXT_FAILED || state == PA_CONTEXT_TERMINATED) {
     reconnect();
   } else if (state == PA_CONTEXT_READY) {
+    reconnect_delay_seconds_ = 2;
     pa_context_set_subscribe_callback(context_, [](pa_context *,
         pa_subscription_event_type_t event, uint32_t index, void *data) {
       static_cast<AudioVolumeProvider *>(data)->on_subscription(event, index);
@@ -102,13 +103,14 @@ void AudioVolumeProvider::reconnect() {
   pending_volumes_ = {};
   resync_controls_ = false;
   publish({});
-  reconnect_source_ = g_timeout_add_seconds(2, [](void *data) -> gboolean {
+  reconnect_source_ = g_timeout_add_seconds(reconnect_delay_seconds_, [](void *data) -> gboolean {
     auto &provider = *static_cast<AudioVolumeProvider *>(data);
     provider.reconnect_source_ = 0;
     provider.disconnect();
     provider.connect();
     return G_SOURCE_REMOVE;
   }, this);
+  reconnect_delay_seconds_ = std::min(8U, reconnect_delay_seconds_ * 2);
 }
 
 template <typename Info, AudioDevice device>

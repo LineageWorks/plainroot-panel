@@ -50,6 +50,7 @@ class AudioVolumeProvider final {
   pa_glib_mainloop *loop_ = nullptr;
   pa_context *context_ = nullptr;
   unsigned reconnect_source_ = 0;
+  unsigned reconnect_delay_seconds_ = 2;
   unsigned outstanding_queries_ = 0;
   unsigned outstanding_writes_ = 0;
   unsigned refresh_pending_ = 0;
