@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
   const xkb_rule_names names{nullptr, nullptr, "us", nullptr, nullptr};
   auto *map = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
   const auto shift_index = xkb_keymap_mod_get_index(map, XKB_MOD_NAME_SHIFT);
+  const auto control_index = xkb_keymap_mod_get_index(map, XKB_MOD_NAME_CTRL);
   char *text = xkb_keymap_get_as_string(map, XKB_KEYMAP_FORMAT_TEXT_V1);
   const uint32_t bytes = std::strlen(text) + 1;
   const int fd = memfd_create("plainroot-virtual-keymap", MFD_CLOEXEC);
@@ -98,20 +99,23 @@ int main(int argc, char **argv) {
         : key == "left" ? KEY_LEFT : key == "right" ? KEY_RIGHT
         : key == "enter" ? KEY_ENTER : key == "escape" ? KEY_ESC
         : key == "tab" || key == "shift-tab" ? KEY_TAB
-        : key == "f8" ? KEY_F8 : key == "home" ? KEY_HOME
+        : key == "f8" ? KEY_F8 : key == "f2" ? KEY_F2 : key == "home" ? KEY_HOME
         : key == "end" ? KEY_END : key == "delete" ? KEY_DELETE
-        : key == "shift-f10" ? KEY_F10 : 0;
+        : key == "shift-f10" ? KEY_F10 : key == "ctrl-a" ? KEY_A
+        : key == "0" ? KEY_0
+        : key.size() == 1 && key[0] >= '1' && key[0] <= '9' ? KEY_1 + key[0] - '1' : 0;
     if (code == 0) return 2;
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
-    const bool shifted = key == "shift-tab" || key == "shift-f10";
-    if (shifted) {
-      if (shift_index >= 32) return 2;
-      wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 1U << shift_index, 0U, 0U, 0U);
+    const bool modified = key == "shift-tab" || key == "shift-f10" || key == "ctrl-a";
+    if (modified) {
+      const auto modifier = key == "ctrl-a" ? control_index : shift_index;
+      if (modifier >= 32) return 2;
+      wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 1U << modifier, 0U, 0U, 0U);
     }
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 1U);
     wl_proxy_marshal_flags(keyboard, 1, nullptr, 1, 0, uint32_t(millis), code, 0U);
-    if (shifted)
+    if (modified)
       wl_proxy_marshal_flags(keyboard, 2, nullptr, 1, 0, 0U, 0U, 0U, 0U);
     if (wl_display_roundtrip(display) < 0) return 1;
   }
