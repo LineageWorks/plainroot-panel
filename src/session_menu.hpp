@@ -28,7 +28,7 @@ class SessionMenu final {
              WidgetSettings::EditorStarted editor_started, void *data, const std::string &output);
   void show(plainroot_toolkit_window *parent);
   void close();
-  void notifications_changed();
+  void notifications_changed(plainroot_toolkit_window *bar);
   void stop_widget_editing() { widget_settings_.stop_editing(); }
   void set_available_height(uint32_t height);
   void reposition_after_layout();
@@ -44,6 +44,7 @@ class SessionMenu final {
   bool build_popup();
   bool add_shortcuts(plainroot_ui_widget *column);
   bool add_tabs(plainroot_ui_widget *column);
+  bool update_notification_badge();
   bool position(plainroot_toolkit_layer_popup_position_v1 &result) const;
   bool reposition();
   void confirm(SessionAction action);
@@ -56,6 +57,8 @@ class SessionMenu final {
   plainroot_ui_context *bar_context_ = nullptr;
   plainroot_ui_context *popup_context_ = nullptr;
   plainroot_ui_widget *button_ = nullptr;
+  plainroot_ui_widget *badge_ = nullptr;
+  size_t badge_count_ = 0;
   plainroot_ui_widget *first_action_ = nullptr;
   plainroot_ui_button_activated_fn open_ = nullptr;
   Activate activate_ = nullptr;

@@ -33,6 +33,10 @@ const char *_(const char *message) {
   return plainroot_i18n_gettext_v1("plainroot-panel", message);
 }
 
+const char *_F(const char *message) {
+  return _(message);
+}
+
 struct ActionText {
   std::string_view label;
   std::string_view question;
@@ -247,13 +251,50 @@ bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *grou
         auto &menu = *static_cast<SessionMenu *>(data);
         menu.open_(menu.data_, button);
       }, this);
+  auto *overlay = plainroot_ui_overlay_create_v1(context, 0);
+  // The shared badge centers on its widget's top-end corner. Inset its
+  // anchor so the count fits inside the panel without affecting the button.
+  auto *inset = plainroot_ui_padding_create_v1(context, 4, 10, 4, 0, 0);
+  auto *anchor = plainroot_ui_alignment_create_v1(
+      context, PLAINROOT_UI_ALIGN_END, PLAINROOT_UI_ALIGN_START, 0);
+  badge_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
   return style_icon(button_, _("System menu"), 36, 0) &&
       plainroot_ui_widget_set_render_callback_v1(button_, [](void *data,
           const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
           plainroot_render_command_list_v2 *commands) {
         const auto &menu = *static_cast<SessionMenu *>(data);
         return draw_icon(menu.bar_context_, std::nullopt, *bounds, commands);
-      }, this) == PLAINROOT_UI_RESULT_OK && add(group, button_);
+      }, this) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_minimum_size_v1(badge_, 1, 1) == PLAINROOT_UI_RESULT_OK &&
+      add(overlay, button_) && add(overlay, inset) && add(inset, anchor) &&
+      add(anchor, badge_) && add(group, overlay) && update_notification_badge();
+}
+
+bool SessionMenu::update_notification_badge() {
+  const auto count = history_.size();
+  if (count == badge_count_) return true;
+  if (count == 0) {
+    if (plainroot_ui_widget_clear_badge_v1(badge_) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_accessible_description_v1(button_, nullptr, 0) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  } else {
+    std::array<char, 24> number{};
+    size_t length = 0;
+    if (plainroot_i18n_format_number_for_tag_v1(nullptr, count, 1, 0, 0, 0,
+            number.data(), number.size(), &length) != PLAINROOT_I18N_RESULT_OK)
+      std::snprintf(number.data(), number.size(), "%zu", count);
+    const std::string_view label = number.data();
+    std::array<char, 128> text{};
+    std::snprintf(text.data(), text.size(), _F("Missed notifications (%s)"), number.data());
+    const std::string_view description = text.data();
+    if (plainroot_ui_widget_set_badge_v1(badge_, PLAINROOT_UI_BADGE_LABEL, label.data(), label.size(),
+            description.data(), description.size()) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_accessible_description_v1(button_, description.data(),
+            description.size()) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
+  badge_count_ = count;
+  return true;
 }
 
 bool SessionMenu::build_popup() {
@@ -412,8 +453,10 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
       first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
 }
 
-void SessionMenu::notifications_changed() {
+void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
   notifications_dirty_ = true;
+  if (badge_count_ != history_.size() && update_notification_badge())
+    plainroot_toolkit_window_request_redraw(bar);
   if (popup_ != nullptr && notification_list_.update(history_)) {
     notifications_dirty_ = false;
     plainroot_toolkit_window_request_redraw(popup_);

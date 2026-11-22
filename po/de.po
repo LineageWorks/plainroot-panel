@@ -171,6 +171,11 @@ msgid "System menu"
 msgstr "Systemmenü"
 
 #: src/session_menu.cpp
+#, c-format
+msgid "Missed notifications (%s)"
+msgstr "Verpasste Benachrichtigungen (%s)"
+
+#: src/session_menu.cpp
 msgid "Restart"
 msgstr "Neu starten"
 

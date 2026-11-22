@@ -623,7 +623,7 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
   if (next == notifications_) return;
   notifications_ = std::move(next);
   for (const auto &[id, surface] : surfaces_)
-    surface->session_menu.notifications_changed();
+    surface->session_menu.notifications_changed(surface->window);
 }
 
 bool PanelSession::update_clock() {

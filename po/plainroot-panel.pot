@@ -248,6 +248,11 @@ msgstr ""
 msgid "System menu"
 msgstr ""
 
+#: src/session_menu.cpp
+#, c-format
+msgid "Missed notifications (%s)"
+msgstr ""
+
 #: src/session_menu.cpp:288
 msgid "Cancel"
 msgstr ""
