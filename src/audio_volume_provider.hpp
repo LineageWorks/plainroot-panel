@@ -7,6 +7,8 @@
 #include <pulse/glib-mainloop.h>
 #include <pulse/volume.h>
 
+#include <optional>
+
 namespace plainroot::panel {
 
 class AudioVolumeProvider final {
@@ -25,13 +27,17 @@ class AudioVolumeProvider final {
     std::string name;
     pa_cvolume volume{};
     AudioLevel level;
+    uint32_t index = PA_INVALID_INDEX;
   };
 
   void connect();
   void disconnect();
   void state_changed();
   void reconnect();
-  void refresh();
+  void on_subscription(pa_subscription_event_type_t event, uint32_t index);
+  void refresh(unsigned changes = 0);
+  void read_endpoint(AudioDevice device);
+  void flush_volumes();
   void complete_query();
   void publish(const AudioLevels &levels);
 
@@ -46,7 +52,13 @@ class AudioVolumeProvider final {
   unsigned reconnect_source_ = 0;
   unsigned outstanding_queries_ = 0;
   unsigned outstanding_writes_ = 0;
-  bool refresh_pending_ = false;
+  unsigned refresh_pending_ = 0;
+  unsigned volume_source_ = 0;
+  struct PendingVolume {
+    std::string name;
+    pa_cvolume volume;
+  };
+  std::array<std::optional<PendingVolume>, 2> pending_volumes_;
   bool resync_controls_ = false;
   std::array<Device, 2> devices_;
   std::array<Device, 2> incoming_;

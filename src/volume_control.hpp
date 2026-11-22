@@ -19,7 +19,7 @@ class VolumeControl final {
              plainroot_ui_button_activated_fn open, void *data);
   void show(plainroot_toolkit_window *parent);
   void close();
-  void update(const AudioLevels &levels);
+  bool update(const AudioLevels &levels);
   void reposition_after_layout();
   const plainroot_ui_widget *anchor() const { return popup_ != nullptr ? button_ : nullptr; }
 

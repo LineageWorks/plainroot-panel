@@ -16,6 +16,12 @@ bool unref(pa_operation *operation) {
   return true;
 }
 
+constexpr unsigned kDefaults = 1U << 2;
+
+unsigned endpoint(AudioDevice device) {
+  return 1U << device;
+}
+
 bool ready(pa_context *context) {
   return context != nullptr && pa_context_get_state(context) == PA_CONTEXT_READY;
 }
@@ -48,6 +54,8 @@ void AudioVolumeProvider::connect() {
 }
 
 void AudioVolumeProvider::disconnect() {
+  if (volume_source_ != 0) g_source_remove(std::exchange(volume_source_, 0));
+  pending_volumes_ = {};
   if (context_ == nullptr) return;
   pa_context_set_state_callback(context_, nullptr, nullptr);
   pa_context_set_subscribe_callback(context_, nullptr, nullptr);
@@ -61,14 +69,26 @@ void AudioVolumeProvider::state_changed() {
     reconnect();
   } else if (state == PA_CONTEXT_READY) {
     pa_context_set_subscribe_callback(context_, [](pa_context *,
-        pa_subscription_event_type_t, uint32_t, void *data) {
-      static_cast<AudioVolumeProvider *>(data)->refresh();
+        pa_subscription_event_type_t event, uint32_t index, void *data) {
+      static_cast<AudioVolumeProvider *>(data)->on_subscription(event, index);
     }, this);
     unref(pa_context_subscribe(context_, static_cast<pa_subscription_mask_t>(
         PA_SUBSCRIPTION_MASK_SERVER | PA_SUBSCRIPTION_MASK_SINK |
         PA_SUBSCRIPTION_MASK_SOURCE), nullptr, nullptr));
-    refresh();
+    refresh(kDefaults);
   }
+}
+
+void AudioVolumeProvider::on_subscription(pa_subscription_event_type_t event, uint32_t index) {
+  const auto facility = event & PA_SUBSCRIPTION_EVENT_FACILITY_MASK;
+  const auto operation = event & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
+  if (facility == PA_SUBSCRIPTION_EVENT_SERVER || operation != PA_SUBSCRIPTION_EVENT_CHANGE) {
+    refresh(kDefaults);
+    return;
+  }
+  const auto device = facility == PA_SUBSCRIPTION_EVENT_SINK ? output_device : input_device;
+  if (devices_[device].index == index || incoming_[device].index == index)
+    refresh(endpoint(device));
 }
 
 void AudioVolumeProvider::reconnect() {
@@ -76,7 +96,10 @@ void AudioVolumeProvider::reconnect() {
   devices_ = {};
   outstanding_queries_ = 0;
   outstanding_writes_ = 0;
-  refresh_pending_ = false;
+  refresh_pending_ = 0;
+  incoming_ = {};
+  if (volume_source_ != 0) g_source_remove(std::exchange(volume_source_, 0));
+  pending_volumes_ = {};
   resync_controls_ = false;
   publish({});
   reconnect_source_ = g_timeout_add_seconds(2, [](void *data) -> gboolean {
@@ -101,6 +124,7 @@ void AudioVolumeProvider::device_reply(pa_context *context, const Info *info,
     return;
   auto &value = provider.incoming_[device];
   value.name = info->name;
+  value.index = info->index;
   value.volume = info->volume;
   value.level = {
     info->description != nullptr ? info->description : info->name,
@@ -110,16 +134,35 @@ void AudioVolumeProvider::device_reply(pa_context *context, const Info *info,
   };
 }
 
-void AudioVolumeProvider::refresh() {
+void AudioVolumeProvider::read_endpoint(AudioDevice device) {
+  const auto index = incoming_[device].index;
+  incoming_[device] = {};
+  if (index == PA_INVALID_INDEX) return;
+  const bool requested = device == output_device
+      ? unref(pa_context_get_sink_info_by_index(context_, index,
+            device_reply<pa_sink_info, output_device>, this))
+      : unref(pa_context_get_source_info_by_index(context_, index,
+            device_reply<pa_source_info, input_device>, this));
+  if (requested) ++outstanding_queries_;
+}
+
+void AudioVolumeProvider::refresh(unsigned changes) {
   if (!ready(context_)) return;
-  if (outstanding_queries_ != 0 || outstanding_writes_ != 0) {
-    refresh_pending_ = true;
+  refresh_pending_ |= changes;
+  if (refresh_pending_ == 0 || outstanding_queries_ != 0 || outstanding_writes_ != 0)
+    return;
+
+  const unsigned requested = std::exchange(refresh_pending_, 0);
+  outstanding_queries_ = 1;
+  if ((requested & kDefaults) == 0) {
+    incoming_ = devices_;
+    for (const auto device : {output_device, input_device})
+      if ((requested & endpoint(device)) != 0) read_endpoint(device);
+    complete_query();
     return;
   }
 
-  refresh_pending_ = false;
   incoming_ = {};
-  outstanding_queries_ = 1;
   if (!unref(pa_context_get_server_info(context_, [](pa_context *context,
       const pa_server_info *info, void *data) {
     if (!ready(context)) return;
@@ -140,12 +183,12 @@ void AudioVolumeProvider::refresh() {
 
 void AudioVolumeProvider::complete_query() {
   if (--outstanding_queries_ != 0) return;
-  // A change during the query may have superseded either default device.
-  if (refresh_pending_ || outstanding_writes_ != 0) {
+  // Keep the latest endpoint indices even if another event superseded the levels.
+  devices_ = std::move(incoming_);
+  if (refresh_pending_ != 0 || outstanding_writes_ != 0) {
     refresh();
     return;
   }
-  devices_ = std::move(incoming_);
   publish({devices_[output_device].level, devices_[input_device].level});
 }
 
@@ -170,13 +213,30 @@ bool AudioVolumeProvider::set_volume(AudioDevice device, double percent) {
   const auto scaled = static_cast<pa_volume_t>(std::lround(
       std::clamp(percent, 0.0, 100.0) * PA_VOLUME_NORM / 100.0));
   pa_cvolume_scale(&volume, scaled);
-  auto request = device == output_device ? pa_context_set_sink_volume_by_name
-                                         : pa_context_set_source_volume_by_name;
-  if (!unref(request(context_, target.name.c_str(), &volume, write_finished, this)))
-    return false;
-  ++outstanding_writes_;
-  resync_controls_ = true;
+  pending_volumes_[device] = PendingVolume{target.name, volume};
+  if (volume_source_ == 0) {
+    volume_source_ = g_timeout_add(16, [](void *data) -> gboolean {
+      auto &provider = *static_cast<AudioVolumeProvider *>(data);
+      provider.volume_source_ = 0;
+      provider.flush_volumes();
+      return G_SOURCE_REMOVE;
+    }, this);
+  }
   return true;
+}
+
+void AudioVolumeProvider::flush_volumes() {
+  for (const auto device : {output_device, input_device}) {
+    const auto pending = std::exchange(pending_volumes_[device], std::nullopt);
+    if (!pending || !ready(context_)) continue;
+    auto request = device == output_device ? pa_context_set_sink_volume_by_name
+                                           : pa_context_set_source_volume_by_name;
+    if (unref(request(context_, pending->name.c_str(), &pending->volume, write_finished, this)))
+      ++outstanding_writes_;
+    refresh_pending_ |= endpoint(device);
+    resync_controls_ = true;
+  }
+  refresh();
 }
 
 bool AudioVolumeProvider::set_mute(AudioDevice device, bool muted) {
@@ -187,6 +247,7 @@ bool AudioVolumeProvider::set_mute(AudioDevice device, bool muted) {
   if (!unref(request(context_, target.name.c_str(), muted, write_finished, this)))
     return false;
   ++outstanding_writes_;
+  refresh_pending_ |= endpoint(device);
   resync_controls_ = true;
   return true;
 }

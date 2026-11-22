@@ -66,8 +66,10 @@ set-default-source panel_input_a
 
             def end_region():
                 image = screenshot(output)
-                start = 50 if locale in ("ar", "he") else image.width - 235
-                return image.crop((start, 0, start + 185, 36)).tobytes()
+                # Keep the clock out of the comparison across minute boundaries.
+                left, right = ((90, 235) if locale in ("ar", "he")
+                               else (image.width - 235, image.width - 90))
+                return image.crop((left, 0, right, 36)).tobytes()
 
             def below_bar():
                 image = screenshot(output)

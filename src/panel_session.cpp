@@ -349,18 +349,27 @@ struct BarSurface {
     const CompositorOutput empty;
     const auto &next = found == snapshot.outputs.end() ? empty : found->second;
     const bool edit_changed = snapshot.widget_editing != widget_editing;
-    if (next == compositor && snapshot.keyboard_layout == keyboard && !edit_changed) return;
-    if (popup.is_open(PanelPopup::Kind::workspace) &&
-        (edit_changed || next.workspaces != compositor.workspaces ||
-         next.active_workspace != compositor.active_workspace))
+    const bool workspaces_changed = next.workspaces != compositor.workspaces ||
+                                    next.active_workspace != compositor.active_workspace;
+    const bool title_changed = next.active_title != compositor.active_title;
+    const bool keyboard_changed = snapshot.keyboard_layout != keyboard;
+    if (!edit_changed && !workspaces_changed && !title_changed && !keyboard_changed) return;
+
+    if ((edit_changed || workspaces_changed) && popup.is_open(PanelPopup::Kind::workspace))
       popup.close();
-    if (next.active_title != compositor.active_title) title_tooltip.close();
+    if (title_changed) title_tooltip.close();
+    const bool visible_keyboard_changed = snapshot.keyboard_layout.short_name != keyboard.short_name;
     compositor = next;
     keyboard = snapshot.keyboard_layout;
     widget_editing = snapshot.widget_editing;
-    if (view.set_compositor_labels(compositor.active_title,
-                                   keyboard.short_name, keyboard.full_name) &&
-        update_workspaces()) {
+    bool redraw = false;
+    if (title_changed) redraw |= view.set_title(compositor.active_title);
+    if (keyboard_changed) {
+      const bool updated = view.set_keyboard_label(keyboard.short_name, keyboard.full_name);
+      redraw |= updated && visible_keyboard_changed;
+    }
+    if (edit_changed || (workspaces_changed && !widget_editing)) redraw |= update_workspaces();
+    if (redraw) {
       plainroot_toolkit_window_request_redraw(window);
       volume.reposition_after_layout();
     }
@@ -417,8 +426,7 @@ struct BarSurface {
   }
 
   void set_audio(const AudioLevels &levels) {
-    volume.update(levels);
-    plainroot_toolkit_window_request_redraw(window);
+    if (volume.update(levels)) plainroot_toolkit_window_request_redraw(window);
   }
 
   void set_tray(const std::vector<TrayItem> &items) {

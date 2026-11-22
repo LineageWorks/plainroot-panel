@@ -47,6 +47,15 @@ bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
   return plainroot_ui_widget_add_child_v1(parent, child) == PLAINROOT_UI_RESULT_OK;
 }
 
+unsigned speaker_waves(const AudioLevel &level) {
+  if (level.muted || level.percent == 0) return 0;
+  return level.percent >= 50 ? 2 : 1;
+}
+
+const AudioLevel &bar_audio_level(const AudioLevels &levels) {
+  return levels[levels[output_device].available ? output_device : input_device];
+}
+
 int draw_audio_icon(plainroot_ui_context *context, AudioDevice device,
                     const AudioLevel &level, const plainroot_ui_rect_v1 &bounds,
                     plainroot_render_command_list_v2 *commands) {
@@ -86,11 +95,11 @@ int draw_audio_icon(plainroot_ui_context *context, AudioDevice device,
   if (level.muted) {
     canvas.stroke_line({x + 14, y + 8}, {x + 20, y + 14}, foreground, 1.6F);
     canvas.stroke_line({x + 20, y + 8}, {x + 14, y + 14}, foreground, 1.6F);
-  } else if (level.percent != 0) {
+  } else if (const auto waves = speaker_waves(level); waves != 0) {
     Path wave;
     wave.move_to({x + 14, y + 7}).quadratic_to({x + 19, y + 11}, {x + 14, y + 15});
     canvas.stroke_path(wave, foreground, 1.6F);
-    if (level.percent >= 50) {
+    if (waves == 2) {
       Path outer;
       outer.move_to({x + 17, y + 4}).quadratic_to({x + 25, y + 11}, {x + 17, y + 18});
       canvas.stroke_path(outer, foreground, 1.6F);
@@ -135,9 +144,8 @@ bool VolumeControl::build(plainroot_ui_context *context, plainroot_ui_widget *gr
           const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
           plainroot_render_command_list_v2 *commands) {
         const auto &control = *static_cast<VolumeControl *>(data);
-        const auto device = control.levels_[output_device].available ? output_device : input_device;
-        return draw_audio_icon(control.bar_context_, output_device, control.levels_[device],
-                               *bounds, commands);
+        return draw_audio_icon(control.bar_context_, output_device,
+                               bar_audio_level(control.levels_), *bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_visible_v1(group_, false) == PLAINROOT_UI_RESULT_OK &&
       add(group, button_);
@@ -253,12 +261,17 @@ void VolumeControl::close() {
   parent_ = nullptr;
 }
 
-void VolumeControl::update(const AudioLevels &levels) {
+bool VolumeControl::update(const AudioLevels &levels) {
+  const auto &previous = bar_audio_level(levels_);
+  const auto &next = bar_audio_level(levels);
+  const bool visibility_changed = previous.available != next.available;
+  const bool icon_changed = next.available &&
+      (previous.muted != next.muted || speaker_waves(previous) != speaker_waves(next));
+  if (visibility_changed) (void)plainroot_ui_widget_set_visible_v1(group_, next.available);
   levels_ = levels;
-  const bool available = levels_[output_device].available || levels_[input_device].available;
-  (void)plainroot_ui_widget_set_visible_v1(group_, available);
-  if (!available) close();
+  if (!next.available) close();
   if (popup_ != nullptr) sync_popup();
+  return visibility_changed || icon_changed;
 }
 
 void VolumeControl::sync_popup() {

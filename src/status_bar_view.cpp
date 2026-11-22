@@ -152,17 +152,16 @@ bool StatusBarView::set_widget_editing(bool editing, uint32_t width) {
          plainroot_ui_widget_set_visible_v1(edit_actions, editing) == PLAINROOT_UI_RESULT_OK;
 }
 
-bool StatusBarView::set_compositor_labels(std::string_view window_title,
-                                          std::string_view keyboard_short,
-                                          std::string_view keyboard_full) {
-  const auto set_text = [](plainroot_ui_widget *widget, std::string_view text) {
-    return plainroot_ui_widget_set_text_v1(
-        widget, text.data(), static_cast<uint32_t>(text.size())) ==
-        PLAINROOT_UI_RESULT_OK;
-  };
+bool StatusBarView::set_title(std::string_view window_title) {
+  return plainroot_ui_widget_set_text_v1(title, window_title.data(),
+      static_cast<uint32_t>(window_title.size())) == PLAINROOT_UI_RESULT_OK;
+}
+
+bool StatusBarView::set_keyboard_label(std::string_view keyboard_short,
+                                       std::string_view keyboard_full) {
   const std::string_view layout_name = _("Keyboard layout");
-  return set_text(title, window_title) &&
-         set_text(keyboard_layout, keyboard_short) &&
+  return plainroot_ui_widget_set_text_v1(keyboard_layout, keyboard_short.data(),
+             static_cast<uint32_t>(keyboard_short.size())) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(
              keyboard_layout, !keyboard_short.empty()) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_accessible_name_v1(
