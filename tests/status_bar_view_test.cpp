@@ -182,11 +182,11 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                  "a long mixed-direction title stays between the side groups");
 }
 
-bool check_workspace_controls() {
+bool check_workspace_controls(const char *language) {
   using namespace plainroot::panel;
   const auto context = std::unique_ptr<plainroot_ui_context,
       decltype(&plainroot_ui_context_destroy)>(
-          create_status_bar_context("en"), plainroot_ui_context_destroy);
+          create_status_bar_context(language), plainroot_ui_context_destroy);
   StatusBarView view;
   if (!context || !view.build(context.get(), "17:04")) return false;
   WorkspaceStrip strip;
@@ -242,6 +242,15 @@ bool check_workspace_controls() {
                    interaction.requested == 5 && !selected(next),
                "expanded workspace strip requests a switch and waits for confirmation"))
     return false;
+
+  const float active_width = bounds(child(3)).width;
+  output.active_workspace = output.workspaces[2];
+  if (!layout(1366) ||
+      !require(selected(child(2)) && !selected(child(3)) &&
+                   std::abs(bounds(child(3)).width - active_width) < 0.01F,
+               "workspace selection highlights the chip without adding icon space"))
+    return false;
+  output.active_workspace = output.workspaces[3];
 
   output.workspaces[4].activatable = false;
   interaction.requested = 0;
@@ -306,6 +315,7 @@ bool check_power_emission() {
 int main() {
   return check_layout("en", false) && check_layout("ar", true) &&
       check_layout("he", true) && check_layout("en", false, true) &&
-      check_layout("ar", true, true) && check_workspace_controls() &&
+      check_layout("ar", true, true) && check_workspace_controls("en") &&
+      check_workspace_controls("ar") &&
       check_power_emission() ? 0 : 1;
 }
