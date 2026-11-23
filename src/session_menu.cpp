@@ -198,17 +198,18 @@ bool add_caption(plainroot_ui_context *context, plainroot_ui_widget *overlay,
 int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bounds,
                    float header_height, uint32_t active, plainroot_render_command_list_v2 *commands) {
   using namespace plainroot::render;
-  const float width = bounds.width / 2;
+  constexpr uint32_t tab_count = 3;
+  const float width = bounds.width / tab_count;
   if (header_height < icon_size || width < icon_size) return 1;
   Canvas2D canvas(commands, {bounds.x, bounds.y, bounds.width, header_height});
   const float y = bounds.y + (header_height - icon_size) / 2;
   const bool mirrored = rtl();
-  for (uint32_t tab = 0; tab < 2; ++tab) {
+  for (uint32_t tab = 0; tab < tab_count; ++tab) {
     float rgba[4]{};
     plainroot_ui_context_theme_color_v5(context, tab == active ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                                                             : PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
     const Color color{rgba[0], rgba[1], rgba[2], rgba[3]};
-    const float x = bounds.x + width * (mirrored ? 1 - tab : tab) + (width - icon_size) / 2;
+    const float x = bounds.x + width * (mirrored ? tab_count - 1 - tab : tab) + (width - icon_size) / 2;
     if (tab == 0) {
       Path bell;
       bell.move_to({x + 4.5F, y + 17}).line_to({x + 19.5F, y + 17})
@@ -217,10 +218,16 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
           .line_to({x + 7, y + 14.5F}).close();
       canvas.stroke_path(bell, color, 1.75F);
       canvas.fill_ellipse({x + 10.5F, y + 19, 3, 3}, color);
-    } else {
+    } else if (tab == 1) {
       for (const float top : {4.0F, 13.0F})
         for (const float left : {4.0F, 13.0F})
           canvas.fill_rect({x + left, y + top, 7, 7}, color, 1.25F);
+    } else {
+      for (const float offset : {6.0F, 12.0F, 18.0F}) {
+        canvas.fill_rect({x + 3, y + offset - 0.75F, 18, 1.5F}, color, 0.75F);
+        const float handle = offset == 12.0F ? 15.0F : 7.0F;
+        canvas.fill_ellipse({x + handle - 2, y + offset - 2, 4, 4}, color);
+      }
     }
   }
   return canvas.finish();
@@ -238,13 +245,15 @@ SessionMenu::~SessionMenu() {
 
 bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *group,
                         plainroot_ui_button_activated_fn open, Activate activate,
-                        WidgetSettings::EditorStarted editor_started, void *data,
+                        WidgetSettings::EditorStarted editor_started,
+                        PanelSettings::Change change_preferences, void *data,
                         const std::string &output) {
   output_ = output;
   bar_context_ = context;
   open_ = open;
   activate_ = activate;
   editor_started_ = editor_started;
+  change_preferences_ = change_preferences;
   data_ = data;
   button_ = plainroot_ui_button_create_v1(context, "", 0, 0,
       [](void *data, plainroot_ui_widget *button) {
@@ -384,18 +393,21 @@ bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
 bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
   tabs_ = plainroot_ui_tabs_create_v1(popup_context_, 0);
   auto *notifications = notification_list_.build(popup_context_);
-  auto *settings = widget_settings_.build(popup_context_, [](void *data) {
+  auto *widgets = widget_settings_.build(popup_context_, [](void *data) {
     auto &menu = *static_cast<SessionMenu *>(data);
     menu.close();
     menu.editor_started_(menu.data_);
   }, this, output_);
+  auto *settings = panel_settings_.build(popup_context_, preferences_, change_preferences_, data_);
   if (!add(column, tabs_)) return false;
-  const std::array<std::string_view, 2> names{_("Notifications"), _("Widget settings")};
-  const std::array content{notifications, settings};
+  const std::array<std::string_view, 3> names{_("Notifications"), _("Widget settings"), _("Panel settings")};
+  const std::array content{notifications, widgets, settings};
   for (size_t index = 0; index < names.size(); ++index) {
     // The labels for these icon-only headers are exposed through accessibility.
     auto *page = plainroot_ui_tab_create_v1(popup_context_, " ", 1);
     if (plainroot_ui_widget_set_accessible_name_v1(page, names[index].data(), names[index].size()) !=
+            PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_tooltip_v1(page, names[index].data(), names[index].size()) !=
             PLAINROOT_UI_RESULT_OK || !add(page, content[index]) || !add(tabs_, page))
       return false;
     pages_[index] = page;
@@ -408,6 +420,7 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
     plainroot_ui_rect_v1 page{};
     page.struct_size = sizeof(page);
     if (plainroot_ui_tabs_get_active_v1(menu.tabs_, &active) != PLAINROOT_UI_RESULT_OK ||
+        active >= menu.pages_.size() ||
         plainroot_ui_widget_bounds_v1(menu.pages_[active], &page) != PLAINROOT_UI_RESULT_OK)
       return 1;
     return draw_tab_icons(menu.popup_context_, *bounds, page.y - bounds->y, active, commands);
@@ -458,9 +471,16 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
   }
   (void)plainroot_ui_tabs_set_active_v1(tabs_, 0);
   (void)plainroot_ui_scroll_area_set_offset_v1(viewport_, 0, 0);
+  panel_settings_.refresh(preferences_);
   widget_settings_.attach(popup_, tabs_);
   (void)plainroot_ui_widget_accessibility_perform_action_v1(
       first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+}
+
+void SessionMenu::preferences_changed() {
+  if (popup_context_ == nullptr) return;
+  panel_settings_.refresh(preferences_);
+  if (popup_ != nullptr) (void)plainroot_toolkit_window_request_redraw(popup_);
 }
 
 void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {

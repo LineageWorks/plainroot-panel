@@ -68,7 +68,9 @@ executable(
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
     'src/notification_list.cpp',
+    'src/panel_preferences.cpp',
     'src/panel_session.cpp',
+    'src/panel_settings.cpp',
     'src/panel_control.cpp',
     'src/panel_popup.cpp',
     'src/power_indicator.cpp',
@@ -128,8 +130,8 @@ install_data(
 status_bar_test = executable(
   'plainroot-panel-status-bar-test',
   ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp',
-   'src/workspace_strip.cpp', 'src/power_indicator.cpp'],
-  dependencies: [toolkit_dep, ui_dep, i18n_dep],
+   'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp'],
+  dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep],
   include_directories: include_directories('src'),
 )
 test('Panel fixed adaptive regions', status_bar_test)

@@ -392,7 +392,7 @@ const ext_workspace_manager_v1_listener WaylandCompositorProvider::Connection::w
   [](void *data, ext_workspace_manager_v1 *, ext_workspace_handle_v1 *workspace) {
     auto &connection = *static_cast<Connection *>(data);
     connection.workspaces.emplace(workspace, WorkspaceInfo{
-        {++connection.next_workspace_id, {}, false}, 0});
+        {++connection.next_workspace_id, {}, false, false}, 0});
     ext_workspace_handle_v1_add_listener(workspace, &workspace_events, data);
   },
   [](void *data, ext_workspace_manager_v1 *) {

@@ -4,6 +4,7 @@
 #include "audio_volume_provider.hpp"
 #include "panel_config.hpp"
 #include "panel_control.hpp"
+#include "panel_preferences.hpp"
 #include "hyprland_provider.hpp"
 #include "notification_list.hpp"
 #include "session_actions.hpp"
@@ -38,6 +39,8 @@ class PanelSession final {
   void activate_workspace(const Workspace &workspace);
   bool reconcile_outputs();
   bool update_clock();
+  bool change_preferences(const PanelPreferences &next);
+  bool apply_theme(PanelTheme theme);
   int focus_bar(std::string_view output);
   void update_compositor(CompositorState state);
   void update_power(PowerState state);
@@ -48,6 +51,9 @@ class PanelSession final {
 
   plainroot_toolkit_application *application_;
   const PanelConfiguration &configuration_;
+  const std::filesystem::path preferences_path_ = panel_preferences_path();
+  PanelPreferences preferences_ = load_panel_preferences(preferences_path_);
+  bool restore_theme_ = preferences_.theme != PanelTheme::system;
   std::vector<NotificationEntry> notifications_;
   plainroot_notification_history_watch *notification_watch_ = nullptr;
   std::map<uint64_t, std::unique_ptr<BarSurface>> surfaces_;

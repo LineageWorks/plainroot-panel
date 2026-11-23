@@ -2,8 +2,8 @@
 
 PlainrootDE's top status bar uses one themed Wayland layer surface on each
 enabled output and reserves 36 logical units of work area. The local
-24-hour clock follows the selected locale. Hyprland and compositors that
-expose `ext_workspace_manager_v1` supply nearby workspaces and workspace
+clock follows the selected locale and uses 24-hour time by default. Hyprland
+and compositors that expose `ext_workspace_manager_v1` supply nearby workspaces and workspace
 switching. On compact outputs, the active workspace opens the workspace menu
 when switching is available. Hyprland and compositors that expose
 `zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
@@ -29,7 +29,8 @@ initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
-Two tabs below the shortcut grid show Notifications and Widget settings.
+The tabs below the shortcut grid show Notifications, Widget settings, and
+Panel settings.
 The Notifications tab lists unattended notifications that timed out, newest
 first, with their summaries and optional bodies. It updates as notifications
 expire and shares the daemon's in-memory history across displays. The
@@ -45,6 +46,13 @@ widget at the center of the current display and open the editor. When the
 Hyprland widget edit workspace is active, **Exit Edit** replaces the
 workspace controls and returns to the previous workspace. Compact bars
 label the button **Exit**.
+
+**Panel settings** controls the clock format and seconds, the panel theme,
+and workspace labels across all outputs. The theme follows the system by
+default. Light and Dark use the corresponding variant of the system
+palette for the panel. Workspace labels can show the ID, the ID with the
+name, or the name with the ID as a fallback. The panel saves these settings
+in `$XDG_CONFIG_HOME/plainroot/panel.ini` as you change them.
 
 The panel follows an existing StatusNotifier watcher, or provides one in
 a bare session. Tray icons can use application pixmaps, PNG or SVG icon

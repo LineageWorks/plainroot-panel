@@ -2,6 +2,7 @@
 #define PLAINROOT_PANEL_WORKSPACE_STRIP_HPP
 
 #include "compositor_state.hpp"
+#include "panel_preferences.hpp"
 
 #include <plainroot/ui/widgets.h>
 
@@ -9,7 +10,8 @@
 
 namespace plainroot::panel {
 
-std::string workspace_label(const Workspace &workspace);
+std::string workspace_label(const Workspace &workspace,
+                            WorkspaceDisplay display = WorkspaceDisplay::name);
 
 class WorkspaceStrip final {
  public:
@@ -19,7 +21,8 @@ class WorkspaceStrip final {
 
   bool update(plainroot_ui_context *context, plainroot_ui_widget *group,
               const CompositorOutput &output, uint32_t width,
-              Activate activate, void *user_data, ShowMenu show_menu);
+              Activate activate, void *user_data, ShowMenu show_menu,
+              WorkspaceDisplay display = WorkspaceDisplay::name);
 
  private:
   struct Control {
@@ -32,6 +35,7 @@ class WorkspaceStrip final {
     ShowMenu show_menu = nullptr;
   };
   std::vector<std::unique_ptr<Control>> controls_;
+  WorkspaceDisplay display_ = WorkspaceDisplay::name;
 };
 
 }  // namespace plainroot::panel

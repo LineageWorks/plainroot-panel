@@ -14,6 +14,7 @@ struct Workspace {
   int64_t id = 0;
   std::string name;
   bool activatable = true;
+  bool id_is_number = true;
   bool operator==(const Workspace &) const = default;
 };
 

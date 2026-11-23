@@ -310,3 +310,69 @@ msgstr "Выйти из режима редактирования"
 #: src/status_bar_view.cpp:146
 msgid "Exit"
 msgstr "Выйти"
+
+#: src/session_menu.cpp
+msgid "Panel settings"
+msgstr "Настройки панели"
+
+#: src/panel_settings.cpp
+msgid "Clock format"
+msgstr "Формат времени"
+
+#: src/panel_settings.cpp
+msgid "24-hour"
+msgstr "24 часа"
+
+#: src/panel_settings.cpp
+msgid "12-hour"
+msgstr "12 часов"
+
+#: src/panel_settings.cpp
+msgid "Show seconds"
+msgstr "Показывать секунды"
+
+#: src/panel_settings.cpp
+msgid "Panel theme"
+msgstr "Тема панели"
+
+#: src/panel_settings.cpp
+msgid "System theme"
+msgstr "Системная тема"
+
+#: src/panel_settings.cpp
+msgid "Light"
+msgstr "Светлая"
+
+#: src/panel_settings.cpp
+msgid "Dark"
+msgstr "Тёмная"
+
+#: src/panel_settings.cpp
+msgid "Workspace labels"
+msgstr "Подписи рабочих столов"
+
+#: src/panel_settings.cpp
+msgid "Name, or ID"
+msgstr "Имя или номер"
+
+#: src/panel_settings.cpp
+msgid "ID only"
+msgstr "Только номер"
+
+#: src/panel_settings.cpp
+msgid "ID and name"
+msgstr "Номер и имя"
+
+#: src/panel_settings.cpp
+msgid "Could not apply panel settings."
+msgstr "Не удалось применить настройки панели."
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s AM"
+msgstr "%s ДП"
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s PM"
+msgstr "%s ПП"

@@ -3,6 +3,8 @@
 
 #include <plainroot/ui/style.h>
 
+#include <glib.h>
+
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -272,6 +274,44 @@ bool check_workspace_controls(const char *language) {
                                "gaining an activation capability enables the workspace menu");
 }
 
+bool check_display_preferences() {
+  using namespace plainroot::panel;
+  const Workspace named{4, "Work"};
+  const Workspace unnamed{8, "8"};
+  const Workspace wayland{10, "Web", true, false};
+  PanelPreferences clock;
+  if (!require(workspace_label(named, WorkspaceDisplay::id) == "4" &&
+               workspace_label(named, WorkspaceDisplay::id_and_name) == "4: Work" &&
+               workspace_label(named) == "Work" &&
+               workspace_label(unnamed, WorkspaceDisplay::id_and_name) == "8" &&
+               workspace_label(wayland, WorkspaceDisplay::id) == "Web",
+               "format workspace labels and preserve names without a compositor ID") ||
+      !require(panel_clock_text(0, 5, 9, clock) == "00:05", "use a 24-hour clock by default"))
+    return false;
+  clock.twelve_hour_clock = true;
+  clock.show_seconds = true;
+  return require(panel_clock_text(0, 5, 9, clock) == "12:05:09 AM" &&
+                 panel_clock_text(12, 5, 9, clock) == "12:05:09 PM" &&
+                 panel_clock_text(13, 5, 9, clock) == "1:05:09 PM",
+                 "format a 12-hour clock at midnight, noon, and in the afternoon");
+}
+
+bool check_preferences_storage() {
+  using namespace plainroot::panel;
+  const std::unique_ptr<char, decltype(&g_free)> temporary(
+      g_dir_make_tmp("plainroot-panel-preferences-XXXXXX", nullptr), g_free);
+  if (!temporary) return false;
+  const auto path = std::filesystem::path(temporary.get()) / "plainroot" / "panel.ini";
+  const PanelPreferences selected{true, true, PanelTheme::dark, WorkspaceDisplay::id_and_name};
+  const bool passed = require(load_panel_preferences(path) == PanelPreferences{},
+                              "start with defaults when no preferences exist") &&
+      require(save_panel_preferences(path, selected) && load_panel_preferences(path) == selected,
+              "save and restore all panel preferences");
+  std::error_code error;
+  std::filesystem::remove_all(temporary.get(), error);
+  return passed && !error;
+}
+
 bool check_power_emission() {
   using namespace plainroot::panel;
   const auto context = std::unique_ptr<plainroot_ui_context,
@@ -313,7 +353,8 @@ bool check_power_emission() {
 }  // namespace
 
 int main() {
-  return check_layout("en", false) && check_layout("ar", true) &&
+  return check_display_preferences() && check_preferences_storage() &&
+      check_layout("en", false) && check_layout("ar", true) &&
       check_layout("he", true) && check_layout("en", false, true) &&
       check_layout("ar", true, true) && check_workspace_controls("en") &&
       check_workspace_controls("ar") &&

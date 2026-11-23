@@ -340,3 +340,69 @@ msgstr ""
 #: src/status_bar_view.cpp:146
 msgid "Exit"
 msgstr ""
+
+#: src/session_menu.cpp
+msgid "Panel settings"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Clock format"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "24-hour"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "12-hour"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Show seconds"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Panel theme"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "System theme"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Light"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Dark"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Workspace labels"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Name, or ID"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "ID only"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "ID and name"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Could not apply panel settings."
+msgstr ""
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s AM"
+msgstr ""
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s PM"
+msgstr ""

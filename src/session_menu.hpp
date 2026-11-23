@@ -2,6 +2,7 @@
 #define PLAINROOT_PANEL_SESSION_MENU_HPP
 
 #include "notification_list.hpp"
+#include "panel_settings.hpp"
 #include "widget_settings.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
@@ -20,16 +21,18 @@ class SessionMenu final {
   using Activate = void (*)(void *, SessionAction);
 
   SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
-              plainroot_notification_history_watch *watch)
-      : app_(app), history_(history), notification_list_(watch) {}
+              plainroot_notification_history_watch *watch, const PanelPreferences &preferences)
+      : app_(app), history_(history), preferences_(preferences), notification_list_(watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, Activate activate,
-             WidgetSettings::EditorStarted editor_started, void *data, const std::string &output);
+             WidgetSettings::EditorStarted editor_started, PanelSettings::Change change_preferences,
+             void *data, const std::string &output);
   void show(plainroot_toolkit_window *parent);
   void close();
   void notifications_changed(plainroot_toolkit_window *bar);
+  void preferences_changed();
   void stop_widget_editing() { widget_settings_.stop_editing(); }
   void set_available_height(uint32_t height);
   void reposition_after_layout();
@@ -53,6 +56,7 @@ class SessionMenu final {
 
   plainroot_toolkit_application *app_;
   const std::vector<NotificationEntry> &history_;
+  const PanelPreferences &preferences_;
   plainroot_toolkit_window *parent_ = nullptr;
   plainroot_toolkit_window *popup_ = nullptr;
   plainroot_ui_context *bar_context_ = nullptr;
@@ -65,14 +69,16 @@ class SessionMenu final {
   Activate activate_ = nullptr;
   void *data_ = nullptr;
   WidgetSettings::EditorStarted editor_started_ = nullptr;
+  PanelSettings::Change change_preferences_ = nullptr;
   WidgetSettings widget_settings_;
+  PanelSettings panel_settings_;
   NotificationList notification_list_;
   unsigned notification_focus_source_ = 0;
   plainroot_ui_widget *notification_focus_ = nullptr;
   std::string output_;
   plainroot_ui_widget *viewport_ = nullptr;
   plainroot_ui_widget *tabs_ = nullptr;
-  std::array<plainroot_ui_widget *, 2> pages_{};
+  std::array<plainroot_ui_widget *, 3> pages_{};
   uint32_t available_height_ = 0;
   unsigned reposition_source_ = 0;
   std::optional<SessionAction> confirmation_;

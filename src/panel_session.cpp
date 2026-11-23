@@ -29,16 +29,6 @@ namespace {
 constexpr uint32_t kBarHeight = 36;
 constexpr unsigned kFocusTimeoutMs = 2000;
 
-std::string clock_field(unsigned value) {
-  std::array<char, 24> text{};
-  size_t length = 0;
-  if (plainroot_i18n_format_number_for_tag_v1(nullptr, value, 2, 0, 0, 0,
-          text.data(), text.size(), &length) == PLAINROOT_I18N_RESULT_OK)
-    return {text.data(), length};
-  std::snprintf(text.data(), text.size(), "%02u", value);
-  return text.data();
-}
-
 }  // namespace
 
 struct BarSurface {
@@ -46,7 +36,7 @@ struct BarSurface {
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
         title_tooltip(app), volume(app, session->audio_),
-        session_menu(app, session->notifications_, session->notification_watch_) {}
+        session_menu(app, session->notifications_, session->notification_watch_, session->preferences_) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
@@ -106,6 +96,8 @@ struct BarSurface {
           } catch (...) {}
         }, [](void *data) {
           static_cast<BarSurface *>(data)->leave_keyboard();
+        }, [](void *data, const PanelPreferences &preferences) {
+          return static_cast<BarSurface *>(data)->session->change_preferences(preferences);
         }, this, output_name))
       return false;
 
@@ -391,7 +383,7 @@ struct BarSurface {
             static_cast<BarSurface *>(data)->show_workspaces(anchor);
           } catch (...) {
           }
-        });
+        }, session->preferences_.workspaces);
   }
 
   void show_workspaces(plainroot_ui_widget *anchor) {
@@ -403,7 +395,7 @@ struct BarSurface {
     for (const auto &workspace : workspaces) {
       const bool active = compositor.active_workspace &&
           workspace.id == compositor.active_workspace->id;
-      entries.push_back({.label = workspace_label(workspace), .checked = active,
+      entries.push_back({.label = workspace_label(workspace, session->preferences_.workspaces), .checked = active,
                          .enabled = workspace.activatable});
     }
     popup.show(PanelPopup::Kind::workspace, window, anchor, std::move(entries),
@@ -641,6 +633,45 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
     surface->session_menu.notifications_changed(surface->window);
 }
 
+bool PanelSession::apply_theme(PanelTheme theme) {
+  constexpr std::array variants{PLAINROOT_TOOLKIT_THEME_VARIANT_FOLLOW_ACTIVE,
+                                PLAINROOT_TOOLKIT_THEME_VARIANT_LIGHT,
+                                PLAINROOT_TOOLKIT_THEME_VARIANT_DARK};
+  std::array<char, 512> error{};
+  if (plainroot_toolkit_application_set_theme_variant_v1(
+          application_, variants[static_cast<size_t>(theme)], error.data(), error.size()) ==
+      PLAINROOT_TOOLKIT_RESULT_OK)
+    return true;
+  std::fprintf(stderr, "plainroot-panel: unable to apply the panel theme: %s\n", error.data());
+  return false;
+}
+
+bool PanelSession::change_preferences(const PanelPreferences &next) {
+  const auto previous = preferences_;
+  if (next == previous) return true;
+  const bool theme_changed = next.theme != previous.theme;
+  if (theme_changed && !apply_theme(next.theme)) return false;
+  if (!save_panel_preferences(preferences_path_, next)) {
+    if (theme_changed) (void)apply_theme(previous.theme);
+    std::fprintf(stderr, "plainroot-panel: unable to save %s\n", preferences_path_.c_str());
+    return false;
+  }
+  preferences_ = next;
+  if (theme_changed) restore_theme_ = false;
+  if ((next.twelve_hour_clock != previous.twelve_hour_clock ||
+       next.show_seconds != previous.show_seconds) && !update_clock())
+    fail();
+  for (const auto &[id, surface] : surfaces_) {
+    if (next.workspaces != previous.workspaces) {
+      if (surface->popup.is_open(PanelPopup::Kind::workspace)) surface->popup.close();
+      if (surface->update_workspaces())
+        plainroot_toolkit_window_request_redraw(surface->window);
+    }
+    surface->session_menu.preferences_changed();
+  }
+  return true;
+}
+
 bool PanelSession::update_clock() {
   plainroot_core_instant_v1 instant{sizeof(instant), 0, 0};
   if (plainroot_core_datetime_now_v1(&instant) != PLAINROOT_CORE_DATETIME_OK)
@@ -658,8 +689,8 @@ bool PanelSession::update_clock() {
 
   std::string text;
   if (valid_time)
-    text = clock_field(local.local.time.hour) + ":" +
-           clock_field(local.local.time.minute);
+    text = panel_clock_text(local.local.time.hour, local.local.time.minute,
+                            local.local.time.second, preferences_);
   if (text != clock_text_) {
     clock_text_ = std::move(text);
     for (const auto &[id, surface] : surfaces_) surface->set_clock(clock_text_);
@@ -667,7 +698,7 @@ bool PanelSession::update_clock() {
 
   const auto second = valid_time ? local.local.time.second : 0U;
   itimerspec timer{};
-  timer.it_value.tv_sec = instant.unix_seconds + 60 - second;
+  timer.it_value.tv_sec = instant.unix_seconds + (preferences_.show_seconds ? 1 : 60 - second);
   return timerfd_settime(clock_fd_, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET,
                          &timer, nullptr) == 0;
 }
@@ -702,8 +733,10 @@ bool PanelSession::reconcile_outputs() {
     return false;
   if (surfaces_.empty())
     tray_host_.stop();
-  else
+  else {
+    if (restore_theme_ && apply_theme(preferences_.theme)) restore_theme_ = false;
     tray_host_.start();
+  }
   return true;
 }
 

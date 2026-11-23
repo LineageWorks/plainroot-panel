@@ -310,3 +310,69 @@ msgstr "الخروج من وضع التحرير"
 #: src/status_bar_view.cpp:146
 msgid "Exit"
 msgstr "خروج"
+
+#: src/session_menu.cpp
+msgid "Panel settings"
+msgstr "إعدادات اللوحة"
+
+#: src/panel_settings.cpp
+msgid "Clock format"
+msgstr "تنسيق الساعة"
+
+#: src/panel_settings.cpp
+msgid "24-hour"
+msgstr "٢٤ ساعة"
+
+#: src/panel_settings.cpp
+msgid "12-hour"
+msgstr "١٢ ساعة"
+
+#: src/panel_settings.cpp
+msgid "Show seconds"
+msgstr "إظهار الثواني"
+
+#: src/panel_settings.cpp
+msgid "Panel theme"
+msgstr "سمة اللوحة"
+
+#: src/panel_settings.cpp
+msgid "System theme"
+msgstr "سمة النظام"
+
+#: src/panel_settings.cpp
+msgid "Light"
+msgstr "فاتحة"
+
+#: src/panel_settings.cpp
+msgid "Dark"
+msgstr "داكنة"
+
+#: src/panel_settings.cpp
+msgid "Workspace labels"
+msgstr "تسميات مساحات العمل"
+
+#: src/panel_settings.cpp
+msgid "Name, or ID"
+msgstr "الاسم أو الرقم"
+
+#: src/panel_settings.cpp
+msgid "ID only"
+msgstr "الرقم فقط"
+
+#: src/panel_settings.cpp
+msgid "ID and name"
+msgstr "الرقم والاسم"
+
+#: src/panel_settings.cpp
+msgid "Could not apply panel settings."
+msgstr "تعذّر تطبيق إعدادات اللوحة."
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s AM"
+msgstr "%s ص"
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s PM"
+msgstr "%s م"

@@ -310,3 +310,69 @@ msgstr "Bearbeitungsmodus verlassen"
 #: src/status_bar_view.cpp:146
 msgid "Exit"
 msgstr "Verlassen"
+
+#: src/session_menu.cpp
+msgid "Panel settings"
+msgstr "Leisteneinstellungen"
+
+#: src/panel_settings.cpp
+msgid "Clock format"
+msgstr "Uhrzeitformat"
+
+#: src/panel_settings.cpp
+msgid "24-hour"
+msgstr "24 Stunden"
+
+#: src/panel_settings.cpp
+msgid "12-hour"
+msgstr "12 Stunden"
+
+#: src/panel_settings.cpp
+msgid "Show seconds"
+msgstr "Sekunden anzeigen"
+
+#: src/panel_settings.cpp
+msgid "Panel theme"
+msgstr "Leistendesign"
+
+#: src/panel_settings.cpp
+msgid "System theme"
+msgstr "Systemdesign"
+
+#: src/panel_settings.cpp
+msgid "Light"
+msgstr "Hell"
+
+#: src/panel_settings.cpp
+msgid "Dark"
+msgstr "Dunkel"
+
+#: src/panel_settings.cpp
+msgid "Workspace labels"
+msgstr "Arbeitsflächenbeschriftung"
+
+#: src/panel_settings.cpp
+msgid "Name, or ID"
+msgstr "Name, sonst Nummer"
+
+#: src/panel_settings.cpp
+msgid "ID only"
+msgstr "Nur Nummer"
+
+#: src/panel_settings.cpp
+msgid "ID and name"
+msgstr "Nummer und Name"
+
+#: src/panel_settings.cpp
+msgid "Could not apply panel settings."
+msgstr "Die Leisteneinstellungen konnten nicht angewendet werden."
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s AM"
+msgstr "%s vorm."
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s PM"
+msgstr "%s nachm."

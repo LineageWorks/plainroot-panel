@@ -310,3 +310,69 @@ msgstr "יציאה ממצב עריכה"
 #: src/status_bar_view.cpp:146
 msgid "Exit"
 msgstr "יציאה"
+
+#: src/session_menu.cpp
+msgid "Panel settings"
+msgstr "הגדרות הלוח"
+
+#: src/panel_settings.cpp
+msgid "Clock format"
+msgstr "תבנית השעה"
+
+#: src/panel_settings.cpp
+msgid "24-hour"
+msgstr "24 שעות"
+
+#: src/panel_settings.cpp
+msgid "12-hour"
+msgstr "12 שעות"
+
+#: src/panel_settings.cpp
+msgid "Show seconds"
+msgstr "הצגת שניות"
+
+#: src/panel_settings.cpp
+msgid "Panel theme"
+msgstr "ערכת הנושא של הלוח"
+
+#: src/panel_settings.cpp
+msgid "System theme"
+msgstr "ערכת הנושא של המערכת"
+
+#: src/panel_settings.cpp
+msgid "Light"
+msgstr "בהירה"
+
+#: src/panel_settings.cpp
+msgid "Dark"
+msgstr "כהה"
+
+#: src/panel_settings.cpp
+msgid "Workspace labels"
+msgstr "תוויות מרחבי העבודה"
+
+#: src/panel_settings.cpp
+msgid "Name, or ID"
+msgstr "שם או מספר"
+
+#: src/panel_settings.cpp
+msgid "ID only"
+msgstr "מספר בלבד"
+
+#: src/panel_settings.cpp
+msgid "ID and name"
+msgstr "מספר ושם"
+
+#: src/panel_settings.cpp
+msgid "Could not apply panel settings."
+msgstr "לא ניתן להחיל את הגדרות הלוח."
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s AM"
+msgstr "%s לפנה״צ"
+
+#: src/panel_preferences.cpp
+#, c-format
+msgid "%s PM"
+msgstr "%s אחה״צ"
