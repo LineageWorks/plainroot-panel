@@ -309,7 +309,7 @@ bool SessionMenu::update_notification_badge() {
 }
 
 bool SessionMenu::build_popup() {
-  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1());
+  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), true);
   if (popup_context_ == nullptr) return false;
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }

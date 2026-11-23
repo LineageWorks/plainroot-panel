@@ -9,7 +9,7 @@
 
 namespace plainroot::panel {
 
-plainroot_ui_context *create_status_bar_context(const char *language);
+plainroot_ui_context *create_status_bar_context(const char *language, bool rich_text_emphasis = false);
 
 struct StatusBarView final {
   plainroot_ui_widget *workspaces = nullptr;

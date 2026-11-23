@@ -35,13 +35,14 @@ plainroot_ui_widget *make_label(plainroot_ui_context *context,
 
 }  // namespace
 
-plainroot_ui_context *create_status_bar_context(const char *language) {
+plainroot_ui_context *create_status_bar_context(const char *language, bool rich_text_emphasis) {
   plainroot_toolkit_font_resolver_options_v1 font_options{};
   font_options.struct_size = sizeof(font_options);
   font_options.language = language;
   const auto fonts = std::unique_ptr<plainroot_toolkit_font_set,
       decltype(&plainroot_toolkit_font_set_destroy)>(
-      plainroot_toolkit_font_set_create_v1(&font_options),
+      rich_text_emphasis ? plainroot_toolkit_font_set_create_with_emphasis_v1(&font_options)
+                         : plainroot_toolkit_font_set_create_v1(&font_options),
       plainroot_toolkit_font_set_destroy);
 
   plainroot_ui_theme_v3 theme{};

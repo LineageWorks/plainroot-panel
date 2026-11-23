@@ -21,6 +21,42 @@ bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
   return plainroot_ui_widget_add_child_v1(parent, child) == PLAINROOT_UI_RESULT_OK;
 }
 
+bool append_body(plainroot_ui_widget *parent, plainroot_ui_context *context,
+                 const std::string &source, uint32_t color, bool &has_body) {
+  struct Body {
+    plainroot_ui_widget *parent;
+    plainroot_ui_context *context;
+    uint32_t color;
+    bool has_text = false;
+    bool rendered = false;
+  } body{parent, context, color};
+  const auto result = plainroot_notification_markup_visit_v1(source.data(), source.size(),
+      [](void *data, const plainroot_notification_markup_span_v1 *spans, size_t count) {
+        auto &body = *static_cast<Body *>(data);
+        body.has_text = count != 0;
+        if (!body.has_text) {
+          body.rendered = true;
+          return;
+        }
+        std::vector<plainroot_ui_rich_text_span_v1> runs;
+        runs.reserve(count);
+        for (size_t index = 0; index < count; ++index) {
+          const auto &span = spans[index];
+          uint32_t decorations = 0;
+          if (span.style & PLAINROOT_NOTIFICATION_MARKUP_BOLD) decorations |= PLAINROOT_UI_RICH_TEXT_BOLD;
+          if (span.style & PLAINROOT_NOTIFICATION_MARKUP_ITALIC) decorations |= PLAINROOT_UI_RICH_TEXT_ITALIC;
+          if (span.style & PLAINROOT_NOTIFICATION_MARKUP_UNDERLINE) decorations |= PLAINROOT_UI_RICH_TEXT_UNDERLINE;
+          runs.push_back({sizeof(plainroot_ui_rich_text_span_v1), span.text,
+              static_cast<uint32_t>(span.length), body.color, decorations, nullptr, 0, nullptr, nullptr});
+        }
+        auto *widget = plainroot_ui_rich_text_create_v1(body.context, 0, 0);
+        body.rendered = add(body.parent, widget) &&
+            plainroot_ui_rich_text_append_spans_v1(widget, runs.data(), runs.size()) == PLAINROOT_UI_RESULT_OK;
+      }, &body);
+  has_body = body.has_text;
+  return result == PLAINROOT_NOTIFICATIONS_OK && body.rendered;
+}
+
 }  // namespace
 
 bool NotificationList::add_icon(plainroot_ui_widget *row,
@@ -77,9 +113,7 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
                                                 const NotificationEntry &entry,
                                                 std::vector<Texture> &textures) {
   auto *row = plainroot_ui_list_item_create_v1(context_, 0);
-  const bool has_body = !entry.body.empty();
   const bool info = entry.urgency == PLAINROOT_NOTIFICATION_LOW;
-  const auto variant = has_body ? PLAINROOT_UI_LIST_ITEM_THREE_LINE : PLAINROOT_UI_LIST_ITEM_ONE_LINE;
   const std::string_view summary = entry.summary.empty() ? _("Notification") : std::string_view(entry.summary);
   const uint32_t on_info = PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5;
   const uint32_t title_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_V3};
@@ -88,18 +122,16 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
       title_color, 0);
   if (!add(list, row) || !add_icon(row, entry.icon, textures) ||
       !add(row, text) || !add(text, title) ||
-      plainroot_ui_list_item_set_variant_v1(row, variant) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(title, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
 
-  if (has_body) {
-    auto *body = plainroot_ui_rich_text_create_v1(context_, 0, 0);
-    const uint32_t body_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3};
-    if (!add(text, body) || plainroot_ui_rich_text_append_v1(body, entry.body.data(),
-            entry.body.size(), body_color,
-            0, nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)
-      return nullptr;
-  }
+  bool has_body = false;
+  const uint32_t body_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3};
+  if ((!entry.body.empty() && !append_body(text, context_, entry.body, body_color, has_body)) ||
+      plainroot_ui_list_item_set_variant_v1(row, has_body ? PLAINROOT_UI_LIST_ITEM_THREE_LINE
+                                                         : PLAINROOT_UI_LIST_ITEM_ONE_LINE) !=
+          PLAINROOT_UI_RESULT_OK)
+    return nullptr;
 
   const std::string_view dismiss = _("Dismiss notification");
   auto *close = plainroot_ui_icon_button_create_v1(context_, PLAINROOT_UI_ICON_CLOSE,

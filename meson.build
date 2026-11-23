@@ -12,14 +12,14 @@ project(
   ],
 )
 
-toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.13')
-ui_dep = dependency('plainroot-ui', version: '>= 0.34.7')
+toolkit_dep = dependency('plainroot-toolkit', version: '>= 0.22.14')
+ui_dep = dependency('plainroot-ui', version: '>= 0.34.8')
 config_dep = dependency('plainroot-config', version: '>= 0.1.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
-notifications_dep = dependency('plainroot-notifications', version: '>= 0.4.0')
+notifications_dep = dependency('plainroot-notifications', version: '>= 0.5.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
