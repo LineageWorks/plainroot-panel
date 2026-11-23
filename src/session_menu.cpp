@@ -17,13 +17,15 @@
 namespace plainroot::panel {
 namespace {
 
-constexpr uint32_t menu_width = 368;
+constexpr uint32_t menu_width = 440;
+constexpr uint32_t menu_side_gaps = 22;
+constexpr uint32_t confirmation_width = 368;
 constexpr uint32_t menu_inset = 12;
 constexpr uint32_t menu_gap = 8;
 constexpr uint32_t card_inset = 8;
 constexpr uint32_t action_size = 48;
 constexpr uint32_t shortcut_height = 104;
-constexpr uint32_t menu_height = 580;
+constexpr uint32_t menu_height = 700;
 constexpr uint32_t bottom_gap = 12;
 constexpr float shortcut_top = 16;
 constexpr float icon_size = 24;
@@ -430,21 +432,29 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
 bool SessionMenu::position(plainroot_toolkit_layer_popup_position_v1 &result) const {
   const auto height = available_height_ > bottom_gap
       ? std::min(menu_height, available_height_ - bottom_gap) : menu_height;
-  return panel_popup_position(parent_, button_, menu_width, height, !rtl(), result);
+  const auto width = available_width_ > menu_side_gaps
+      ? std::min(menu_width, available_width_ - menu_side_gaps) : menu_width;
+  return panel_popup_position(parent_, button_, width, height, !rtl(), result);
 }
 
-void SessionMenu::set_available_height(uint32_t height) {
-  if (height == available_height_) return;
+void SessionMenu::set_available_size(uint32_t width, uint32_t height) {
+  if (height == available_height_ && width == available_width_) return;
+  available_width_ = width;
   available_height_ = height;
   reposition_after_layout();
 }
 
 void SessionMenu::show(plainroot_toolkit_window *parent) {
   if (popup_ != nullptr) return;
-  if (popup_context_ == nullptr && !build_popup()) {
-    if (popup_context_ != nullptr)
-      plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
-    return;
+  if (popup_context_ == nullptr) {
+    if (!build_popup()) {
+      if (popup_context_ != nullptr)
+        plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
+      panel_settings_ = {};
+      return;
+    }
+  } else {
+    panel_settings_.reload_themes();
   }
   parent_ = parent;
   plainroot_toolkit_layer_popup_options_v1 options{};
@@ -505,6 +515,7 @@ void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
 
 void SessionMenu::close() {
   widget_settings_.detach();
+  panel_settings_.close_choices();
   if (reposition_source_ != 0) g_source_remove(std::exchange(reposition_source_, 0));
   if (notification_focus_source_ != 0)
     g_source_remove(std::exchange(notification_focus_source_, 0));
@@ -549,7 +560,7 @@ void SessionMenu::confirm(SessionAction action) {
   options.text_direction = rtl() ? PLAINROOT_UI_TEXT_RTL : PLAINROOT_UI_TEXT_LTR;
   options.dismiss_on_escape = 1;
   options.dismiss_on_backdrop = 1;
-  options.width = menu_width;
+  options.width = confirmation_width;
   options.primary_action = [](void *data, plainroot_toolkit_window *) {
     auto &menu = *static_cast<SessionMenu *>(data);
     if (menu.confirmation_) menu.activate(*menu.confirmation_);

@@ -15,6 +15,7 @@ struct PanelPreferences {
   bool show_seconds = false;
   PanelTheme theme = PanelTheme::system;
   WorkspaceDisplay workspaces = WorkspaceDisplay::name;
+  std::string theme_id;
 
   bool operator==(const PanelPreferences &) const = default;
 };

@@ -302,7 +302,8 @@ bool check_preferences_storage() {
       g_dir_make_tmp("plainroot-panel-preferences-XXXXXX", nullptr), g_free);
   if (!temporary) return false;
   const auto path = std::filesystem::path(temporary.get()) / "plainroot" / "panel.ini";
-  const PanelPreferences selected{true, true, PanelTheme::dark, WorkspaceDisplay::id_and_name};
+  const PanelPreferences selected{true, true, PanelTheme::dark, WorkspaceDisplay::id_and_name,
+                                  "generated:palette:blue:default"};
   const bool passed = require(load_panel_preferences(path) == PanelPreferences{},
                               "start with defaults when no preferences exist") &&
       require(save_panel_preferences(path, selected) && load_panel_preferences(path) == selected,

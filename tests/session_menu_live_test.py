@@ -176,7 +176,9 @@ def main():
 
                 if pointer.is_file() and width >= 390:
                     # Each shortcut has its own column and one hit target for icon and label.
-                    for shortcut, position, y in zip(shortcuts, (304, 192, 80), (136, 164, 136)):
+                    menu_width = min(440, width - 22)
+                    positions = [8 + round(menu_width * fraction) for fraction in (0.804, 0.5, 0.196)]
+                    for shortcut, position, y in zip(shortcuts, positions, (136, 164, 136)):
                         open_menu()
                         click(position if rtl else width - position, y)
                         expected.append(f"{shortcut} ")
@@ -245,6 +247,9 @@ def main():
                                     "widgets SetWidgetsEnabled 0", f"widgets AddWidget 1 {output}"], requests
                 assert power_actions() == ["Reboot", "PowerOff"] and panel.poll() is None
                 print(f"{locale} {width}×{height}: confirmations, shortcuts, and widget settings passed.")
+            except Exception:
+                screenshot(output).save(Path(os.environ["XDG_STATE_HOME"]) / "panel-session-menu-failure.png")
+                raise
             finally:
                 for process in (panel, service):
                     if process is not None and process.poll() is None:

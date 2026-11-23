@@ -376,3 +376,11 @@ msgstr "%s vorm."
 #, c-format
 msgid "%s PM"
 msgstr "%s nachm."
+
+#: src/panel_settings.cpp
+msgid "Color mode"
+msgstr "Farbmodus"
+
+#: src/panel_settings.cpp
+msgid "Follow system"
+msgstr "Systemeinstellung"

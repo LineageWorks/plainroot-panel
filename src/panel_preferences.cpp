@@ -44,6 +44,9 @@ PanelPreferences load_panel_preferences(const std::filesystem::path &path) {
   const auto theme = g_key_file_get_integer(file.get(), group, "Theme", nullptr);
   if (theme >= 0 && theme <= static_cast<int>(PanelTheme::dark))
     preferences.theme = static_cast<PanelTheme>(theme);
+  const std::unique_ptr<char, decltype(&g_free)> id(
+      g_key_file_get_string(file.get(), group, "ThemeId", nullptr), g_free);
+  if (id) preferences.theme_id = id.get();
   const auto workspaces = g_key_file_get_integer(file.get(), group, "WorkspaceDisplay", nullptr);
   if (workspaces >= 0 && workspaces <= static_cast<int>(WorkspaceDisplay::id_and_name))
     preferences.workspaces = static_cast<WorkspaceDisplay>(workspaces);
@@ -58,6 +61,7 @@ bool save_panel_preferences(const std::filesystem::path &path, const PanelPrefer
   g_key_file_set_boolean(file.get(), group, "TwelveHourClock", preferences.twelve_hour_clock);
   g_key_file_set_boolean(file.get(), group, "ShowSeconds", preferences.show_seconds);
   g_key_file_set_integer(file.get(), group, "Theme", static_cast<int>(preferences.theme));
+  g_key_file_set_string(file.get(), group, "ThemeId", preferences.theme_id.c_str());
   g_key_file_set_integer(file.get(), group, "WorkspaceDisplay", static_cast<int>(preferences.workspaces));
   size_t length = 0;
   const std::unique_ptr<char, decltype(&g_free)> data(

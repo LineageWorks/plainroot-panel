@@ -56,7 +56,7 @@ struct BarSurface {
               const std::string &clock_text) {
     output_name = output.name;
     width = output.width_logical;
-    set_menu_height(output.height_logical);
+    set_menu_size(output.width_logical, output.height_logical);
     context = create_status_bar_context(plainroot_i18n_language_tag_v1());
     if (context == nullptr || !view.build(context, clock_text,
         [](void *data, plainroot_ui_widget *) {
@@ -198,8 +198,9 @@ struct BarSurface {
     return find_action() != nullptr;
   }
 
-  void set_menu_height(uint32_t output_height) {
-    session_menu.set_available_height(output_height > kBarHeight ? output_height - kBarHeight : 0);
+  void set_menu_size(uint32_t output_width, uint32_t output_height) {
+    session_menu.set_available_size(output_width,
+        output_height > kBarHeight ? output_height - kBarHeight : 0);
   }
 
   bool enter_keyboard() {
@@ -633,13 +634,14 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
     surface->session_menu.notifications_changed(surface->window);
 }
 
-bool PanelSession::apply_theme(PanelTheme theme) {
+bool PanelSession::apply_theme(const PanelPreferences &preferences) {
   constexpr std::array variants{PLAINROOT_TOOLKIT_THEME_VARIANT_FOLLOW_ACTIVE,
                                 PLAINROOT_TOOLKIT_THEME_VARIANT_LIGHT,
                                 PLAINROOT_TOOLKIT_THEME_VARIANT_DARK};
   std::array<char, 512> error{};
-  if (plainroot_toolkit_application_set_theme_variant_v1(
-          application_, variants[static_cast<size_t>(theme)], error.data(), error.size()) ==
+  if (plainroot_toolkit_application_set_theme_selection_v1(
+          application_, preferences.theme_id.c_str(), variants[static_cast<size_t>(preferences.theme)],
+          error.data(), error.size()) ==
       PLAINROOT_TOOLKIT_RESULT_OK)
     return true;
   std::fprintf(stderr, "plainroot-panel: unable to apply the panel theme: %s\n", error.data());
@@ -649,10 +651,10 @@ bool PanelSession::apply_theme(PanelTheme theme) {
 bool PanelSession::change_preferences(const PanelPreferences &next) {
   const auto previous = preferences_;
   if (next == previous) return true;
-  const bool theme_changed = next.theme != previous.theme;
-  if (theme_changed && !apply_theme(next.theme)) return false;
+  const bool theme_changed = next.theme != previous.theme || next.theme_id != previous.theme_id;
+  if (theme_changed && !apply_theme(next)) return false;
   if (!save_panel_preferences(preferences_path_, next)) {
-    if (theme_changed) (void)apply_theme(previous.theme);
+    if (theme_changed) (void)apply_theme(previous);
     std::fprintf(stderr, "plainroot-panel: unable to save %s\n", preferences_path_.c_str());
     return false;
   }
@@ -728,13 +730,19 @@ bool PanelSession::reconcile_outputs() {
           [](BarSurface &surface, const auto &output) {
             surface.tray.set_position(output.x, output.y);
             surface.title_tooltip.set_output_height(output.height_logical);
-            surface.set_menu_height(output.height_logical);
+            surface.set_menu_size(output.width_logical, output.height_logical);
           }))
     return false;
   if (surfaces_.empty())
     tray_host_.stop();
   else {
-    if (restore_theme_ && apply_theme(preferences_.theme)) restore_theme_ = false;
+    if (restore_theme_) {
+      if (!apply_theme(preferences_) && !preferences_.theme_id.empty()) {
+        preferences_.theme_id.clear();
+        (void)apply_theme(preferences_);
+      }
+      restore_theme_ = false;
+    }
     tray_host_.start();
   }
   return true;

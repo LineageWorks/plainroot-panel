@@ -376,3 +376,11 @@ msgstr "%s ДП"
 #, c-format
 msgid "%s PM"
 msgstr "%s ПП"
+
+#: src/panel_settings.cpp
+msgid "Color mode"
+msgstr "Цветовой режим"
+
+#: src/panel_settings.cpp
+msgid "Follow system"
+msgstr "Как в системе"

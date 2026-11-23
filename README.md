@@ -48,9 +48,10 @@ workspace controls and returns to the previous workspace. Compact bars
 label the button **Exit**.
 
 **Panel settings** controls the clock format and seconds, the panel theme,
-and workspace labels across all outputs. The theme follows the system by
-default. Light and Dark use the corresponding variant of the system
-palette for the panel. Workspace labels can show the ID, the ID with the
+and workspace labels across all outputs. Choose the system theme or a
+saved Appearance palette with light and dark variants for the panel. Color mode independently follows
+the system or selects the light or dark variant of the panel palette.
+Workspace labels can show the ID, the ID with the
 name, or the name with the ID as a fallback. The panel saves these settings
 in `$XDG_CONFIG_HOME/plainroot/panel.ini` as you change them.
 
@@ -178,6 +179,13 @@ session's data directory and then runs the title probe with the larger theme.
       just debug-session --phone --orientation landscape -- \
       python3 plainroot-panel/tests/theme_live_test.py \
       build/plainroot-panel de /path/to/generated-theme.json
+
+The settings probe checks that long menus stay usable in landscape and that
+the panel palette and color mode persist after a restart.
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone --orientation landscape -- \
+      python3 plainroot-panel/tests/panel_settings_live_test.py \
+      build/plainroot-panel he /path/to/generated-theme.json
 
 The hotplug probe runs in an isolated nested Hyprland session:
 

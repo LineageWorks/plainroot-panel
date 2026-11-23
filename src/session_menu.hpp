@@ -34,7 +34,7 @@ class SessionMenu final {
   void notifications_changed(plainroot_toolkit_window *bar);
   void preferences_changed();
   void stop_widget_editing() { widget_settings_.stop_editing(); }
-  void set_available_height(uint32_t height);
+  void set_available_size(uint32_t width, uint32_t height);
   void reposition_after_layout();
   const plainroot_ui_widget *anchor() const { return popup_ ? button_ : nullptr; }
   plainroot_ui_widget *button() const { return button_; }
@@ -80,6 +80,7 @@ class SessionMenu final {
   plainroot_ui_widget *tabs_ = nullptr;
   std::array<plainroot_ui_widget *, 3> pages_{};
   uint32_t available_height_ = 0;
+  uint32_t available_width_ = 0;
   unsigned reposition_source_ = 0;
   std::optional<SessionAction> confirmation_;
   std::array<ActionButton, 4> action_buttons_{{

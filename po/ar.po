@@ -376,3 +376,11 @@ msgstr "%s ص"
 #, c-format
 msgid "%s PM"
 msgstr "%s م"
+
+#: src/panel_settings.cpp
+msgid "Color mode"
+msgstr "نمط الألوان"
+
+#: src/panel_settings.cpp
+msgid "Follow system"
+msgstr "اتباع النظام"

@@ -406,3 +406,11 @@ msgstr ""
 #, c-format
 msgid "%s PM"
 msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Color mode"
+msgstr ""
+
+#: src/panel_settings.cpp
+msgid "Follow system"
+msgstr ""

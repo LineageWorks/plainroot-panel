@@ -376,3 +376,11 @@ msgstr "%s לפנה״צ"
 #, c-format
 msgid "%s PM"
 msgstr "%s אחה״צ"
+
+#: src/panel_settings.cpp
+msgid "Color mode"
+msgstr "מצב צבע"
+
+#: src/panel_settings.cpp
+msgid "Follow system"
+msgstr "לפי הגדרת המערכת"
