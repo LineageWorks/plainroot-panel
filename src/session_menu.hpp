@@ -22,7 +22,7 @@ class SessionMenu final {
 
   SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
               plainroot_notification_history_watch *watch, const PanelPreferences &preferences)
-      : app_(app), history_(history), preferences_(preferences), notification_list_(watch) {}
+      : app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,

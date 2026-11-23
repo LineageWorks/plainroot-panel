@@ -478,6 +478,7 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this) {}
 
 PanelSession::~PanelSession() {
+  surfaces_.clear();
   plainroot_notification_history_watch_destroy_v1(notification_watch_);
   plainroot_toolkit_application_set_outputs_changed_callback_v1(
       application_, nullptr, nullptr);
@@ -486,8 +487,8 @@ PanelSession::~PanelSession() {
 }
 
 bool PanelSession::start() {
-  notification_watch_ = plainroot_notification_history_watch_create_v4(
-      [](void *data, const plainroot_notification_history_entry_v4 *entries, size_t count) {
+  notification_watch_ = plainroot_notification_history_watch_create_v5(
+      [](void *data, const plainroot_notification_history_entry_v5 *entries, size_t count) {
         try {
           static_cast<PanelSession *>(data)->update_notifications(entries, count);
         } catch (...) {
@@ -605,12 +606,13 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
     surface->set_tray(tray_items_);
 }
 
-void PanelSession::update_notifications(const plainroot_notification_history_entry_v4 *entries,
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v5 *entries,
                                         size_t count) {
   std::vector<NotificationEntry> next;
   next.reserve(count);
   for (size_t index = 0; index < count; ++index) {
-    const auto &entry = entries[index].base;
+    const auto &snapshot = entries[index];
+    const auto &entry = snapshot.base.base;
     std::shared_ptr<const NotificationIcon> icon;
     if (entry.icon.rgba != nullptr) {
       const auto &pixels = entry.icon;
@@ -625,8 +627,12 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
             pixels.width, pixels.height, {rgba.begin(), rgba.end()}});
       }
     }
-    next.push_back({entry.base.id, entry.base.summary, entry.base.body, entry.base.urgency,
-                    std::move(icon), entries[index].application});
+    auto &item = next.emplace_back(NotificationEntry{
+        entry.base.id, entry.base.summary, entry.base.body, entry.base.urgency,
+        std::move(icon), snapshot.base.application, {}, snapshot.action_icons != 0});
+    item.actions.reserve(snapshot.action_count);
+    for (size_t index = 0; index < snapshot.action_count; ++index)
+      item.actions.push_back({snapshot.actions[index].key, snapshot.actions[index].label});
   }
   if (next == notifications_) return;
   notifications_ = std::move(next);

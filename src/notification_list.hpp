@@ -6,6 +6,7 @@
 #include <plainroot/ui/widgets.h>
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -17,6 +18,12 @@ struct NotificationIcon {
   std::vector<uint8_t> rgba;
 };
 
+struct NotificationAction {
+  std::string key;
+  std::string label;
+  bool operator==(const NotificationAction &) const = default;
+};
+
 struct NotificationEntry {
   uint32_t id;
   std::string summary;
@@ -24,12 +31,15 @@ struct NotificationEntry {
   plainroot_notification_urgency_v1 urgency;
   std::shared_ptr<const NotificationIcon> icon;
   std::string application;
+  std::vector<NotificationAction> actions;
+  bool action_icons;
   bool operator==(const NotificationEntry &) const = default;
 };
 
 class NotificationList {
  public:
-  explicit NotificationList(plainroot_notification_history_watch *watch) : watch_(watch) {}
+  NotificationList(plainroot_toolkit_application *app, plainroot_notification_history_watch *watch)
+      : application_(app), watch_(watch) {}
   plainroot_ui_widget *build(plainroot_ui_context *context);
   void attach(plainroot_toolkit_window *window) { window_ = window; }
   void detach();
@@ -44,15 +54,33 @@ class NotificationList {
     std::shared_ptr<const NotificationIcon> icon;
     plainroot_render_image_id id;
   };
+  struct ActionButton {
+    plainroot_ui_widget *widget;
+    uint32_t id;
+    std::string key;
+  };
+  struct ActionRequest {
+    uint32_t id;
+    std::string key;
+    uint64_t request = 0;
+    unsigned timeout = 0;
+  };
 
   plainroot_ui_widget *add_entry(plainroot_ui_widget *list, const NotificationEntry &entry,
-                                std::vector<Texture> &textures);
+                                std::vector<Texture> &textures, std::vector<ActionButton> &actions);
+  bool add_actions(plainroot_ui_widget *text, const NotificationEntry &entry,
+                   std::vector<Texture> &textures, std::vector<ActionButton> &actions);
+  void begin_action(const ActionButton &button);
+  void finish_action(const char *token);
   bool add_icon(plainroot_ui_widget *row, const std::shared_ptr<const NotificationIcon> &icon,
                 std::vector<Texture> &textures);
   void retire_unused(std::span<const Texture> previous, std::span<const Texture> current);
+  plainroot_toolkit_application *application_;
   plainroot_notification_history_watch *watch_;
   plainroot_toolkit_window *window_ = nullptr;
   std::vector<DismissButton> buttons_;
+  std::vector<ActionButton> action_buttons_;
+  std::optional<ActionRequest> action_request_;
   std::vector<Texture> textures_;
   std::vector<plainroot_render_image_id> retired_;
   unsigned cleanup_source_ = 0;
