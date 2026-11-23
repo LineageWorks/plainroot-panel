@@ -23,6 +23,7 @@ struct NotificationEntry {
   std::string body;
   plainroot_notification_urgency_v1 urgency;
   std::shared_ptr<const NotificationIcon> icon;
+  std::string application;
   bool operator==(const NotificationEntry &) const = default;
 };
 

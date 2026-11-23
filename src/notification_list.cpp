@@ -89,6 +89,15 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
       plainroot_ui_label_set_typography_v1(title, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
 
+  const bool has_application = !entry.application.empty() && entry.application != summary;
+  if (has_application) {
+    auto *label = plainroot_ui_label_create_v1(context_, entry.application.data(),
+        entry.application.size(), info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3}, 0);
+    if (!add(text, label) || plainroot_ui_label_set_typography_v1(label,
+            PLAINROOT_UI_LABEL_LABEL_SMALL) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  }
+
   bool has_body = false;
   if (!entry.body.empty()) {
     const std::unique_ptr<plainroot_notification_body, decltype(&plainroot_notification_body_destroy)>
@@ -124,8 +133,9 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
         return nullptr;
     }
   }
-  if (plainroot_ui_list_item_set_variant_v1(row, has_body ? PLAINROOT_UI_LIST_ITEM_THREE_LINE
-                                                        : PLAINROOT_UI_LIST_ITEM_ONE_LINE) !=
+  const auto variant = has_body ? PLAINROOT_UI_LIST_ITEM_THREE_LINE
+      : has_application ? PLAINROOT_UI_LIST_ITEM_TWO_LINE : PLAINROOT_UI_LIST_ITEM_ONE_LINE;
+  if (plainroot_ui_list_item_set_variant_v1(row, variant) !=
       PLAINROOT_UI_RESULT_OK)
     return nullptr;
 

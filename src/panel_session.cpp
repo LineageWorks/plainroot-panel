@@ -486,8 +486,8 @@ PanelSession::~PanelSession() {
 }
 
 bool PanelSession::start() {
-  notification_watch_ = plainroot_notification_history_watch_create_v3(
-      [](void *data, const plainroot_notification_history_entry_v3 *entries, size_t count) {
+  notification_watch_ = plainroot_notification_history_watch_create_v4(
+      [](void *data, const plainroot_notification_history_entry_v4 *entries, size_t count) {
         try {
           static_cast<PanelSession *>(data)->update_notifications(entries, count);
         } catch (...) {
@@ -605,12 +605,12 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
     surface->set_tray(tray_items_);
 }
 
-void PanelSession::update_notifications(const plainroot_notification_history_entry_v3 *entries,
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v4 *entries,
                                         size_t count) {
   std::vector<NotificationEntry> next;
   next.reserve(count);
   for (size_t index = 0; index < count; ++index) {
-    const auto &entry = entries[index];
+    const auto &entry = entries[index].base;
     std::shared_ptr<const NotificationIcon> icon;
     if (entry.icon.rgba != nullptr) {
       const auto &pixels = entry.icon;
@@ -626,7 +626,7 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
       }
     }
     next.push_back({entry.base.id, entry.base.summary, entry.base.body, entry.base.urgency,
-                    std::move(icon)});
+                    std::move(icon), entries[index].application});
   }
   if (next == notifications_) return;
   notifications_ = std::move(next);
