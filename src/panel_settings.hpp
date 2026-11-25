@@ -17,7 +17,6 @@ class PanelSettings final {
 
   plainroot_ui_widget *build(plainroot_ui_context *context, const PanelPreferences &preferences,
                              Change change, void *data);
-  void reload_themes();
   void refresh(const PanelPreferences &preferences);
   void close_choices();
 
@@ -47,6 +46,7 @@ class PanelSettings final {
   };
 
   static std::vector<Theme> saved_themes();
+  void reload_themes();
   bool add_choice(plainroot_ui_widget *page, Field field, const char *label);
   bool set_options(Choice &choice, std::vector<std::string> labels);
   void select(Field field, size_t index);

@@ -12,6 +12,7 @@ class TitleTooltip final {
  public:
   explicit TitleTooltip(plainroot_toolkit_application *application);
   ~TitleTooltip();
+  bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
 
   void attach(plainroot_toolkit_window *parent, plainroot_ui_widget *label,
               uint64_t output, uint32_t output_height);

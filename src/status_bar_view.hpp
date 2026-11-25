@@ -3,13 +3,19 @@
 
 #include "power_indicator.hpp"
 
-#include <plainroot/ui/widgets.h>
+#include <plainroot/toolkit/toolkit.h>
 
+#include <memory>
 #include <string_view>
 
 namespace plainroot::panel {
 
-plainroot_ui_context *create_status_bar_context(const char *language, bool rich_text_emphasis = false);
+using StatusBarFonts = std::unique_ptr<plainroot_toolkit_font_set,
+    decltype(&plainroot_toolkit_font_set_destroy)>;
+StatusBarFonts resolve_status_bar_fonts(const char *language);
+plainroot_ui_context *create_status_bar_context(
+    const char *language,
+    const plainroot_toolkit_font_set *prepared_fonts = nullptr);
 
 struct StatusBarView final {
   plainroot_ui_widget *workspaces = nullptr;

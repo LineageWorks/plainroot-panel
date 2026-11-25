@@ -1,4 +1,5 @@
 #include "notification_list.hpp"
+#include "status_bar_view.hpp"
 #include "tray_icon_lookup.hpp"
 
 #include <plainroot/i18n/i18n.h>
@@ -8,6 +9,7 @@
 #include <glib.h>
 
 #include <algorithm>
+#include <array>
 #include <string_view>
 #include <utility>
 
@@ -162,6 +164,72 @@ bool NotificationList::add_actions(plainroot_ui_widget *text, const Notification
   return true;
 }
 
+void NotificationList::prepare_emphasis(const std::string &body) {
+  constexpr uint32_t bold = PLAINROOT_NOTIFICATION_MARKUP_BOLD;
+  constexpr uint32_t italic = PLAINROOT_NOTIFICATION_MARKUP_ITALIC;
+  constexpr std::array styles{
+      std::pair{bold, uint32_t{PLAINROOT_UI_RICH_TEXT_BOLD}},
+      std::pair{italic, uint32_t{PLAINROOT_UI_RICH_TEXT_ITALIC}},
+      std::pair{bold | italic, uint32_t{PLAINROOT_UI_RICH_TEXT_BOLD | PLAINROOT_UI_RICH_TEXT_ITALIC}},
+  };
+  constexpr uint32_t all_styles = (1u << bold) | (1u << italic) | (1u << (bold | italic));
+  if (font_requests_->styles == all_styles || body.find('<') == std::string::npos) return;
+  uint32_t required = 0;
+  plainroot_notification_markup_visit_v2(body.data(), body.size(),
+      [](void *data, const plainroot_notification_markup_span_v2 *spans, size_t count) {
+        auto &required = *static_cast<uint32_t *>(data);
+        for (const auto &span : std::span(spans, count))
+          if (span.base.length != 0)
+            required |= 1u << (span.base.style & (bold | italic));
+      }, &required);
+
+  struct Task {
+    std::weak_ptr<FontRequests> requests;
+    std::string language;
+    uint32_t style;
+    StatusBarFonts fonts{nullptr, plainroot_toolkit_font_set_destroy};
+  };
+  for (const auto &[markup, style] : styles) {
+    const uint32_t bit = 1u << markup;
+    if ((required & ~font_requests_->styles & bit) == 0) continue;
+    const char *language = plainroot_i18n_language_tag_v1();
+    auto task = std::make_unique<Task>(Task{font_requests_, language != nullptr ? language : "", style});
+    auto *thread = g_thread_try_new("panel-fonts", [](void *data) -> gpointer {
+      auto &task = *static_cast<Task *>(data);
+      plainroot_toolkit_font_resolver_options_v1 options{};
+      options.struct_size = sizeof(options);
+      options.language = task.language.c_str();
+      task.fonts.reset(plainroot_toolkit_font_set_create_for_emphasis_v1(&options, task.style));
+      g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, [](void *data) -> gboolean {
+        const auto &task = *static_cast<Task *>(data);
+        const auto requests = task.requests.lock();
+        const auto count = plainroot_toolkit_font_set_face_count(task.fonts.get());
+        std::array<plainroot_ui_font_face_v1, 64> faces;
+        if (!requests || count == 0 || count > faces.size()) return G_SOURCE_REMOVE;
+        for (size_t index = 0; index < count; ++index) {
+          plainroot_toolkit_font_face_info_v1 face{};
+          face.struct_size = sizeof(face);
+          if (!plainroot_toolkit_font_set_face_v1(task.fonts.get(), index, &face))
+            return G_SOURCE_REMOVE;
+          faces[index] = {sizeof(faces[index]), face.font_data, face.font_data_size,
+                          face.face_index, nullptr, 0};
+        }
+        auto &list = requests->list;
+        if (plainroot_ui_context_set_rich_text_faces_v1(
+                list.context_, task.style, faces.data(), count) == PLAINROOT_UI_RESULT_OK &&
+            list.window_ != nullptr)
+          (void)plainroot_toolkit_window_request_redraw(list.window_);
+        return G_SOURCE_REMOVE;
+      }, data, [](void *data) { delete static_cast<Task *>(data); });
+      return nullptr;
+    }, task.get(), nullptr);
+    if (thread == nullptr) continue;
+    font_requests_->styles |= bit;
+    task.release();
+    g_thread_unref(thread);
+  }
+}
+
 plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
                                                 const NotificationEntry &entry,
                                                 std::vector<Texture> &textures,
@@ -221,6 +289,7 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
       if (!add(text, widget) || plainroot_notification_body_append_v1(body.get(), widget, &options) !=
               PLAINROOT_UI_RESULT_OK)
         return nullptr;
+      prepare_emphasis(entry.body);
     }
   }
   if (!add_actions(text, entry, textures, actions)) return nullptr;
@@ -251,6 +320,7 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
 }
 
 plainroot_ui_widget *NotificationList::build(plainroot_ui_context *context) {
+  font_requests_ = std::make_shared<FontRequests>(FontRequests{*this});
   context_ = context;
   list_ = nullptr;
   buttons_.clear();

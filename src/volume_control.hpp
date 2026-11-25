@@ -18,6 +18,7 @@ class VolumeControl final {
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, void *data);
   void show(plainroot_toolkit_window *parent);
+  bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   void close();
   bool update(const AudioLevels &levels);
   void reposition_after_layout();
@@ -31,7 +32,7 @@ class VolumeControl final {
     plainroot_ui_widget *mute = nullptr;
   };
 
-  bool build_popup();
+  bool build_popup(const plainroot_toolkit_font_set *fonts);
   bool position(plainroot_toolkit_layer_popup_position_v1 &position) const;
   void sync_popup();
 

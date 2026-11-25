@@ -151,8 +151,8 @@ bool VolumeControl::build(plainroot_ui_context *context, plainroot_ui_widget *gr
       add(group, button_);
 }
 
-bool VolumeControl::build_popup() {
-  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1());
+bool VolumeControl::build_popup(const plainroot_toolkit_font_set *fonts) {
+  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
   if (popup_context_ == nullptr) return false;
   float edge = 16;
   float gap = 8;
@@ -229,13 +229,15 @@ bool VolumeControl::position(plainroot_toolkit_layer_popup_position_v1 &result) 
   return panel_popup_position(parent_, button_, 320, 200, !rtl, result);
 }
 
+bool VolumeControl::prepare(const plainroot_toolkit_font_set *fonts) {
+  if (popup_context_ != nullptr || build_popup(fonts)) return true;
+  if (popup_context_ != nullptr)
+    plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
+  return false;
+}
+
 void VolumeControl::show(plainroot_toolkit_window *parent) {
-  if (popup_ != nullptr) return;
-  if (popup_context_ == nullptr && !build_popup()) {
-    if (popup_context_ != nullptr)
-      plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
-    return;
-  }
+  if (popup_ != nullptr || !prepare()) return;
   parent_ = parent;
   sync_popup();
   plainroot_toolkit_layer_popup_options_v1 options{};

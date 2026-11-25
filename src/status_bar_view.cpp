@@ -35,19 +35,23 @@ plainroot_ui_widget *make_label(plainroot_ui_context *context,
 
 }  // namespace
 
-plainroot_ui_context *create_status_bar_context(const char *language, bool rich_text_emphasis) {
+StatusBarFonts resolve_status_bar_fonts(const char *language) {
   plainroot_toolkit_font_resolver_options_v1 font_options{};
   font_options.struct_size = sizeof(font_options);
   font_options.language = language;
-  const auto fonts = std::unique_ptr<plainroot_toolkit_font_set,
-      decltype(&plainroot_toolkit_font_set_destroy)>(
-      rich_text_emphasis ? plainroot_toolkit_font_set_create_with_emphasis_v1(&font_options)
-                         : plainroot_toolkit_font_set_create_v1(&font_options),
-      plainroot_toolkit_font_set_destroy);
+  return {plainroot_toolkit_font_set_create_v1(&font_options),
+          plainroot_toolkit_font_set_destroy};
+}
+
+plainroot_ui_context *create_status_bar_context(const char *language,
+                                               const plainroot_toolkit_font_set *prepared_fonts) {
+  const auto fonts = prepared_fonts == nullptr ? resolve_status_bar_fonts(language)
+      : StatusBarFonts{nullptr, plainroot_toolkit_font_set_destroy};
+  if (prepared_fonts == nullptr) prepared_fonts = fonts.get();
 
   plainroot_ui_theme_v3 theme{};
   theme.struct_size = sizeof(theme);
-  if (!fonts || plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_DARK, &theme) !=
+  if (prepared_fonts == nullptr || plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_DARK, &theme) !=
                     PLAINROOT_UI_RESULT_OK)
     return nullptr;
 
@@ -65,7 +69,7 @@ plainroot_ui_context *create_status_bar_context(const char *language, bool rich_
           ? PLAINROOT_UI_TEXT_RTL
           : PLAINROOT_UI_TEXT_LTR;
   options.base.theme = &theme;
-  return plainroot_toolkit_ui_context_create_with_fonts_v1(fonts.get(), &options);
+  return plainroot_toolkit_ui_context_create_with_fonts_v1(prepared_fonts, &options);
 }
 
 bool StatusBarView::build(plainroot_ui_context *context,

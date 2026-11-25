@@ -308,8 +308,8 @@ bool SessionMenu::update_notification_badge() {
   return true;
 }
 
-bool SessionMenu::build_popup() {
-  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), true);
+bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
+  popup_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
   if (popup_context_ == nullptr) return false;
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }
@@ -444,18 +444,16 @@ void SessionMenu::set_available_size(uint32_t width, uint32_t height) {
   reposition_after_layout();
 }
 
+bool SessionMenu::prepare(const plainroot_toolkit_font_set *fonts) {
+  if (popup_context_ != nullptr || build_popup(fonts)) return true;
+  if (popup_context_ != nullptr)
+    plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
+  panel_settings_ = {};
+  return false;
+}
+
 void SessionMenu::show(plainroot_toolkit_window *parent) {
-  if (popup_ != nullptr) return;
-  if (popup_context_ == nullptr) {
-    if (!build_popup()) {
-      if (popup_context_ != nullptr)
-        plainroot_ui_context_destroy(std::exchange(popup_context_, nullptr));
-      panel_settings_ = {};
-      return;
-    }
-  } else {
-    panel_settings_.reload_themes();
-  }
+  if (popup_ != nullptr || !prepare()) return;
   parent_ = parent;
   plainroot_toolkit_layer_popup_options_v1 options{};
   options.struct_size = sizeof(options);

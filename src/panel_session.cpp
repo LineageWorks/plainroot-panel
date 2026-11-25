@@ -53,11 +53,11 @@ struct BarSurface {
   }
 
   bool create(const plainroot_toolkit_output_v1 &output,
-              const std::string &clock_text) {
+              const std::string &clock_text, const plainroot_toolkit_font_set *fonts) {
     output_name = output.name;
     width = output.width_logical;
     set_menu_size(output.width_logical, output.height_logical);
-    context = create_status_bar_context(plainroot_i18n_language_tag_v1());
+    context = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
     if (context == nullptr || !view.build(context, clock_text,
         [](void *data, plainroot_ui_widget *) {
           auto &surface = *static_cast<BarSurface *>(data);
@@ -495,7 +495,7 @@ bool PanelSession::start() {
         }
       }, this);
   clock_fd_ = timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK);
-  if (clock_fd_ < 0 || !update_clock() || !reconcile_outputs())
+  if (clock_fd_ < 0 || !update_clock() || !reconcile_outputs(true))
     return false;
 
   clock_source_ = g_unix_fd_add(
@@ -711,7 +711,7 @@ bool PanelSession::update_clock() {
                          &timer, nullptr) == 0;
 }
 
-bool PanelSession::reconcile_outputs() {
+bool PanelSession::reconcile_outputs(bool prepare_popups) {
   const auto count = plainroot_toolkit_application_output_count_v1(application_);
   std::vector<plainroot_toolkit_output_v1> outputs(count);
   for (size_t index = 0; index < count; ++index) {
@@ -721,12 +721,22 @@ bool PanelSession::reconcile_outputs() {
             application_, index, &output) != PLAINROOT_TOOLKIT_RESULT_OK)
       return false;
   }
+  StatusBarFonts regular_fonts(nullptr, plainroot_toolkit_font_set_destroy);
   if (!reconcile_output_surfaces(
           configuration_, outputs, surfaces_,
-          [this](const auto &output) -> std::unique_ptr<BarSurface> {
+          [&](const auto &output) -> std::unique_ptr<BarSurface> {
+            const auto *language = plainroot_i18n_language_tag_v1();
+            if (prepare_popups && !regular_fonts) regular_fonts = resolve_status_bar_fonts(language);
             auto surface =
                 std::make_unique<BarSurface>(application_, this, &tray_host_);
-            if (!surface->create(output, clock_text_)) return nullptr;
+            if (!surface->create(output, clock_text_, regular_fonts.get())) return nullptr;
+            if (prepare_popups) {
+              // Resolve fonts before entering the event loop to keep first clicks cheap.
+              (void)surface->session_menu.prepare(regular_fonts.get());
+              (void)surface->volume.prepare(regular_fonts.get());
+              (void)surface->popup.prepare(regular_fonts.get());
+              (void)surface->title_tooltip.prepare(regular_fonts.get());
+            }
             surface->set_compositor(compositor_);
             surface->set_power(power_);
             surface->set_audio(audio_levels_);

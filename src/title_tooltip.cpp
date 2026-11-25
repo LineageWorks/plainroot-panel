@@ -94,6 +94,14 @@ void TitleTooltip::schedule_hide() {
       }, this);
 }
 
+bool TitleTooltip::prepare(const plainroot_toolkit_font_set *fonts) {
+  if (context_ != nullptr) return true;
+  context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
+  if (context_ == nullptr) return false;
+  (void)plainroot_toolkit_application_follow_active_theme_v1(application_, context_, nullptr, 0);
+  return true;
+}
+
 void TitleTooltip::show() {
   plainroot_ui_rect_v1 anchor{};
   anchor.struct_size = sizeof(anchor);
@@ -104,11 +112,7 @@ void TitleTooltip::show() {
       parent.width < 32 || output_height_ <= parent.height + 24)
     return;
 
-  if (context_ == nullptr) {
-    context_ = create_status_bar_context(plainroot_i18n_language_tag_v1());
-    if (context_ == nullptr) return;
-    (void)plainroot_toolkit_application_follow_active_theme_v1(application_, context_, nullptr, 0);
-  }
+  if (!prepare()) return;
   if (plainroot_ui_context_clear(context_) != PLAINROOT_UI_RESULT_OK) return;
   const uint32_t width = std::min(kMaximumWidth, parent.width - 16);
   float padding = 8.0F;

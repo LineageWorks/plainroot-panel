@@ -37,7 +37,7 @@ class PanelSession final {
   friend struct BarSurface;
 
   void activate_workspace(const Workspace &workspace);
-  bool reconcile_outputs();
+  bool reconcile_outputs(bool prepare_popups = false);
   bool update_clock();
   bool change_preferences(const PanelPreferences &next);
   bool apply_theme(const PanelPreferences &preferences);

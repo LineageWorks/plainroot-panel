@@ -74,7 +74,13 @@ class NotificationList {
   void finish_action(const char *token);
   bool add_icon(plainroot_ui_widget *row, const std::shared_ptr<const NotificationIcon> &icon,
                 std::vector<Texture> &textures);
+  void prepare_emphasis(const std::string &body);
   void retire_unused(std::span<const Texture> previous, std::span<const Texture> current);
+  struct FontRequests {
+    NotificationList &list;
+    uint32_t styles = 0;
+  };
+  std::shared_ptr<FontRequests> font_requests_;
   plainroot_toolkit_application *application_;
   plainroot_notification_history_watch *watch_;
   plainroot_toolkit_window *window_ = nullptr;

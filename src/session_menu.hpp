@@ -30,6 +30,7 @@ class SessionMenu final {
              WidgetSettings::EditorStarted editor_started, PanelSettings::Change change_preferences,
              void *data, const std::string &output);
   void show(plainroot_toolkit_window *parent);
+  bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   void close();
   void notifications_changed(plainroot_toolkit_window *bar);
   void preferences_changed();
@@ -45,7 +46,7 @@ class SessionMenu final {
     SessionAction action;
   };
 
-  bool build_popup();
+  bool build_popup(const plainroot_toolkit_font_set *fonts);
   bool add_shortcuts(plainroot_ui_widget *column);
   bool add_tabs(plainroot_ui_widget *column);
   bool update_notification_badge();

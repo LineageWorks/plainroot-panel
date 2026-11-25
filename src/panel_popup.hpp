@@ -31,6 +31,7 @@ class PanelPopup final {
 
   explicit PanelPopup(plainroot_toolkit_application *application);
   ~PanelPopup();
+  bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   bool show(Kind kind, plainroot_toolkit_window *parent, plainroot_ui_widget *anchor,
             std::vector<Entry> entries, Select select, bool radio = false,
             Select context_menu = {});

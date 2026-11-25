@@ -50,21 +50,22 @@ bool PanelPopup::geometry(plainroot_toolkit_layer_popup_position_v1 &position) c
                               kind_ == Kind::workspace ? rtl_ : !rtl_, position);
 }
 
+bool PanelPopup::prepare(const plainroot_toolkit_font_set *fonts) {
+  if (context_ != nullptr) return true;
+  context_ = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
+  if (context_ == nullptr) return false;
+  auto *root = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  if (plainroot_ui_context_set_root_v1(context_, root) == PLAINROOT_UI_RESULT_OK)
+    return true;
+  plainroot_ui_context_destroy(std::exchange(context_, nullptr));
+  return false;
+}
+
 bool PanelPopup::show(Kind kind, plainroot_toolkit_window *parent,
                        plainroot_ui_widget *anchor,
                        std::vector<Entry> entries, Select select, bool radio,
                        Select context_menu) {
-  if (window_ != nullptr || entries.empty() || !select) return false;
-  if (context_ == nullptr) {
-    context_ = create_status_bar_context(plainroot_i18n_language_tag_v1());
-    if (context_ == nullptr) return false;
-    auto *root = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
-    if (plainroot_ui_context_set_root_v1(context_, root) != PLAINROOT_UI_RESULT_OK) {
-      plainroot_ui_context_destroy(context_);
-      context_ = nullptr;
-      return false;
-    }
-  }
+  if (window_ != nullptr || entries.empty() || !select || !prepare()) return false;
   if (menu_ != nullptr) plainroot_ui_widget_destroy_subtree_v1(menu_);
   menu_ = plainroot_ui_menu_create_v1(context_, nullptr, 0);
   actions_.clear();

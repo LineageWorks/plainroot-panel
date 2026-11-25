@@ -74,6 +74,9 @@ bool PanelSettings::add_choice(plainroot_ui_widget *page, Field field, const cha
   choice.button = plainroot_ui_button_create_v1(context_, "", 0, 0,
       [](void *data, plainroot_ui_widget *) {
         auto &choice = *static_cast<Choice *>(data);
+        if (choice.field == palette) {
+          try { choice.owner->reload_themes(); } catch (...) {}
+        }
         (void)plainroot_ui_menu_set_open_v1(choice.menu, 1);
       }, &choice);
   return add(page, row) && add(row, choice.button) &&
