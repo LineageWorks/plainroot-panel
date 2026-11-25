@@ -131,8 +131,7 @@ std::optional<CompositorState> parse_hyprland_state(
   const auto workspace_list = decode(workspaces);
   const auto active = decode(active_window);
   const auto input = decode(devices);
-  if (!json_is_array(monitor_list.get()) || !json_is_array(workspace_list.get()) ||
-      !json_is_object(active.get()) || !json_is_object(input.get()))
+  if (!json_is_array(monitor_list.get()) || !json_is_array(workspace_list.get()))
     return std::nullopt;
 
   CompositorState result;

@@ -112,6 +112,7 @@ enum SnapshotPart : unsigned {
   active_window_part = 1U << 2,
   devices_part = 1U << 3,
   workspace_rules_part = 1U << 4,
+  workspace_switch = 1U << 5,
   desktop_parts = monitors_part | workspaces_part | active_window_part,
   all_parts = desktop_parts | devices_part | workspace_rules_part,
 };
@@ -128,8 +129,10 @@ unsigned changed_snapshot_parts(std::string_view event) {
   if (name == "configreloaded") return all_parts;
   if (name == "activewindow" || name == "activewindowv2")
     return monitors_part | active_window_part;
+  if (name == "workspace" || name == "workspacev2" ||
+      name == "focusedmon" || name == "focusedmonv2")
+    return desktop_parts | workspace_switch;
   constexpr auto desktop_events = std::to_array<std::string_view>({
-      "workspace", "workspacev2", "focusedmon", "focusedmonv2",
       "closewindow", "createworkspace", "createworkspacev2",
       "destroyworkspace", "destroyworkspacev2", "moveworkspace",
       "moveworkspacev2", "renameworkspace", "activespecial", "activespecialv2",
@@ -311,6 +314,13 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
       auto check_devices_at = refresh_at + 15s;
       std::array<std::string, snapshot_requests.size()> snapshots;
       WorkspaceNames default_names;
+      const auto publish_snapshot = [&] {
+        auto next = parse_hyprland_state(snapshots[0], snapshots[1], snapshots[2],
+                                         snapshots[3], default_names);
+        if (!next) return false;
+        emit(std::move(*next));
+        return true;
+      };
       std::string unread;
       while (!stop.stop_requested()) {
         const auto now = Clock::now();
@@ -320,21 +330,30 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
           check_devices_at = now + 15s;
         }
         if (refresh != 0 && now >= refresh_at) {
-          bool valid = true;
-          for (size_t index = 0; index < snapshots.size() && valid; ++index) {
-            if ((refresh & (1U << index)) == 0) continue;
-            snapshots[index] = request(control, snapshot_requests[index]);
-            valid = !snapshots[index].empty() && !stop.stop_requested();
+          const unsigned requested = std::exchange(refresh, 0);
+          for (size_t index = 0; index < snapshots.size() && !stop.stop_requested(); ++index) {
+            const unsigned part = 1U << index;
+            if ((requested & part) == 0) continue;
+            auto reply = request(control, snapshot_requests[index]);
+            if (reply.empty()) {
+              refresh |= part;
+              continue;
+            }
+            snapshots[index] = std::move(reply);
+            // The monitor reply already identifies its active workspace. Publish
+            // that change before waiting for independent list and title replies.
+            if (part == monitors_part && (requested & workspace_switch) != 0)
+              (void)publish_snapshot();
           }
-          if (!valid) break;
-          if ((refresh & workspace_rules_part) != 0)
+          if (stop.stop_requested()) break;
+          if ((requested & workspace_rules_part) != 0)
             default_names = parse_hyprland_workspace_names(request(control, "j/workspacerules"));
-          if ((refresh & devices_part) != 0) check_devices_at = Clock::now() + 15s;
-          auto next = parse_hyprland_state(snapshots[0], snapshots[1], snapshots[2],
-                                           snapshots[3], default_names);
-          if (!next) break;
-          emit(std::move(*next));
-          refresh = 0;
+          if ((requested & devices_part) != 0) check_devices_at = Clock::now() + 15s;
+          if (!publish_snapshot()) refresh |= requested;
+          if (refresh != 0) {
+            refresh |= requested & workspace_switch;
+            refresh_at = Clock::now() + 100ms;
+          }
         }
         std::array<pollfd, 2> ready{{
             {command_fd_, POLLIN, 0},
@@ -349,27 +368,28 @@ void HyprlandProvider::run(const std::filesystem::path &instance,
           if (errno == EINTR) continue;
           break;
         }
-        unsigned changed_parts = 0;
-        if (ready[1].revents != 0 &&
-            ((ready[1].revents & POLLIN) == 0 ||
-             !consume_events(event_socket.get(), unread, changed_parts)))
-          break;
-        if (changed_parts != 0 && refresh == 0)
-          refresh_at = Clock::now() + 24ms;
-        refresh |= changed_parts;
-        if (ready[0].revents == 0) continue;
-        drain_signal(command_fd_);
-        if (stop.stop_requested()) break;
         std::optional<Workspace> selected;
-        {
+        if (ready[0].revents != 0) {
+          drain_signal(command_fd_);
+          if (stop.stop_requested()) break;
           std::lock_guard lock(mutex_);
           selected.swap(activation_);
         }
+        unsigned changed_parts = 0;
         if (selected) {
           dispatch_workspace(control, *selected, legacy_dispatch);
-          if (refresh == 0) refresh_at = Clock::now() + 24ms;
-          refresh |= desktop_parts;
+          changed_parts = desktop_parts | workspace_switch;
         }
+        // Dispatch can itself queue workspace events. Fold them into the same refresh.
+        if ((ready[1].revents != 0 && (ready[1].revents & POLLIN) == 0) ||
+            ((selected || (ready[1].revents & POLLIN) != 0) &&
+             !consume_events(event_socket.get(), unread, changed_parts)))
+          break;
+        if ((changed_parts & workspace_switch) != 0)
+          refresh_at = Clock::now();
+        else if (changed_parts != 0 && refresh == 0)
+          refresh_at = Clock::now() + 24ms;
+        refresh |= changed_parts;
       }
     }
     if (stop.stop_requested()) break;

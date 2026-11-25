@@ -90,6 +90,7 @@ int main() {
     return 1;
 
   const auto no_input = parse_hyprland_state(monitors, "[]", "{}", "{}");
+  const auto empty_workspace = parse_hyprland_state(monitors, "[]", "null", devices);
   const auto switched = parse_hyprland_state(monitors, "[]",
       R"({"monitor":1,"workspace":{"id":1},"title":"Previous window"})", "{}");
   const auto pinned = parse_hyprland_state(monitors, "[]",
@@ -97,6 +98,10 @@ int main() {
   if (!require(no_input && no_input->outputs.at("eDP-1").active_title.empty() &&
                    no_input->keyboard_layout.short_name.empty(),
                "clear absent window and keyboard information") ||
+      !require(empty_workspace &&
+                   empty_workspace->outputs.at("eDP-1").active_workspace == Workspace{2, "2"} &&
+                   empty_workspace->outputs.at("eDP-1").active_title.empty(),
+               "retain the active workspace when the active window reply is null") ||
       !require(switched && switched->outputs.at("eDP-1").active_title.empty() &&
                    pinned && pinned->outputs.at("eDP-1").active_title == "Pinned window",
                "hide titles retained from another workspace and honor pinned windows") ||

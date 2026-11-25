@@ -19,6 +19,10 @@ class Compositor:
         self.workspace = 1
         self.default_names = {1: "Web", 2: "Work"}
         self.title = "Initial title"
+        self.title_workspace = 1
+        self.pause_title = threading.Event()
+        self.title_requested = threading.Event()
+        self.release_title = threading.Event()
         self.layout = "English (US)"
         self.layout_index = 0
         self.stopping = threading.Event()
@@ -53,7 +57,11 @@ class Compositor:
             return [{"workspaceString": str(item), "defaultName": name}
                     for item, name in self.default_names.items()]
         if request == "j/activewindow":
-            return {"monitor": 1, "title": self.title}
+            if self.pause_title.is_set():
+                self.title_requested.set()
+                self.release_title.wait(2)
+                return "null"
+            return {"monitor": 1, "title": self.title, "workspace": {"id": self.title_workspace}}
         if request == "j/devices":
             return {"keyboards": [{"main": True, "layout": "us,ara",
                                    "active_keymap": self.layout,
@@ -61,6 +69,7 @@ class Compositor:
         self.activated.put(request)
         if request == '/dispatch hl.dsp.focus({workspace="\\050"})':
             self.workspace = 2
+            self.title_workspace = 2
             self.send("workspacev2>>2,2\n")
             return "ok"
         return "unknown request"
@@ -95,9 +104,9 @@ class Compositor:
         (self.directory / ".socket2.sock").unlink()
 
 
-def expect(messages, expected):
+def expect(messages, expected, timeout=3):
     try:
-        value = messages.get(timeout=3)
+        value = messages.get(timeout=timeout)
     except Empty as error:
         raise AssertionError(f"no state received while waiting for {expected!r}") from error
     assert value == expected, (value, expected)
@@ -122,7 +131,11 @@ def main():
         try:
             expect(messages, "1\tInitial title\tUS\tWeb")
             expect(compositor.activated, '/dispatch hl.dsp.focus({workspace="\\050"})')
-            expect(messages, "2\tInitial title\tUS\tWork")
+            activated = messages.get(timeout=3)
+            if activated == "2\t\tUS\tWork":
+                expect(messages, "2\tInitial title\tUS\tWork")
+            else:
+                assert activated == "2\tInitial title\tUS\tWork", activated
             while not compositor.snapshots.empty():
                 compositor.snapshots.get_nowait()
             compositor.title = "Edited title"
@@ -143,6 +156,17 @@ def main():
             compositor.default_names = {}
             compositor.send("configreloaded>>\n")
             expect(messages, "2\tEdited title\tARA\t2")
+
+            # The monitor snapshot reports this new workspace before it appears
+            # in the list. A slow title reply must not defer its selection.
+            compositor.pause_title.set()
+            compositor.workspace = 3
+            compositor.send("workspacev2>>3,3\n")
+            try:
+                assert compositor.title_requested.wait(3), "title request did not arrive"
+                expect(messages, "3\t\tARA\t3", timeout=0.2)
+            finally:
+                compositor.release_title.set()
 
             compositor.stop()
             compositor = None
