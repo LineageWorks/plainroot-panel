@@ -104,6 +104,7 @@ configuration_test = executable(
   'tests/configuration_test.cpp',
   dependencies: [config_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel configuration and legacy filters', configuration_test,
      args: [meson.current_source_dir() / 'tests/fixtures'])
@@ -114,6 +115,7 @@ output_reconciliation_test = executable(
   'tests/output_reconciliation_test.cpp',
   dependencies: [config_dep, toolkit_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel output reconciliation', output_reconciliation_test,
      args: [meson.current_source_dir() / 'tests/fixtures'])
@@ -134,6 +136,7 @@ status_bar_test = executable(
    'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp'],
   dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel fixed adaptive regions', status_bar_test)
 
@@ -142,6 +145,7 @@ compositor_state_test = executable(
   ['tests/compositor_state_test.cpp', 'src/compositor_state.cpp'],
   dependencies: [jansson_dep, plugins_client_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel Hyprland snapshot decoding', compositor_state_test)
 
@@ -151,6 +155,7 @@ hyprland_provider_probe = executable(
    'src/compositor_state.cpp'],
   dependencies: [glib_dep, jansson_dep, threads_dep, plugins_client_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 
 python = find_program('python3')
@@ -164,6 +169,7 @@ wayland_compositor_test = executable(
   'src/wayland_compositor_provider.cpp',
   dependencies: [glib_dep, wayland_dep, dependency('wayland-server', version: '>= 1.22')],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel Wayland compositor capabilities and lifecycle', wayland_compositor_test)
 
@@ -171,6 +177,7 @@ executable(
   'plainroot-panel-title-window',
   'tests/wayland_title_window.cpp',
   dependencies: [dependency('plainroot-wayland'), wayland_dep],
+  build_by_default: get_option('build_tests'),
 )
 
 upower_probe = executable(
@@ -178,16 +185,19 @@ upower_probe = executable(
   ['tests/upower_probe.cpp', 'src/upower_provider.cpp', 'src/dbus_connection.cpp'],
   dependencies: [glib_dep, systemd_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 upower_fixture = executable(
   'plainroot-panel-upower-fixture',
   'tests/upower_fixture.cpp',
   dependencies: [systemd_dep],
+  build_by_default: get_option('build_tests'),
 )
 executable(
   'plainroot-panel-session-action-fixture',
   'tests/session_action_fixture.cpp',
   dependencies: [systemd_dep],
+  build_by_default: get_option('build_tests'),
 )
 dbus_run_session = find_program('dbus-run-session')
 dbus_connection_test = executable(
@@ -195,6 +205,7 @@ dbus_connection_test = executable(
   ['tests/dbus_connection_test.cpp', 'src/dbus_connection.cpp'],
   dependencies: [glib_dep, systemd_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel idle D-Bus connection', dbus_run_session,
      args: ['--', dbus_connection_test], timeout: 10)
@@ -209,11 +220,13 @@ status_notifier_probe = executable(
    'src/dbus_connection.cpp'],
   dependencies: [glib_dep, systemd_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 status_notifier_fixture = executable(
   'plainroot-panel-status-notifier-fixture',
   'tests/status_notifier_fixture.cpp',
   dependencies: [systemd_dep],
+  build_by_default: get_option('build_tests'),
 )
 test('Panel StatusNotifier watcher fallback', dbus_run_session,
      args: ['--', python.full_path(), files('tests/status_notifier_watcher_test.py'),
@@ -223,6 +236,7 @@ tray_item_fixture = executable(
   'plainroot-panel-tray-item-fixture',
   'tests/tray_item_fixture.cpp',
   dependencies: [systemd_dep],
+  build_by_default: get_option('build_tests'),
 )
 status_notifier_host_probe = executable(
   'plainroot-panel-status-notifier-host-probe',
@@ -230,6 +244,7 @@ status_notifier_host_probe = executable(
    'src/dbus_connection.cpp', 'src/tray_icon_lookup.cpp', 'src/tray_menu.cpp'],
   dependencies: [glib_dep, systemd_dep, image_dep],
   include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
 )
 test('Panel StatusNotifier host lifecycle', dbus_run_session,
      args: ['--', python.full_path(), '-B', files('tests/status_notifier_host_test.py'),
@@ -239,4 +254,5 @@ executable(
   'plainroot-panel-virtual-keyboard',
   'tests/virtual_keyboard.cpp',
   dependencies: [wayland_dep, dependency('xkbcommon')],
+  build_by_default: get_option('build_tests'),
 )
