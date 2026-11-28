@@ -26,7 +26,8 @@ def main():
                   plugins / "plainroot-pluginsd", "--run", "--config"]
     output = json.loads(hypr("-j", "monitors"))[0]["name"]
     width, height = screenshot(output).size
-    pointer = build.parent / "plainroot-editor/plainroot-editor-virtual-pointer"
+    consumers_build = Path(os.environ["PLAINROOT_CONSUMERS_BUILD_ROOT"])
+    pointer = consumers_build / "plainroot-editor/plainroot-editor-virtual-pointer"
     configuration = Path(runtime) / "picker-test-layout.json"
     configuration.write_text('{"version":1,"widgets":[]}')
     env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"],

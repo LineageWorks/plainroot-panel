@@ -139,7 +139,8 @@ def main():
                 # Pointer activation starts the same keyboard-navigable popup.
                 image = screenshot(output)
                 width, height = image.size
-                pointer = build.parent / "plainroot-editor/plainroot-editor-virtual-pointer"
+                consumers_build = Path(os.environ["PLAINROOT_CONSUMERS_BUILD_ROOT"])
+                pointer = consumers_build / "plainroot-editor/plainroot-editor-virtual-pointer"
                 def click(x, y):
                     subprocess.run([pointer, str(x), str(y), str(width), str(height)],
                                    check=True)

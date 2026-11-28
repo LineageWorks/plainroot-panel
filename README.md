@@ -223,7 +223,7 @@ tray in the isolated session:
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
       python3 plainroot-panel/tests/status_notifier_live_test.py build/plainroot-panel \
-      build/plainroot-editor/plainroot-editor-virtual-pointer en
+      ../plainroot-desktop-consumers/build/plainroot-editor/plainroot-editor-virtual-pointer en
 
 To exercise a menu-only app hidden under More with the keyboard, run:
 
@@ -238,7 +238,7 @@ while the menu is open.
     PLAINROOT_POPUP_TEST_SCALE=1.25 PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 \
       just debug-session --phone-size 400x850 -- \
       python3 plainroot-panel/tests/layer_popup_live_test.py build/plainroot-panel \
-      build/plainroot-editor/plainroot-editor-virtual-pointer ar
+      ../plainroot-desktop-consumers/build/plainroot-editor/plainroot-editor-virtual-pointer ar
 
 ## License
 
