@@ -11,18 +11,14 @@ class AudioVolumeProvider;
 
 class VolumeControl final {
  public:
-  VolumeControl(plainroot_toolkit_application *app, AudioVolumeProvider &provider)
-      : app_(app), provider_(provider) {}
-  ~VolumeControl();
-
+  explicit VolumeControl(AudioVolumeProvider &provider) : provider_(provider) {}
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, void *data);
-  void show(plainroot_toolkit_window *parent);
-  bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
-  void close();
+  plainroot_ui_widget *build_page(plainroot_ui_context *context);
+  void sync_page();
   bool update(const AudioLevels &levels);
-  void reposition_after_layout();
-  const plainroot_ui_widget *anchor() const { return popup_ != nullptr ? button_ : nullptr; }
+  plainroot_ui_widget *button() const { return button_; }
+  plainroot_ui_widget *first_control() const { return controls_[bar_device()].mute; }
 
  private:
   struct Controls {
@@ -32,23 +28,20 @@ class VolumeControl final {
     plainroot_ui_widget *mute = nullptr;
   };
 
-  bool build_popup(const plainroot_toolkit_font_set *fonts);
-  bool position(plainroot_toolkit_layer_popup_position_v1 &position) const;
-  void sync_popup();
+  AudioDevice bar_device() const {
+    return levels_[output_device].available ? output_device : input_device;
+  }
 
-  plainroot_toolkit_application *app_;
   AudioVolumeProvider &provider_;
-  plainroot_toolkit_window *parent_ = nullptr;
-  plainroot_toolkit_window *popup_ = nullptr;
   plainroot_ui_context *bar_context_ = nullptr;
-  plainroot_ui_context *popup_context_ = nullptr;
+  plainroot_ui_context *page_context_ = nullptr;
   plainroot_ui_widget *group_ = nullptr;
   plainroot_ui_widget *button_ = nullptr;
   plainroot_ui_button_activated_fn opened_ = nullptr;
   void *open_data_ = nullptr;
   AudioLevels levels_;
   std::array<Controls, 2> controls_;
-  unsigned reposition_source_ = 0;
+  double scroll_remainder_ = 0;
   bool syncing_ = false;
 };
 

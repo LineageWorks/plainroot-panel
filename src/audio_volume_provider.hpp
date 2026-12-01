@@ -20,7 +20,8 @@ class AudioVolumeProvider final {
 
   void start();
   bool set_volume(AudioDevice device, double percent);
-  bool set_mute(AudioDevice device, bool muted);
+  void adjust_volume(AudioDevice device, double delta);
+  void toggle_mute(AudioDevice device);
 
  private:
   struct Device {
@@ -37,6 +38,7 @@ class AudioVolumeProvider final {
   void on_subscription(pa_subscription_event_type_t event, uint32_t index);
   void refresh(unsigned changes = 0);
   void read_endpoint(AudioDevice device);
+  bool set_mute(AudioDevice device, bool muted);
   void flush_volumes();
   void complete_query();
   void publish(const AudioLevels &levels);
@@ -63,6 +65,13 @@ class AudioVolumeProvider final {
   bool resync_controls_ = false;
   std::array<Device, 2> devices_;
   std::array<Device, 2> incoming_;
+  // Keep rapid relative adjustments cumulative until the mixer acknowledges them.
+  struct Intent {
+    std::string name;
+    std::optional<double> percent;
+    std::optional<bool> muted;
+  };
+  std::array<Intent, 2> intents_;
   AudioLevels published_;
 };
 

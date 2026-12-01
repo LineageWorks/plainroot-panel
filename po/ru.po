@@ -384,3 +384,9 @@ msgstr "Цветовой режим"
 #: src/panel_settings.cpp
 msgid "Follow system"
 msgstr "Как в системе"
+
+msgid "Audio"
+msgstr "Звук"
+
+msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
+msgstr "Прокрутите или нажмите + или - для регулировки громкости. Нажмите M, чтобы выключить или включить звук."

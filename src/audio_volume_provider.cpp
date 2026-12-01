@@ -95,6 +95,7 @@ void AudioVolumeProvider::on_subscription(pa_subscription_event_type_t event, ui
 void AudioVolumeProvider::reconnect() {
   if (reconnect_source_ != 0) return;
   devices_ = {};
+  intents_ = {};
   outstanding_queries_ = 0;
   outstanding_writes_ = 0;
   refresh_pending_ = 0;
@@ -191,6 +192,8 @@ void AudioVolumeProvider::complete_query() {
     refresh();
     return;
   }
+  for (const auto device : {output_device, input_device})
+    if (!pending_volumes_[device]) intents_[device] = {};
   publish({devices_[output_device].level, devices_[input_device].level});
 }
 
@@ -207,6 +210,23 @@ void AudioVolumeProvider::write_finished(pa_context *context, int, void *data) {
   provider.refresh();
 }
 
+void AudioVolumeProvider::adjust_volume(AudioDevice device, double delta) {
+  const auto &target = devices_[device];
+  const auto &intent = intents_[device];
+  const bool same = intent.name == target.name;
+  if (!target.level.available || (same ? intent.muted.value_or(target.level.muted)
+                                       : target.level.muted)) return;
+  const double base = same ? intent.percent.value_or(target.level.percent) : target.level.percent;
+  set_volume(device, base + delta);
+}
+
+void AudioVolumeProvider::toggle_mute(AudioDevice device) {
+  const auto &target = devices_[device];
+  const auto &intent = intents_[device];
+  set_mute(device, !(intent.name == target.name ? intent.muted.value_or(target.level.muted)
+                                                : target.level.muted));
+}
+
 bool AudioVolumeProvider::set_volume(AudioDevice device, double percent) {
   const auto &target = devices_[device];
   if (!ready(context_) || !target.level.available || !std::isfinite(percent))
@@ -215,6 +235,9 @@ bool AudioVolumeProvider::set_volume(AudioDevice device, double percent) {
   const auto scaled = static_cast<pa_volume_t>(std::lround(
       std::clamp(percent, 0.0, 100.0) * PA_VOLUME_NORM / 100.0));
   pa_cvolume_scale(&volume, scaled);
+  auto &intent = intents_[device];
+  if (intent.name != target.name) intent = {target.name, {}, {}};
+  intent.percent = std::clamp(percent, 0.0, 100.0);
   pending_volumes_[device] = PendingVolume{target.name, volume};
   if (volume_source_ == 0) {
     volume_source_ = g_timeout_add(16, [](void *data) -> gboolean {
@@ -248,6 +271,9 @@ bool AudioVolumeProvider::set_mute(AudioDevice device, bool muted) {
                                          : pa_context_set_source_mute_by_name;
   if (!unref(request(context_, target.name.c_str(), muted, write_finished, this)))
     return false;
+  auto &intent = intents_[device];
+  if (intent.name != target.name) intent = {target.name, {}, {}};
+  intent.muted = muted;
   ++outstanding_writes_;
   refresh_pending_ |= endpoint(device);
   resync_controls_ = true;

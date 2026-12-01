@@ -73,7 +73,7 @@ set-default-source panel_input_a
 
             def below_bar():
                 image = screenshot(output)
-                return image.crop((0, 37, image.width, 310)).tobytes()
+                return image.crop((0, 37, image.width, image.height)).tobytes()
 
             def configure_levels():
                 pactl("set-sink-volume", "panel_output_a", "40%")
@@ -83,7 +83,17 @@ set-default-source panel_input_a
 
             def activate_panel():
                 subprocess.run([*run_panel, "--focus", output], env=panel_env, check=True)
-                keyboard("shift-tab", "shift-tab", "enter")
+                keyboard("shift-tab", "shift-tab")
+                keyboard("+", "+")
+                wait_for(lambda: level("sink", "panel_output_a") == 50,
+                         "rapid increases on the focused volume icon did not accumulate")
+                keyboard("-", "-")
+                wait_for(lambda: level("sink", "panel_output_a") == 40, "volume decrease failed")
+                keyboard("m")
+                wait_for(lambda: muted("sink", "panel_output_a"), "focused mute failed")
+                keyboard("m")
+                wait_for(lambda: not muted("sink", "panel_output_a"), "focused unmute failed")
+                keyboard("enter")
 
             def bar_exists():
                 levels = json.loads(hypr("-j", "layers"))[output]["levels"]
@@ -111,7 +121,7 @@ set-default-source panel_input_a
 
             closed = below_bar()
             activate_panel()
-            wait_for(lambda: below_bar() != closed, "the volume popup did not render")
+            wait_for(lambda: below_bar() != closed, "the Audio tab did not render")
             keyboard("tab", "up")
             wait_for(lambda: level("sink", "panel_output_a") == 41,
                      "the output slider did not change the default sink")
@@ -129,11 +139,9 @@ set-default-source panel_input_a
             keyboard("shift-tab", "enter")
             wait_for(lambda: muted("source", "panel_input_a"), "input mute did not apply")
             wait_for(lambda: below_bar() != before_mute, "input mute did not redraw")
-            keyboard("tab", "up")  # The disabled input slider is skipped.
-            assert level("source", "panel_input_a") == 61
-            assert muted("sink", "panel_output_a")
+            # Both sliders are disabled. Back-tab from input mute goes to output mute.
             before_unmute = below_bar()
-            keyboard("enter")
+            keyboard("shift-tab", "enter")
             wait_for(lambda: not muted("sink", "panel_output_a"), "output did not unmute")
             wait_for(lambda: below_bar() != before_unmute, "output unmute did not redraw")
             keyboard("tab", "up")

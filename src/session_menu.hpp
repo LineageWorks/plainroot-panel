@@ -4,6 +4,7 @@
 #include "notification_list.hpp"
 #include "panel_settings.hpp"
 #include "widget_settings.hpp"
+#include "volume_control.hpp"
 
 #include <plainroot/toolkit/toolkit.h>
 
@@ -21,15 +22,18 @@ class SessionMenu final {
   using Activate = void (*)(void *, SessionAction);
 
   SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
-              plainroot_notification_history_watch *watch, const PanelPreferences &preferences)
-      : app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
+              plainroot_notification_history_watch *watch, const PanelPreferences &preferences,
+              VolumeControl &volume)
+      : volume_(volume), app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, Activate activate,
              WidgetSettings::EditorStarted editor_started, PanelSettings::Change change_preferences,
              void *data, const std::string &output);
-  void show(plainroot_toolkit_window *parent);
+  enum class Page : uint32_t { notifications, widgets, settings, audio, count };
+  void show(plainroot_toolkit_window *parent, Page page = Page::notifications);
+  void audio_changed();
   bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   void close();
   void notifications_changed(plainroot_toolkit_window *bar);
@@ -37,7 +41,7 @@ class SessionMenu final {
   void stop_widget_editing() { widget_settings_.stop_editing(); }
   void set_available_size(uint32_t width, uint32_t height);
   void reposition_after_layout();
-  const plainroot_ui_widget *anchor() const { return popup_ ? button_ : nullptr; }
+  const plainroot_ui_widget *anchor() const { return popup_ ? opener_ : nullptr; }
   plainroot_ui_widget *button() const { return button_; }
 
  private:
@@ -55,6 +59,8 @@ class SessionMenu final {
   void confirm(SessionAction action);
   void activate(SessionAction action);
 
+  VolumeControl &volume_;
+  plainroot_ui_widget *opener_ = nullptr;
   plainroot_toolkit_application *app_;
   const std::vector<NotificationEntry> &history_;
   const PanelPreferences &preferences_;
@@ -79,7 +85,7 @@ class SessionMenu final {
   std::string output_;
   plainroot_ui_widget *viewport_ = nullptr;
   plainroot_ui_widget *tabs_ = nullptr;
-  std::array<plainroot_ui_widget *, 3> pages_{};
+  std::array<plainroot_ui_widget *, static_cast<size_t>(Page::count)> pages_{};
   uint32_t available_height_ = 0;
   uint32_t available_width_ = 0;
   unsigned reposition_source_ = 0;

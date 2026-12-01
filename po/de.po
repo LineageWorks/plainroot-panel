@@ -384,3 +384,9 @@ msgstr "Farbmodus"
 #: src/panel_settings.cpp
 msgid "Follow system"
 msgstr "Systemeinstellung"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
+msgstr "Zum Anpassen der Lautstärke scrollen oder + oder - drücken. M schaltet die Stummschaltung ein oder aus."

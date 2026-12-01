@@ -102,12 +102,13 @@ int main(int argc, char **argv) {
         : key == "f8" ? KEY_F8 : key == "f2" ? KEY_F2 : key == "home" ? KEY_HOME
         : key == "end" ? KEY_END : key == "delete" ? KEY_DELETE
         : key == "shift-f10" ? KEY_F10 : key == "ctrl-a" ? KEY_A
+        : key == "+" ? KEY_EQUAL : key == "-" ? KEY_MINUS : key == "m" ? KEY_M
         : key == "0" ? KEY_0
         : key.size() == 1 && key[0] >= '1' && key[0] <= '9' ? KEY_1 + key[0] - '1' : 0;
     if (code == 0) return 2;
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
-    const bool modified = key == "shift-tab" || key == "shift-f10" || key == "ctrl-a";
+    const bool modified = key == "+" || key == "shift-tab" || key == "shift-f10" || key == "ctrl-a";
     if (modified) {
       const auto modifier = key == "ctrl-a" ? control_index : shift_index;
       if (modifier >= 32) return 2;

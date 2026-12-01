@@ -414,3 +414,9 @@ msgstr ""
 #: src/panel_settings.cpp
 msgid "Follow system"
 msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
+msgstr ""

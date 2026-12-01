@@ -35,14 +35,14 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(app, session->audio_),
-        session_menu(app, session->notifications_, session->notification_watch_, session->preferences_) {}
+        title_tooltip(app), volume(session->audio_),
+        session_menu(app, session->notifications_, session->notification_watch_,
+                     session->preferences_, volume) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
     title_tooltip.close();
     popup.close();
-    volume.close();
     session_menu.close();
     if (window != nullptr)
       plainroot_toolkit_window_destroy(window);
@@ -63,7 +63,6 @@ struct BarSurface {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
             surface.popup.close();
-            surface.volume.close();
             surface.session_menu.close();
             surface.activate_after_keyboard([&surface] {
               surface.session_menu.stop_widget_editing();
@@ -75,8 +74,7 @@ struct BarSurface {
           try {
             surface.popup.close();
             surface.title_tooltip.close();
-            surface.session_menu.close();
-            surface.volume.show(surface.window);
+            surface.session_menu.show(surface.window, SessionMenu::Page::audio);
           } catch (...) {}
         }, this) ||
         !session_menu.build(context, view.session_menu, [](void *data, plainroot_ui_widget *) {
@@ -84,7 +82,6 @@ struct BarSurface {
           try {
             surface.popup.close();
             surface.title_tooltip.close();
-            surface.volume.close();
             surface.session_menu.show(surface.window);
           } catch (...) {}
         }, [](void *data, SessionAction action) {
@@ -187,7 +184,6 @@ struct BarSurface {
             if (surface.update_workspaces())
               plainroot_toolkit_window_request_redraw(surface.window);
             surface.popup.reposition_after_layout();
-            surface.volume.reposition_after_layout();
             surface.session_menu.reposition_after_layout();
           } catch (...) {
           }
@@ -207,7 +203,6 @@ struct BarSurface {
     if (pending_activation) return false;
     if (keyboard_active) return true;
     popup.close();
-    volume.close();
     session_menu.close();
     if (plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
             window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_EXCLUSIVE) !=
@@ -240,7 +235,6 @@ struct BarSurface {
     restore_action_id = 0;
     title_tooltip.close();
     popup.close();
-    volume.close();
     session_menu.close();
     (void)plainroot_toolkit_layer_window_set_keyboard_interactivity_v1(
         window, PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE);
@@ -275,7 +269,6 @@ struct BarSurface {
     cancel_focus_timeout();
     if (!focused) {
       const auto *anchor = popup.anchor();
-      if (anchor == nullptr) anchor = volume.anchor();
       if (anchor == nullptr) anchor = session_menu.anchor();
       if (anchor != nullptr)
         (void)plainroot_ui_widget_get_accessibility_id_v1(anchor, &restore_action_id);
@@ -363,10 +356,7 @@ struct BarSurface {
       redraw |= updated && visible_keyboard_changed;
     }
     if (edit_changed || (workspaces_changed && !widget_editing)) redraw |= update_workspaces();
-    if (redraw) {
-      plainroot_toolkit_window_request_redraw(window);
-      volume.reposition_after_layout();
-    }
+    if (redraw) plainroot_toolkit_window_request_redraw(window);
   }
 
   bool update_workspaces() {
@@ -413,14 +403,12 @@ struct BarSurface {
   }
 
   void set_power(PowerState state) {
-    if (view.set_power(state)) {
-      plainroot_toolkit_window_request_redraw(window);
-      volume.reposition_after_layout();
-    }
+    if (view.set_power(state)) plainroot_toolkit_window_request_redraw(window);
   }
 
   void set_audio(const AudioLevels &levels) {
     if (volume.update(levels)) plainroot_toolkit_window_request_redraw(window);
+    session_menu.audio_changed();
   }
 
   void set_tray(const std::vector<TrayItem> &items) {
@@ -733,7 +721,6 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
             if (prepare_popups) {
               // Resolve fonts before entering the event loop to keep first clicks cheap.
               (void)surface->session_menu.prepare(regular_fonts.get());
-              (void)surface->volume.prepare(regular_fonts.get());
               (void)surface->popup.prepare(regular_fonts.get());
               (void)surface->title_tooltip.prepare(regular_fonts.get());
             }

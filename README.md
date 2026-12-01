@@ -8,8 +8,11 @@ switching. On compact outputs, the active workspace opens the workspace menu
 when switching is available. Hyprland and compositors that expose
 `zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
 also supplies the main keyboard's active layout. Each indicator appears as
-its data becomes available. The volume button sits before power and opens
-volume sliders and mute icons for the default output and input. Muting a
+its data becomes available. The volume button sits before power and opens the
+system menu directly on its Audio tab, with sliders and mute controls for the
+default output and input. Scroll vertically over the bar icon to adjust output
+volume. With the icon focused, press `+` or `-` for five percentage points and
+`m` to toggle mute. These controls use the default input when only input is available. Muting a
 device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
@@ -29,8 +32,7 @@ initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
-The tabs below the shortcut grid show Notifications, Widget settings, and
-Panel settings.
+The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, and Audio.
 The Notifications tab lists unattended notifications that timed out, newest
 first, with their summaries and optional bodies. It updates as notifications
 expire and shares the daemon's in-memory history across displays. The

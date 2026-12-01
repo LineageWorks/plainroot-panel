@@ -384,3 +384,9 @@ msgstr "نمط الألوان"
 #: src/panel_settings.cpp
 msgid "Follow system"
 msgstr "اتباع النظام"
+
+msgid "Audio"
+msgstr "الصوت"
+
+msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
+msgstr "مرّر أو اضغط على + أو - لضبط مستوى الصوت. اضغط على M لكتم الصوت أو إلغاء كتمه."

@@ -200,7 +200,7 @@ bool add_caption(plainroot_ui_context *context, plainroot_ui_widget *overlay,
 int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bounds,
                    float header_height, uint32_t active, plainroot_render_command_list_v2 *commands) {
   using namespace plainroot::render;
-  constexpr uint32_t tab_count = 3;
+  constexpr uint32_t tab_count = static_cast<uint32_t>(SessionMenu::Page::count);
   const float width = bounds.width / tab_count;
   if (header_height < icon_size || width < icon_size) return 1;
   Canvas2D canvas(commands, {bounds.x, bounds.y, bounds.width, header_height});
@@ -224,12 +224,21 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
       for (const float top : {4.0F, 13.0F})
         for (const float left : {4.0F, 13.0F})
           canvas.fill_rect({x + left, y + top, 7, 7}, color, 1.25F);
-    } else {
+    } else if (tab == 2) {
       for (const float offset : {6.0F, 12.0F, 18.0F}) {
         canvas.fill_rect({x + 3, y + offset - 0.75F, 18, 1.5F}, color, 0.75F);
         const float handle = offset == 12.0F ? 15.0F : 7.0F;
         canvas.fill_ellipse({x + handle - 2, y + offset - 2, 4, 4}, color);
       }
+    } else {
+      Path speaker;
+      speaker.move_to({x + 3, y + 9}).line_to({x + 7, y + 9})
+          .line_to({x + 13, y + 4}).line_to({x + 13, y + 20})
+          .line_to({x + 7, y + 15}).line_to({x + 3, y + 15}).close();
+      canvas.fill_path(speaker, color);
+      Path wave;
+      wave.move_to({x + 16, y + 7}).quadratic_to({x + 23, y + 12}, {x + 16, y + 17});
+      canvas.stroke_path(wave, color, 1.75F);
     }
   }
   return canvas.finish();
@@ -313,6 +322,9 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
   if (popup_context_ == nullptr) return false;
   constexpr std::string_view stylesheet = R"(
     .panel-action-icon { padding: 0px; border-radius: 24px; }
+    .volume-mute { padding: 0px; border-radius: 24px; }
+    .volume-mute:disabled { opacity: 0.38; }
+    .volume-level:disabled { opacity: 0.38; }
     .panel-app-card { padding: 0px; }
     .panel-app-shortcut { padding: 0px; border-radius: 12px; }
     .notification-info-dismiss { color: var(--plainroot-color-on-info-container); }
@@ -402,8 +414,9 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
   }, this, output_);
   auto *settings = panel_settings_.build(popup_context_, preferences_, change_preferences_, data_);
   if (!add(column, tabs_)) return false;
-  const std::array<std::string_view, 3> names{_("Notifications"), _("Widget settings"), _("Panel settings")};
-  const std::array content{notifications, widgets, settings};
+  const std::array<std::string_view, static_cast<size_t>(Page::count)> names{
+      _("Notifications"), _("Widget settings"), _("Panel settings"), _("Audio")};
+  const std::array content{notifications, widgets, settings, volume_.build_page(popup_context_)};
   for (size_t index = 0; index < names.size(); ++index) {
     // The labels for these icon-only headers are exposed through accessibility.
     auto *page = plainroot_ui_tab_create_v1(popup_context_, " ", 1);
@@ -452,9 +465,12 @@ bool SessionMenu::prepare(const plainroot_toolkit_font_set *fonts) {
   return false;
 }
 
-void SessionMenu::show(plainroot_toolkit_window *parent) {
+void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   if (popup_ != nullptr || !prepare()) return;
   parent_ = parent;
+  opener_ = page == Page::audio ? volume_.button() : button_;
+  volume_.sync_page();
+  (void)plainroot_ui_tabs_set_active_v1(tabs_, static_cast<uint32_t>(page));
   plainroot_toolkit_layer_popup_options_v1 options{};
   options.struct_size = sizeof(options);
   options.grab = 1;
@@ -477,12 +493,21 @@ void SessionMenu::show(plainroot_toolkit_window *parent) {
     close();
     return;
   }
-  (void)plainroot_ui_tabs_set_active_v1(tabs_, 0);
   (void)plainroot_ui_scroll_area_set_offset_v1(viewport_, 0, 0);
   panel_settings_.refresh(preferences_);
   widget_settings_.attach(popup_, tabs_);
   (void)plainroot_ui_widget_accessibility_perform_action_v1(
-      first_action_, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+      page == Page::audio ? volume_.first_control() : first_action_,
+      PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+}
+
+void SessionMenu::audio_changed() {
+  if (popup_ == nullptr) return;
+  volume_.sync_page();
+  uint32_t active = 0;
+  if (plainroot_ui_tabs_get_active_v1(tabs_, &active) == PLAINROOT_UI_RESULT_OK &&
+      active == static_cast<uint32_t>(Page::audio))
+    plainroot_toolkit_window_request_redraw(popup_);
 }
 
 void SessionMenu::preferences_changed() {

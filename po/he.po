@@ -384,3 +384,9 @@ msgstr "מצב צבע"
 #: src/panel_settings.cpp
 msgid "Follow system"
 msgstr "לפי הגדרת המערכת"
+
+msgid "Audio"
+msgstr "שמע"
+
+msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
+msgstr "אפשר לגלול או ללחוץ על + או על - כדי לשנות את עוצמת השמע. לחיצה על M תשתיק את השמע או תבטל את ההשתקה."
