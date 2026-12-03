@@ -7,7 +7,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 
 namespace plainroot::panel {
 
@@ -36,15 +35,16 @@ class MediaProvider final {
   MediaProvider(const MediaProvider &) = delete;
   MediaProvider &operator=(const MediaProvider &) = delete;
   void start();
-  void activate(const MediaPlayerKey &key, MediaAction action);
-  void set_volume(const MediaPlayerKey &key, double volume);
-  const std::vector<MediaState> &states() const { return states_; }
+  void activate(MediaPlayerKey key, MediaAction action);
+  void set_volume(MediaPlayerKey key, double volume);
+  const std::optional<MediaState> &state() const { return state_; }
 
  private:
   struct Player {
     std::string name;
     GDBusProxy *proxy = nullptr;
     unsigned request = 0;
+    unsigned opened = 0;
     unsigned playback_request = 0;
     double restore_volume = 1;
     std::optional<double> desired_volume;
@@ -58,7 +58,7 @@ class MediaProvider final {
     guint subscription = 0;
   };
   void watch_bus(size_t index, GDBusConnection *connection);
-  void connect(MediaPlayerKey key);
+  void connect(MediaPlayerKey key, bool opened = false);
   void disconnect(const MediaPlayerKey &key);
   void refresh();
   void write_volume(const MediaPlayerKey &key, Player &player);
@@ -71,7 +71,8 @@ class MediaProvider final {
   std::map<MediaPlayerKey, Player> players_;
   unsigned connection_request_ = 0;
   unsigned playback_request_ = 0;
-  std::vector<MediaState> states_;
+  unsigned open_sequence_ = 0;
+  std::optional<MediaState> state_;
 };
 
 }  // namespace plainroot::panel

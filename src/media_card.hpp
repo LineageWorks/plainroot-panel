@@ -4,8 +4,6 @@
 #include <plainroot/toolkit/toolkit.h>
 
 #include <array>
-#include <map>
-#include <memory>
 
 namespace plainroot::panel {
 
@@ -14,39 +12,31 @@ class MediaCard final {
   explicit MediaCard(MediaProvider &provider) : provider_(provider) {}
   plainroot_ui_widget *build(plainroot_ui_context *context);
   void sync();
+  void close_volume();
 
  private:
-  struct Row;
   struct Button {
-    Row *row;
+    MediaCard *card;
     MediaAction action;
     plainroot_ui_widget *widget = nullptr;
   };
-  struct Row {
-    MediaCard &card;
-    MediaPlayerKey key;
-    plainroot_ui_widget *container = nullptr;
-    plainroot_ui_widget *title = nullptr;
-    plainroot_ui_widget *artist = nullptr;
-    plainroot_ui_widget *slider = nullptr;
-    plainroot_ui_widget *error = nullptr;
-    bool playing = false;
-    double volume = 0;
-    std::array<Button, 4> buttons{{{this, MediaAction::previous}, {this, MediaAction::playback},
-                                   {this, MediaAction::next}, {this, MediaAction::mute}}};
-  };
 
-  bool build_row(Row &row);
-  void sync_row(Row &row, const MediaState &state);
+  void set_volume_open(bool open);
 
   MediaProvider &provider_;
   plainroot_ui_context *context_ = nullptr;
   plainroot_ui_widget *container_ = nullptr;
-  plainroot_ui_widget *scroll_ = nullptr;
-  plainroot_ui_widget *list_ = nullptr;
-  bool scrolling_ = false;
+  plainroot_ui_widget *title_ = nullptr;
+  plainroot_ui_widget *artist_ = nullptr;
+  plainroot_ui_widget *error_ = nullptr;
+  plainroot_ui_widget *volume_chip_ = nullptr;
+  plainroot_ui_widget *volume_controls_ = nullptr;
+  plainroot_ui_widget *mute_ = nullptr;
+  plainroot_ui_widget *slider_ = nullptr;
+  std::optional<MediaPlayerKey> key_;
   bool syncing_ = false;
-  std::map<MediaPlayerKey, std::unique_ptr<Row>> rows_;
+  std::array<Button, 3> buttons_{{{this, MediaAction::previous}, {this, MediaAction::playback},
+                                  {this, MediaAction::next}}};
 };
 
 }  // namespace plainroot::panel

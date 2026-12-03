@@ -10,10 +10,6 @@
 
 namespace plainroot::panel {
 namespace {
-constexpr size_t visible_rows = 3;
-constexpr float row_gap = 4;
-constexpr float row_height = 124;
-
 const char *_(const char *message) { return plainroot_i18n_gettext_v1("plainroot-panel", message); }
 
 bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
@@ -49,65 +45,68 @@ int draw_control(plainroot_ui_context *context, MediaAction action, bool playing
 
 plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   context_ = context;
-  rows_.clear();
-  scrolling_ = false;
-  container_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
-  list_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, row_gap, 0);
-  scroll_ = plainroot_ui_vertical_scroll_area_create_v1(
-      context, 0, visible_rows * row_height + (visible_rows - 1) * row_gap, 0);
-  if (!add(container_, list_) ||
-      plainroot_ui_scroll_area_set_keyboard_navigation_v1(scroll_, true) != PLAINROOT_UI_RESULT_OK)
-    return nullptr;
-  sync();
-  return container_;
-}
-
-bool MediaCard::build_row(Row &row) {
-  row.container = plainroot_ui_card_create_v1(context_, PLAINROOT_UI_CARD_FILLED, 0);
-  auto *inset = plainroot_ui_padding_create_v1(context_, 12, 6, 12, 6, 0);
-  auto *column = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
-  auto *header = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
-  auto *details = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
-  auto *controls = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
-  auto *volume = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_HORIZONTAL, 4, 0);
-  row.title = plainroot_ui_label_create_v1(context_, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
-  row.artist = plainroot_ui_label_create_v1(context_, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0);
+  key_.reset();
+  container_ = plainroot_ui_card_create_v1(context, PLAINROOT_UI_CARD_FILLED, 0);
+  auto *inset = plainroot_ui_padding_create_v1(context, 12, 6, 12, 6, 0);
+  auto *column = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
+  auto *header = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
+  auto *details = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto *playback = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  volume_controls_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 4, 0);
+  auto *mute_slot = plainroot_ui_alignment_create_v1(
+      context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
+  title_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  artist_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0);
   const std::string_view error = _("Could not control playback.");
-  row.error = plainroot_ui_icon_create_v1(context_, PLAINROOT_UI_ICON_INFO, 18, PLAINROOT_UI_COLOR_ERROR_V3, error.data(), error.size(), 0);
-  row.slider = plainroot_ui_slider_create_v1(context_, "", 0, 0, 100, 1, 0, 1,
+  error_ = plainroot_ui_icon_create_v1(context, PLAINROOT_UI_ICON_INFO, 18, PLAINROOT_UI_COLOR_ERROR_V3,
+                                     error.data(), error.size(), 0);
+  slider_ = plainroot_ui_slider_create_v1(context, "", 0, 0, 100, 1, 0, 1,
       [](void *data, plainroot_ui_widget *slider) {
-        auto &row = *static_cast<Row *>(data);
+        auto &card = *static_cast<MediaCard *>(data);
         double value = 0;
-        if (!row.card.syncing_ && plainroot_ui_slider_get_value_v1(slider, &value) == PLAINROOT_UI_RESULT_OK)
-          row.card.provider_.set_volume(row.key, value / 100);
-      }, &row);
-  const std::string_view volume_name = _("Volume");
-  if (!add(row.container, inset) || !add(inset, column) ||
-      !add(column, header) || !add(column, volume) ||
-      !add(header, details) || !add(header, row.error) || !add(header, controls) ||
-      !add(details, row.title) || !add(details, row.artist) ||
-      plainroot_ui_widget_set_style_classes_v1(row.container, "panel-app-card", 14) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_minimum_size_v1(row.container, 0, row_height) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_label_set_typography_v1(row.title, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_label_set_typography_v1(row.artist, PLAINROOT_UI_LABEL_BODY_SMALL) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_text_direction_v1(controls, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_accessible_name_v1(row.error, error.data(), error.size()) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_tooltip_v1(row.error, error.data(), error.size()) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_accessible_name_v1(row.slider, volume_name.data(), volume_name.size()) !=
-          PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_style_classes_v1(row.slider, "volume-level", 12) != PLAINROOT_UI_RESULT_OK)
-    return false;
+        if (!card.syncing_ && card.key_ &&
+            plainroot_ui_slider_get_value_v1(slider, &value) == PLAINROOT_UI_RESULT_OK)
+          card.provider_.set_volume(*card.key_, value / 100);
+      }, this);
+  // Use the native chip face and selected state with a custom speaker glyph.
+  volume_chip_ = plainroot_ui_chip_create_v2(context, PLAINROOT_UI_CHIP_FILTER, " ", 1, 0, 0, 0,
+      [](void *data, plainroot_ui_widget *chip) {
+        uint32_t selected = 0;
+        if (plainroot_ui_chip_get_selected_v1(chip, &selected) == PLAINROOT_UI_RESULT_OK)
+          static_cast<MediaCard *>(data)->set_volume_open(selected);
+      }, this);
+  mute_ = plainroot_ui_chip_create_v2(context, PLAINROOT_UI_CHIP_FILTER, " ", 1, 0, 0, 0,
+      [](void *data, plainroot_ui_widget *) {
+        auto &card = *static_cast<MediaCard *>(data);
+        if (card.key_) card.provider_.activate(*card.key_, MediaAction::mute);
+      }, this);
 
-  for (auto &button : row.buttons) {
-    auto *parent = button.action == MediaAction::mute ? volume : controls;
-    button.widget = plainroot_ui_button_create_v1(context_, "", 0, 0, [](void *data, plainroot_ui_widget *) {
+  const std::string_view volume_name = _("Volume");
+  if (!add(container_, inset) || !add(inset, column) ||
+      !add(column, header) || !add(column, volume_controls_) ||
+      !add(header, details) || !add(header, error_) || !add(header, playback) ||
+      !add(details, title_) || !add(details, artist_) ||
+      !add(volume_controls_, mute_slot) || !add(mute_slot, mute_) || !add(volume_controls_, slider_) ||
+      plainroot_ui_widget_set_style_classes_v1(container_, "panel-app-card", 14) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_label_set_typography_v1(title_, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_label_set_typography_v1(artist_, PLAINROOT_UI_LABEL_BODY_SMALL) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_text_direction_v1(playback, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_tooltip_v1(error_, error.data(), error.size()) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_accessible_name_v1(slider_, volume_name.data(), volume_name.size()) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_style_classes_v1(slider_, "volume-level", 12) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+
+  for (auto &button : buttons_) {
+    button.widget = plainroot_ui_button_create_v1(context, "", 0, 0, [](void *data, plainroot_ui_widget *) {
       const auto &binding = *static_cast<Button *>(data);
-      binding.row->card.provider_.activate(binding.row->key, binding.action);
+      if (binding.card->key_)
+        binding.card->provider_.activate(*binding.card->key_, binding.action);
     }, &button);
     const auto style = button.action == MediaAction::playback
         ? PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL : PLAINROOT_UI_BUTTON_STYLE_FLAT;
     constexpr std::string_view style_class = "panel-media-control";
-    if (!add(parent, button.widget) ||
+    if (!add(playback, button.widget) ||
         plainroot_ui_button_set_style_v1(button.widget, style) != PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_style_classes_v1(button.widget, style_class.data(), style_class.size()) !=
             PLAINROOT_UI_RESULT_OK ||
@@ -115,69 +114,73 @@ bool MediaCard::build_row(Row &row) {
         plainroot_ui_widget_set_render_callback_v1(button.widget, [](void *data, const plainroot_ui_rect_v1 *bounds,
             const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) {
           const auto &binding = *static_cast<Button *>(data);
-          const auto &row = *binding.row;
-          if (binding.action == MediaAction::mute) {
-            return draw_volume_icon(row.card.context_,
-                {.description = {}, .percent = static_cast<unsigned>(std::round(std::min(row.volume, 1.0) * 100)),
-                 .muted = row.volume == 0, .available = true}, *bounds, commands);
-          }
-          return draw_control(row.card.context_, binding.action, row.playing, *bounds, commands);
+          const auto &state = binding.card->provider_.state();
+          return draw_control(binding.card->context_, binding.action, state && state->playing, *bounds, commands);
         }, &button) != PLAINROOT_UI_RESULT_OK)
-      return false;
+      return nullptr;
   }
-  return add(volume, row.slider) && add(list_, row.container);
+  for (auto *chip : {volume_chip_, mute_}) {
+    if (plainroot_ui_widget_set_minimum_size_v1(chip, 40, 40) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_style_classes_v1(chip, "panel-media-control", 19) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_render_callback_v1(chip, [](void *data, const plainroot_ui_rect_v1 *bounds,
+            const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) {
+          const auto &card = *static_cast<MediaCard *>(data);
+          const auto &state = card.provider_.state();
+          const double volume = state && state->volume ? *state->volume : 0;
+          return draw_volume_icon(card.context_,
+              {.description = {}, .percent = static_cast<unsigned>(std::round(std::min(volume, 1.0) * 100)),
+               .muted = volume == 0, .available = true}, *bounds, commands);
+        }, this) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  }
+  if (!add(playback, volume_chip_) ||
+      plainroot_ui_widget_set_accessible_name_v1(volume_chip_, volume_name.data(), volume_name.size()) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_tooltip_v1(volume_chip_, volume_name.data(), volume_name.size()) !=
+          PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+  close_volume();
+  sync();
+  return container_;
+}
+
+void MediaCard::set_volume_open(bool open) {
+  plainroot_ui_widget_set_visible_v1(volume_controls_, open);
+}
+
+void MediaCard::close_volume() {
+  if (!volume_chip_) return;
+  plainroot_ui_chip_set_selected_v1(volume_chip_, false);
+  set_volume_open(false);
 }
 
 void MediaCard::sync() {
+  const auto &state = provider_.state();
+  plainroot_ui_widget_set_visible_v1(container_, state.has_value());
+  if (!state || key_ != state->key || !state->volume) close_volume();
+  if (!state) {
+    key_.reset();
+    return;
+  }
+  key_ = state->key;
+  text(title_, state->title.empty() ? state->player : state->title);
+  text(artist_, state->artist.empty() && !state->title.empty() ? state->player : state->artist);
+  plainroot_ui_widget_set_visible_v1(artist_, !state->artist.empty() || !state->title.empty());
+  plainroot_ui_widget_set_visible_v1(error_, state->failed);
+  plainroot_ui_widget_set_enabled_v1(volume_chip_, state->volume.has_value());
+  const double volume = state->volume.value_or(0);
+  const std::string_view mute_label = volume > 0 ? _("Mute media player") : _("Unmute media player");
+  plainroot_ui_chip_set_selected_v1(mute_, volume == 0);
+  plainroot_ui_widget_set_accessible_name_v1(mute_, mute_label.data(), mute_label.size());
+  plainroot_ui_widget_set_tooltip_v1(mute_, mute_label.data(), mute_label.size());
   syncing_ = true;
-  const auto &states = provider_.states();
-  std::erase_if(rows_, [&](const auto &entry) {
-    if (std::ranges::find(states, entry.first, &MediaState::key) != states.end()) return false;
-    return plainroot_ui_widget_destroy_subtree_v1(entry.second->container) == PLAINROOT_UI_RESULT_OK;
-  });
-  for (const auto &state : states) {
-    auto entry = rows_.find(state.key);
-    if (entry == rows_.end()) {
-      auto row = std::make_unique<Row>(*this, state.key);
-      if (!build_row(*row)) {
-        if (row->container) plainroot_ui_widget_destroy_subtree_v1(row->container);
-        continue;
-      }
-      entry = rows_.emplace(state.key, std::move(row)).first;
-    }
-    sync_row(*entry->second, state);
-  }
-  const bool scroll = rows_.size() > visible_rows;
-  if (scroll && !scrolling_) {
-    plainroot_ui_widget_remove_child_v1(container_, list_);
-    add(scroll_, list_);
-    add(container_, scroll_);
-    plainroot_ui_scroll_area_set_offset_v1(scroll_, 0, 0);
-  } else if (!scroll && scrolling_) {
-    plainroot_ui_widget_remove_child_v1(scroll_, list_);
-    plainroot_ui_widget_remove_child_v1(container_, scroll_);
-    add(container_, list_);
-  }
-  scrolling_ = scroll;
-  plainroot_ui_widget_set_visible_v1(container_, !rows_.empty());
+  plainroot_ui_slider_set_value_v1(slider_, std::min(volume, 1.0) * 100);
   syncing_ = false;
-}
-
-void MediaCard::sync_row(Row &row, const MediaState &state) {
-  row.playing = state.playing;
-  row.volume = state.volume.value_or(0);
-  text(row.title, state.title.empty() ? state.player : state.title);
-  text(row.artist, state.artist.empty() && !state.title.empty() ? state.player : state.artist);
-  plainroot_ui_widget_set_visible_v1(row.artist, !state.artist.empty() || !state.title.empty());
-  plainroot_ui_widget_set_visible_v1(row.error, state.failed);
-  plainroot_ui_widget_set_enabled_v1(row.slider, state.volume.has_value());
-  plainroot_ui_slider_set_value_v1(row.slider, std::min(row.volume, 1.0) * 100);
-  const std::array<std::string_view, 4> labels{
-      _("Previous track"), state.playing ? _("Pause") : _("Play"), _("Next track"),
-      row.volume > 0 ? _("Mute media player") : _("Unmute media player")};
-  const std::array enabled{state.can_previous, state.can_playback, state.can_next, state.volume.has_value()};
-  for (size_t i = 0; i < row.buttons.size(); ++i) {
-    auto *button = row.buttons[i].widget;
+  const std::array<std::string_view, 3> labels{
+      _("Previous track"), state->playing ? _("Pause") : _("Play"), _("Next track")};
+  const std::array enabled{state->can_previous, state->can_playback, state->can_next};
+  for (size_t i = 0; i < buttons_.size(); ++i) {
+    auto *button = buttons_[i].widget;
     plainroot_ui_widget_set_enabled_v1(button, enabled[i]);
     plainroot_ui_widget_set_accessible_name_v1(button, labels[i].data(), labels[i].size());
     plainroot_ui_widget_set_tooltip_v1(button, labels[i].data(), labels[i].size());

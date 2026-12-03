@@ -1,9 +1,11 @@
 #include "media_provider.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <memory>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace plainroot::panel {
@@ -140,7 +142,7 @@ void MediaProvider::watch_bus(size_t index, GDBusConnection *connection) {
         const char *name, *old_owner, *new_owner;
         g_variant_get(parameters, "(&s&s&s)", &name, &old_owner, &new_owner);
         if (!*new_owner) pending.provider->disconnect({pending.key.first, name});
-        else pending.provider->connect({pending.key.first, name});
+        else pending.provider->connect({pending.key.first, name}, true);
       }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {index, {}}, 0},
       [](gpointer data) { delete static_cast<Pending *>(data); });
   g_dbus_connection_call(connection, bus_service, bus_path, bus_service, "ListNames", nullptr,
@@ -158,13 +160,21 @@ void MediaProvider::watch_bus(size_t index, GDBusConnection *connection) {
       }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {index, {}}, 0});
 }
 
-void MediaProvider::connect(MediaPlayerKey key) {
+void MediaProvider::connect(MediaPlayerKey key, bool opened) {
   if (!key.second.starts_with(prefix) || key.second.size() == prefix.size()
-      || key.second == "org.mpris.MediaPlayer2.playerctld" || players_.contains(key)) return;
+      || key.second == "org.mpris.MediaPlayer2.playerctld") return;
+  if (const auto existing = players_.find(key); existing != players_.end()) {
+    if (opened) {
+      existing->second.opened = ++open_sequence_;
+      refresh();
+    }
+    return;
+  }
   const auto request = ++connection_request_;
   auto name = key.second.substr(prefix.size());
   if (const auto instance = name.find('.'); instance != std::string::npos) name.resize(instance);
-  players_.emplace(key, Player{.name = std::move(name), .request = request, .desired_volume = {}});
+  players_.emplace(key, Player{.name = std::move(name), .request = request,
+                              .opened = opened ? ++open_sequence_ : 0, .desired_volume = {}});
   constexpr auto flags = static_cast<GDBusProxyFlags>(
       G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START | G_DBUS_PROXY_FLAGS_GET_INVALIDATED_PROPERTIES);
   auto *pending = new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), std::move(key), request};
@@ -200,7 +210,8 @@ void MediaProvider::disconnect(const MediaPlayerKey &key) {
 }
 
 void MediaProvider::refresh() {
-  std::vector<MediaState> states;
+  std::optional<MediaState> latest;
+  std::tuple<unsigned, size_t, uint64_t> latest_order{};
   for (auto &[key, player] : players_) {
     if (!player.proxy) continue;
     g_autofree char *owner = g_dbus_proxy_get_name_owner(player.proxy);
@@ -211,19 +222,30 @@ void MediaProvider::refresh() {
       if (player.desired_volume) state.volume = player.desired_volume;
       else if (*state.volume > 0) player.restore_volume = *state.volume;
     }
-    state.key = key;
-    state.failed = player.failed;
-    states.push_back(std::move(state));
+    // ListNames has no launch timestamps. For previously open players, prefer
+    // the host bus and order its unique names by connection number.
+    const std::string_view unique_name(owner);
+    const auto dot = unique_name.rfind('.');
+    uint64_t connection_number = 0;
+    if (dot != std::string_view::npos)
+      std::from_chars(unique_name.data() + dot + 1, unique_name.data() + unique_name.size(), connection_number);
+    const auto order = std::tuple{player.opened, key.first, connection_number};
+    if (!latest || order > latest_order) {
+      state.key = key;
+      state.failed = player.failed;
+      latest = std::move(state);
+      latest_order = order;
+    }
   }
-  if (states == states_) return;
-  states_ = std::move(states);
+  if (latest == state_) return;
+  state_ = std::move(latest);
   changed_(data_);
 }
 
-void MediaProvider::activate(const MediaPlayerKey &key, MediaAction action) {
+void MediaProvider::activate(MediaPlayerKey key, MediaAction action) {
   const auto entry = players_.find(key);
-  const auto state = std::ranges::find(states_, key, &MediaState::key);
-  if (entry == players_.end() || state == states_.end()) return;
+  if (entry == players_.end() || !state_ || state_->key != key) return;
+  const auto &state = state_;
   auto &player = entry->second;
   if (action == MediaAction::mute) {
     if (state->volume) set_volume(key, *state->volume > 0 ? 0 : player.restore_volume);
@@ -262,10 +284,11 @@ void MediaProvider::activate(const MediaPlayerKey &key, MediaAction action) {
       }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), key, player.playback_request});
 }
 
-void MediaProvider::set_volume(const MediaPlayerKey &key, double volume) {
+void MediaProvider::set_volume(MediaPlayerKey key, double volume) {
   const auto entry = players_.find(key);
-  const auto state = std::ranges::find(states_, key, &MediaState::key);
-  if (entry == players_.end() || state == states_.end() || !state->volume || !std::isfinite(volume)) return;
+  if (entry == players_.end() || !state_ || state_->key != key || !state_->volume || !std::isfinite(volume))
+    return;
+  const auto &state = state_;
   auto &player = entry->second;
   volume = std::max(0.0, volume);
   if (volume == *state->volume) return;
