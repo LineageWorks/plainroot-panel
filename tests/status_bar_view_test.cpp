@@ -6,6 +6,7 @@
 
 #include <glib.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -42,6 +43,29 @@ bool add_sample(plainroot_ui_context *context, plainroot_ui_widget *group,
       PLAINROOT_UI_RESULT_OK;
 }
 
+bool check_traffic_readout(plainroot_ui_context *context, plainroot_ui_rect_v1 graph) {
+  plainroot::render::CommandListV2 commands;
+  if (plainroot_ui_context_emit_v1(context, commands.native_handle()) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  float label_bottom = -1;
+  float plot_top = graph.y + graph.height;
+  unsigned fills = 0;
+  for (size_t i = 0; i < commands.size(); ++i) {
+    plainroot::render::CommandV2 command{};
+    if (!commands.get(i, &command)) return false;
+    const auto &draw = command.base;
+    if (draw.x < graph.x || draw.x >= graph.x + graph.width) continue;
+    if (draw.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT && draw.has_clip)
+      label_bottom = draw.clip_y + draw.clip_height;
+    if (draw.type == PLAINROOT_RENDER_COMMAND_PATH_FILL) {
+      plot_top = std::min(plot_top, draw.y);
+      ++fills;
+    }
+  }
+  return require(fills == 2 && label_bottom > graph.y && label_bottom <= plot_top,
+                 "download and upload each fill an area below the visible rate label");
+}
+
 bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   using plainroot::panel::PowerActivity;
   using plainroot::panel::StatusBarView;
@@ -65,6 +89,7 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   plainroot::panel::NetworkControl network(nullptr, provider, traffic);
   traffic.update(plainroot::system_info::NetworkSnapshot{1, {{2, "eth0", 0, 0}}});
   traffic.update(plainroot::system_info::NetworkSnapshot{1'000'000'001, {{2, "eth0", 2'500'000, 250'000}}});
+  traffic.update(plainroot::system_info::NetworkSnapshot{2'000'000'001, {{2, "eth0", 2'600'000, 1'850'000}}});
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
       !require(set_text(view.title, "Notes · ملاحظات") &&
@@ -109,7 +134,7 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   if (!layout(1366)) return false;
   const float natural_title_width = bounds(view.title).width;
   for (float width : std::array{390.0F, 768.0F, 844.0F, 1024.0F, 1366.0F}) {
-    if (!layout(width)) return false;
+    if (!layout(width) || !check_traffic_readout(context.get(), bounds(network.button()))) return false;
     const auto title = bounds(view.title);
     const auto workspaces = bounds(view.workspaces);
     const auto tray = bounds(view.tray);

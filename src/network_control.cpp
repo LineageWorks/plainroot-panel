@@ -60,18 +60,23 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
     view.open_(view.data_, button);
   }, this);
   auto *overlay = plainroot_ui_overlay_create_v1(context, 1);
+  auto *column = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto *plot = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
   auto *center = plainroot_ui_alignment_create_v1(
       context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   rate_label_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  constexpr std::string_view rate_class = "panel-network-rate";
   constexpr std::string_view graph_class = "panel-network-graph";
-  return button_ && add(group, overlay) && add(overlay, center) &&
-      add(center, rate_label_) && add(overlay, button_) &&
-      plainroot_ui_label_set_typography_v1(rate_label_, PLAINROOT_UI_LABEL_LABEL_SMALL) == PLAINROOT_UI_RESULT_OK &&
+  return button_ && add(group, overlay) && add(overlay, column) && add(column, center) &&
+      add(center, rate_label_) && add(column, plot) && add(overlay, button_) &&
+      plainroot_ui_widget_set_surface_color_role_v1(column, PLAINROOT_UI_COLOR_SURFACE_V3) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_corner_radius_v1(column, 0) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_style_classes_v1(rate_label_, rate_class.data(), rate_class.size()) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_text_direction_v1(rate_label_, PLAINROOT_UI_TEXT_LTR) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_minimum_size_v1(button_, 96, 32) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_button_set_style_v1(button_, PLAINROOT_UI_BUTTON_STYLE_FLAT) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_style_classes_v1(button_, graph_class.data(), graph_class.size()) == PLAINROOT_UI_RESULT_OK &&
-      plainroot_ui_widget_set_render_callback_v1(overlay, [](void *data, const plainroot_ui_rect_v1 *bounds,
+      plainroot_ui_widget_set_render_callback_v1(plot, [](void *data, const plainroot_ui_rect_v1 *bounds,
           const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) -> int {
         return static_cast<const NetworkControl *>(data)->draw_traffic(*bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK;
@@ -93,8 +98,8 @@ int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
   };
   auto download = color(PLAINROOT_UI_COLOR_PRIMARY_V3);
   auto upload = color(PLAINROOT_UI_COLOR_TERTIARY_V3);
-  download.alpha *= 0.45F;
-  upload.alpha *= 0.65F;
+  download.alpha *= 0.75F;
+  upload.alpha *= 0.55F;
   auto axis = color(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
   axis.alpha *= 0.25F;
   canvas.stroke_line({left, bottom}, {left + width, bottom}, axis, 1);
@@ -103,24 +108,32 @@ int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
   for (const auto &sample : history)
     if (sample) peak = std::max({peak, sample->download, sample->upload});
 
-  const float step = width / history.size();
-  const auto y = [&](double rate) { return bottom - static_cast<float>(rate / peak) * (bottom - top); };
-  // Filled columns for download and a continuous stroke for upload stay
-  // distinguishable even in a monochrome theme.
-  for (size_t i = 0; i < history.size(); ++i) {
-    if (!history[i]) continue;
-    const float height = bottom - y(history[i]->download);
-    canvas.fill_rect({left + i * step, bottom - height, step, height + 1}, download);
-  }
-  for (size_t i = 0; i < history.size(); ++i) {
-    if (!history[i]) continue;
-    const render::Point end{left + (i + 0.5F) * step, y(history[i]->upload)};
-    if (i && history[i - 1]) {
-      canvas.stroke_line({end.x - step, y(history[i - 1]->upload)}, end, upload, 1.5F);
-    } else {
-      canvas.fill_ellipse({end.x - 0.75F, end.y - 0.75F, 1.5F, 1.5F}, upload);
+  const double step = width / static_cast<double>(history.size() - 1);
+  const auto y = [&](double rate) { return bottom - rate / peak * (bottom - top); };
+  const auto fill_area = [&](double TransferRates::*rate, render::Color fill) {
+    for (size_t i = 0; i < history.size();) {
+      if (!history[i]) {
+        ++i;
+        continue;
+      }
+      const size_t first = i;
+      bool above_baseline = false;
+      render::Path segment;
+      segment.move_to({left + first * step, bottom});
+      do {
+        const double sample_y = y((*history[i]).*rate);
+        segment.line_to({left + i * step, sample_y});
+        above_baseline |= sample_y < bottom;
+        ++i;
+      } while (i < history.size() && history[i]);
+      if (i - first >= 2 && above_baseline) {
+        segment.line_to({left + (i - 1) * step, bottom}).close();
+        canvas.fill_path(segment, fill);
+      }
     }
-  }
+  };
+  fill_area(&TransferRates::download, download);
+  fill_area(&TransferRates::upload, upload);
   return canvas.finish();
 }
 

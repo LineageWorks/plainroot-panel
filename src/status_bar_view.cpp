@@ -110,6 +110,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
 
   const std::string_view time_name = _("Local time");
   constexpr std::string_view stylesheet = R"(
+    label.panel-network-rate { font-role: var(--plainroot-type-label-large); }
     .panel-network-graph { padding: 0px; border-radius: 0px; }
     .panel-volume { padding: 0px; border-radius: 18px; }
     .panel-action-icon { padding: 0px; border-radius: 18px; }
@@ -119,6 +120,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
       .panel-indicators { gap: var(--plainroot-space-1); }
     }
     @media (max-width: 419px) {
+      label.panel-network-rate { font-role: var(--plainroot-type-label-small); }
       .panel-edge { padding: 0px 2px; }
       .panel-exit-edit { padding: 0px 3px; }
       .panel-bar { gap: 1px; }
