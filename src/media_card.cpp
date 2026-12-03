@@ -77,6 +77,12 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   const std::string_view error = _("Could not control playback.");
   error_ = plainroot_ui_icon_create_v1(context, PLAINROOT_UI_ICON_INFO, 18, PLAINROOT_UI_COLOR_ERROR_V3,
                                      error.data(), error.size(), 0);
+  artwork_button_ = plainroot_ui_button_create_v1(context, "", 0, 0,
+      [](void *data, plainroot_ui_widget *) {
+        auto &card = *static_cast<MediaCard *>(data);
+        card.artwork_expanded_ = !card.artwork_expanded_;
+        card.sync_artwork_visibility();
+      }, this);
   slider_ = plainroot_ui_slider_create_v1(context, "", 0, 0, 100, 1, 0, 1,
       [](void *data, plainroot_ui_widget *slider) {
         auto &card = *static_cast<MediaCard *>(data);
@@ -98,6 +104,7 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   constexpr float control_row_height = 68.0F;
   if (!add(container_, inset) || !add(inset, column) ||
       !add(column, header) || !add(header, details) || !add(header, error_) ||
+      !add(header, artwork_button_) ||
       !add(column, image_row_) || !add(image_row_, image_) ||
       !add(column, control_row) || !add(control_row, playback_slot) ||
       !add(playback_slot, playback_inset) || !add(playback_inset, button_row) || !add(button_row, playback) ||
@@ -114,6 +121,27 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
       plainroot_ui_widget_set_accessible_name_v1(slider_, volume_name.data(), volume_name.size()) !=
           PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_style_classes_v1(slider_, "volume-level", 12) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+
+  if (plainroot_ui_widget_set_minimum_size_v1(artwork_button_, 40, 40) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_style_classes_v1(artwork_button_, "panel-media-control", 19) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_button_set_style_v1(artwork_button_, PLAINROOT_UI_BUTTON_STYLE_FLAT) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_render_callback_v1(artwork_button_, [](void *data, const plainroot_ui_rect_v1 *bounds,
+          const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) {
+        const auto &card = *static_cast<MediaCard *>(data);
+        render::Canvas2D canvas(commands, {bounds->x, bounds->y, bounds->width, bounds->height});
+        float rgba[4]{};
+        plainroot_ui_context_theme_color_v5(card.context_, PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, rgba);
+        const render::Color color{rgba[0], rgba[1], rgba[2], rgba[3]};
+        const float x = bounds->x + bounds->width / 2;
+        const float y = bounds->y + bounds->height / 2;
+        const float direction = card.artwork_expanded_ ? -1.0F : 1.0F;
+        render::Path chevron;
+        chevron.move_to({x - 5, y - 2.5F * direction})
+            .line_to({x, y + 2.5F * direction}).line_to({x + 5, y - 2.5F * direction});
+        canvas.stroke_path(chevron, color, 2);
+        return canvas.finish() ? 1 : 0;
+      }, this) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
 
   for (auto &button : buttons_) {
@@ -167,7 +195,7 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
       return nullptr;
   }
   (void)plainroot_ui_widget_set_visible_v1(slider_, false);
-  (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
+  sync_artwork_visibility();
   sync();
   return container_;
 }
@@ -251,6 +279,7 @@ void MediaCard::cancel_artwork() {
   if (artwork_cancel_) g_cancellable_cancel(artwork_cancel_);
   g_clear_object(&artwork_cancel_);
   artwork_uri_.clear();
+  artwork_ready_ = false;
 }
 
 void MediaCard::detach() {
@@ -261,7 +290,15 @@ void MediaCard::detach() {
   if (!attached) return;
   (void)plainroot_ui_widget_set_visible_v1(slider_, false);
   (void)plainroot_ui_image_set_resource_v1(image_, 0, 1, 1);
-  (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
+  sync_artwork_visibility();
+}
+
+void MediaCard::sync_artwork_visibility() {
+  (void)plainroot_ui_widget_set_visible_v1(artwork_button_, artwork_ready_);
+  (void)plainroot_ui_widget_set_visible_v1(image_row_, artwork_ready_ && artwork_expanded_);
+  const std::string_view label = artwork_expanded_ ? _("Hide artwork") : _("Show artwork");
+  (void)plainroot_ui_widget_set_accessible_name_v1(artwork_button_, label.data(), label.size());
+  (void)plainroot_ui_widget_set_tooltip_v1(artwork_button_, label.data(), label.size());
 }
 
 void MediaCard::show_image(const plainroot_toolkit_image_data_v1 &pixels) {
@@ -270,7 +307,8 @@ void MediaCard::show_image(const plainroot_toolkit_image_data_v1 &pixels) {
       : plainroot_toolkit_window_update_image_v1(window_, texture_, &pixels, nullptr, 0);
   if (result != PLAINROOT_TOOLKIT_RESULT_OK) return;
   (void)plainroot_ui_image_set_resource_v1(image_, texture_, pixels.width, pixels.height);
-  (void)plainroot_ui_widget_set_visible_v1(image_row_, true);
+  artwork_ready_ = true;
+  sync_artwork_visibility();
   plainroot_toolkit_window_request_redraw(window_);
 }
 
@@ -280,7 +318,7 @@ void MediaCard::sync_artwork() {
   const std::string_view uri = state ? std::string_view(state->artwork_uri) : std::string_view{};
   if (artwork_uri_ == uri) return;
   cancel_artwork();
-  (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
+  sync_artwork_visibility();
   if (uri.empty()) return;
   artwork_uri_ = uri;
   artwork_cancel_ = g_cancellable_new();

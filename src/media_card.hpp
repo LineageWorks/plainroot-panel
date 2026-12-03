@@ -31,6 +31,7 @@ class MediaCard final {
   void sync_slider_visibility();
   void sync_artwork();
   void cancel_artwork();
+  void sync_artwork_visibility();
   void show_image(const plainroot_toolkit_image_data_v1 &pixels);
 
   MediaProvider &provider_;
@@ -39,6 +40,7 @@ class MediaCard final {
   plainroot_ui_widget *title_ = nullptr;
   plainroot_ui_widget *artist_ = nullptr;
   plainroot_ui_widget *error_ = nullptr;
+  plainroot_ui_widget *artwork_button_ = nullptr;
   plainroot_ui_widget *mute_ = nullptr;
   plainroot_ui_widget *slider_ = nullptr;
   plainroot_ui_widget *image_row_ = nullptr;
@@ -47,6 +49,8 @@ class MediaCard final {
   plainroot_render_image_id texture_ = 0;
   std::string artwork_uri_;
   GCancellable *artwork_cancel_ = nullptr;
+  bool artwork_ready_ = false;
+  bool artwork_expanded_ = true;
   std::optional<MediaPlayerKey> key_;
   unsigned volume_source_ = 0;
   bool pointer_volume_focus_ = false;

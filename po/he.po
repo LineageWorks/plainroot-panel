@@ -501,3 +501,11 @@ msgstr "השתקת נגן המדיה"
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr "ביטול השתקת נגן המדיה"
+
+#: src/media_card.cpp
+msgid "Hide artwork"
+msgstr "הסתרת תמונת העטיפה"
+
+#: src/media_card.cpp
+msgid "Show artwork"
+msgstr "הצגת תמונת העטיפה"

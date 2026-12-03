@@ -41,7 +41,8 @@ down, Log out, and Lock screen buttons. The media card below these buttons shows
 with media available. Click the speaker to mute or unmute the player. Hover
 over the speaker or focus it with the keyboard to show the volume slider
 beside it. The card displays artwork from the player's MPRIS
-metadata when it supplies a local or HTTPS PNG, JPEG, WebP, or GIF.
+metadata when it supplies a local or HTTPS PNG, JPEG, WebP, or GIF. Use the
+chevron beside the title to hide or show the artwork.
 Playback controls stay on the card. The three-column
 shortcut grid follows the card. Appearance, System Monitor, and About each have an
 icon centered above the label. Each session action asks for confirmation and

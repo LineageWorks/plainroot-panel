@@ -530,3 +530,11 @@ msgstr ""
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr ""
+
+#: src/media_card.cpp
+msgid "Hide artwork"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Show artwork"
+msgstr ""

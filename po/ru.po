@@ -501,3 +501,11 @@ msgstr "Выключить звук проигрывателя"
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr "Включить звук проигрывателя"
+
+#: src/media_card.cpp
+msgid "Hide artwork"
+msgstr "Скрыть обложку"
+
+#: src/media_card.cpp
+msgid "Show artwork"
+msgstr "Показать обложку"
