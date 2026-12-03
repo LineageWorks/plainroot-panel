@@ -61,13 +61,14 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   auto *header = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
   auto *details = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
   auto *control_row = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
-  auto *playback_spacer = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
   auto *playback_slot = plainroot_ui_alignment_create_v1(
       context, PLAINROOT_UI_ALIGN_STRETCH, PLAINROOT_UI_ALIGN_END, 0);
   auto *playback_inset = plainroot_ui_padding_create_v1(context, 0, 0, 0, 4, 0);
+  auto *button_row = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
   auto *playback = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
   auto *slider_slot = plainroot_ui_alignment_create_v1(
       context, PLAINROOT_UI_ALIGN_STRETCH, PLAINROOT_UI_ALIGN_END, 1);
+  auto *trailing_space = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
   image_row_ = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   image_ = plainroot_ui_image_create_v2(context, 0, 1, 1, 256, 144, PLAINROOT_UI_IMAGE_FIT_CONTAIN,
                                       nullptr, 0, 1, 0);
@@ -98,17 +99,17 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   if (!add(container_, inset) || !add(inset, column) ||
       !add(column, header) || !add(header, details) || !add(header, error_) ||
       !add(column, image_row_) || !add(image_row_, image_) ||
-      !add(column, control_row) || !add(control_row, playback_spacer) ||
-      !add(control_row, playback_slot) || !add(playback_slot, playback_inset) || !add(playback_inset, playback) ||
-      !add(control_row, slider_slot) || !add(slider_slot, slider_) ||
+      !add(column, control_row) || !add(control_row, playback_slot) ||
+      !add(playback_slot, playback_inset) || !add(playback_inset, button_row) || !add(button_row, playback) ||
+      !add(control_row, slider_slot) || !add(slider_slot, slider_) || !add(control_row, trailing_space) ||
       !add(details, title_) || !add(details, artist_) ||
       plainroot_ui_widget_set_minimum_size_v1(control_row, 0, control_row_height) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_minimum_size_v1(playback_spacer, slider_width, 0) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(trailing_space, slider_width, 0) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_minimum_size_v1(slider_slot, slider_width, 0) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_style_classes_v1(container_, "panel-app-card", 14) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(title_, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(artist_, PLAINROOT_UI_LABEL_BODY_SMALL) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_text_direction_v1(control_row, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_text_direction_v1(playback, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_tooltip_v1(error_, error.data(), error.size()) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_accessible_name_v1(slider_, volume_name.data(), volume_name.size()) !=
           PLAINROOT_UI_RESULT_OK ||
@@ -137,7 +138,7 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
         }, &button) != PLAINROOT_UI_RESULT_OK)
       return nullptr;
   }
-  if (!add(playback, mute_) ||
+  if (!add(button_row, mute_) ||
       plainroot_ui_widget_set_minimum_size_v1(mute_, 40, 40) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_style_classes_v1(mute_, "panel-media-control", 19) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_button_set_style_v1(mute_, PLAINROOT_UI_BUTTON_STYLE_FLAT) != PLAINROOT_UI_RESULT_OK ||
