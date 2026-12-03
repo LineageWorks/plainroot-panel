@@ -501,15 +501,3 @@ msgstr "השתקת נגן המדיה"
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr "ביטול השתקת נגן המדיה"
-
-#: src/media_card.cpp
-msgid "Live preview"
-msgstr "תצוגה מקדימה חיה"
-
-#: src/media_card.cpp
-msgid "Stop live preview"
-msgstr "עצירת התצוגה המקדימה"
-
-#: src/media_card.cpp
-msgid "Unable to start the live preview."
-msgstr "לא ניתן להפעיל את התצוגה המקדימה החיה."

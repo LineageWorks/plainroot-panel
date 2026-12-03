@@ -7,6 +7,7 @@
 #include <plainroot/ui/style.h>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string_view>
 
 namespace plainroot::panel {
@@ -44,8 +45,7 @@ int draw_control(plainroot_ui_context *context, MediaAction action, bool playing
 }
 }  // namespace
 
-plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context,
-                                     plainroot_ui_button_activated_fn toggle_preview, void *data) {
+plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   context_ = context;
   key_.reset();
   container_ = plainroot_ui_card_create_v1(context, PLAINROOT_UI_CARD_FILLED, 0);
@@ -57,9 +57,6 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context,
   image_row_ = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   image_ = plainroot_ui_image_create_v2(context, 0, 1, 1, 256, 144, PLAINROOT_UI_IMAGE_FIT_CONTAIN,
                                       nullptr, 0, 1, 0);
-  preview_button_ = plainroot_ui_button_create_v1(context, "", 0, 0, toggle_preview, data);
-  preview_error_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ERROR_V3, 0);
-  text(preview_error_, _("Unable to start the live preview."));
   volume_controls_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 4, 0);
   auto *mute_slot = plainroot_ui_alignment_create_v1(
       context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
@@ -93,7 +90,6 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context,
   if (!add(container_, inset) || !add(inset, column) ||
       !add(column, header) || !add(column, volume_controls_) ||
       !add(column, image_row_) || !add(image_row_, image_) ||
-      !add(column, preview_error_) || !add(column, preview_button_) ||
       !add(header, details) || !add(header, error_) || !add(header, playback) ||
       !add(details, title_) || !add(details, artist_) ||
       !add(volume_controls_, mute_slot) || !add(mute_slot, mute_) || !add(volume_controls_, slider_) ||
@@ -151,7 +147,6 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context,
     return nullptr;
   close_volume();
   (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
-  set_preview_status(MediaPreview::Status::waiting);
   sync();
   return container_;
 }
@@ -202,7 +197,6 @@ void MediaCard::sync() {
 
 void MediaCard::attach(plainroot_toolkit_window *window) {
   window_ = window;
-  if (!pending_frame_.empty()) show_preview(std::exchange(pending_frame_, {}));
   sync_artwork();
 }
 
@@ -215,37 +209,10 @@ void MediaCard::cancel_artwork() {
 void MediaCard::detach() {
   const bool attached = std::exchange(window_, nullptr) != nullptr;
   texture_ = 0;
-  pending_frame_.clear();
   cancel_artwork();
   if (!attached) return;
   (void)plainroot_ui_image_set_resource_v1(image_, 0, 1, 1);
   (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
-}
-
-void MediaCard::set_preview_status(MediaPreview::Status status) {
-  if (!preview_button_) return;
-  const bool was_active = preview_active_;
-  preview_active_ = status == MediaPreview::Status::playing;
-  const std::string_view label = preview_active_ ? _("Stop live preview") : _("Live preview");
-  (void)plainroot_ui_widget_set_text_v1(preview_button_, label.data(), label.size());
-  (void)plainroot_ui_widget_set_visible_v1(preview_error_, status == MediaPreview::Status::failed);
-  if (preview_active_ != was_active) {
-    cancel_artwork();
-    pending_frame_.clear();
-    (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
-    sync_artwork();
-  }
-  if (window_) plainroot_toolkit_window_request_redraw(window_);
-}
-
-void MediaCard::show_preview(std::vector<uint8_t> pixels) {
-  if (!window_) {
-    pending_frame_ = std::move(pixels);
-    return;
-  }
-  const plainroot_toolkit_image_data_v1 image{sizeof(image), MediaPreview::width, MediaPreview::height,
-      MediaPreview::width * 4, pixels.data(), pixels.size()};
-  show_image(image);
 }
 
 void MediaCard::show_image(const plainroot_toolkit_image_data_v1 &pixels) {
@@ -259,7 +226,7 @@ void MediaCard::show_image(const plainroot_toolkit_image_data_v1 &pixels) {
 }
 
 void MediaCard::sync_artwork() {
-  if (!window_ || preview_active_) return;
+  if (!window_) return;
   const auto &state = provider_.state();
   const std::string_view uri = state ? std::string_view(state->artwork_uri) : std::string_view{};
   if (artwork_uri_ == uri) return;

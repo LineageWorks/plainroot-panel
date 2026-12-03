@@ -10,8 +10,6 @@
 
 namespace plainroot::panel {
 
-const char *host_desktop_bus_address();
-
 enum class MediaAction { previous, playback, next, mute };
 using MediaPlayerKey = std::pair<size_t, std::string>;
 

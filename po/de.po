@@ -501,15 +501,3 @@ msgstr "Medienplayer stummschalten"
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr "Stummschaltung des Medienplayers aufheben"
-
-#: src/media_card.cpp
-msgid "Live preview"
-msgstr "Live-Vorschau"
-
-#: src/media_card.cpp
-msgid "Stop live preview"
-msgstr "Live-Vorschau beenden"
-
-#: src/media_card.cpp
-msgid "Unable to start the live preview."
-msgstr "Die Live-Vorschau konnte nicht gestartet werden."

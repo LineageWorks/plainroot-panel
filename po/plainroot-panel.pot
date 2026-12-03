@@ -530,15 +530,3 @@ msgstr ""
 #: src/media_card.cpp
 msgid "Unmute media player"
 msgstr ""
-
-#: src/media_card.cpp
-msgid "Live preview"
-msgstr ""
-
-#: src/media_card.cpp
-msgid "Stop live preview"
-msgstr ""
-
-#: src/media_card.cpp
-msgid "Unable to start the live preview."
-msgstr ""

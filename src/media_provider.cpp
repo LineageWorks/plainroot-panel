@@ -16,9 +16,7 @@ constexpr std::string_view prefix = "org.mpris.MediaPlayer2.";
 constexpr char bus_service[] = "org.freedesktop.DBus";
 constexpr char bus_path[] = "/org/freedesktop/DBus";
 
-}  // namespace
-
-const char *host_desktop_bus_address() {
+const char *host_bus_address() {
   const char *host = g_getenv("PLAINROOT_HOST_URI_DBUS_SESSION_BUS_ADDRESS");
   const char *display = g_getenv("WAYLAND_DISPLAY");
   const char *runtime = g_getenv("XDG_RUNTIME_DIR");
@@ -30,7 +28,6 @@ const char *host_desktop_bus_address() {
   return host;
 }
 
-namespace {
 
 bool capability(GDBusProxy *proxy, const char *property) {
   g_autoptr(GVariant) value = g_dbus_proxy_get_cached_property(proxy, property);
@@ -121,7 +118,7 @@ void MediaProvider::start() {
     if (connection && pending->alive()) pending->provider->watch_bus(0, connection);
     else g_clear_object(&connection);
   }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {}, 0});
-  if (const char *host = host_desktop_bus_address()) {
+  if (const char *host = host_bus_address()) {
     constexpr auto flags = static_cast<GDBusConnectionFlags>(
         G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION);
     g_dbus_connection_new_for_address(host, flags, nullptr, lifetime_,
