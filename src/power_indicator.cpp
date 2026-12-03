@@ -35,7 +35,6 @@ std::string format_percentage(double value) {
 
 std::string_view power_description(const PowerState &state) {
   switch (state.activity) {
-    case PowerActivity::mains: return _("AC power");
     case PowerActivity::charging: return _("Battery charging");
     case PowerActivity::charged: return _("Battery fully charged");
     case PowerActivity::waiting_to_charge: return _("Battery charging paused");
@@ -46,6 +45,7 @@ std::string_view power_description(const PowerState &state) {
     case PowerActivity::battery:
       if (!state.percentage) return _("Battery level unavailable");
       return state.on_battery == false ? _("AC power connected") : _("Battery");
+    case PowerActivity::mains:
     case PowerActivity::unavailable: return {};
   }
   return {};
@@ -78,13 +78,10 @@ plainroot_ui_widget *PowerIndicator::build(plainroot_ui_context *context) {
 }
 
 bool PowerIndicator::update(PowerState state) {
-  const bool available = state.activity != PowerActivity::unavailable;
-  const bool has_battery = available && state.activity != PowerActivity::mains;
   const auto description = power_description(state);
   const auto text = state.percentage ? format_percentage(*state.percentage)
                                     : std::string("—");
-  if (plainroot_ui_widget_set_visible_v1(group_, available) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_visible_v1(percentage_, has_battery) != PLAINROOT_UI_RESULT_OK ||
+  if (plainroot_ui_widget_set_visible_v1(group_, state.has_battery()) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_text_v1(
           percentage_, text.data(), static_cast<uint32_t>(text.size())) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_accessible_description_v1(
@@ -113,14 +110,6 @@ int PowerIndicator::draw(const plainroot_ui_rect_v1 &bounds,
   const Color surface = color(PLAINROOT_UI_COLOR_SURFACE_V3);
   const float x = bounds.x + (bounds.width - 18) / 2;
   const float y = bounds.y + (bounds.height - 16) / 2;
-
-  if (state_.activity == PowerActivity::mains) {
-    canvas.fill_rect({x + 5, y + 2, 2, 4}, foreground);
-    canvas.fill_rect({x + 11, y + 2, 2, 4}, foreground);
-    canvas.fill_rect({x + 4, y + 5, 10, 6}, foreground, 2);
-    canvas.fill_rect({x + 8, y + 10, 2, 4}, foreground);
-    return canvas.finish();
-  }
 
   canvas.fill_rect({x + 1, y + 3, 14, 10}, foreground, 2);
   canvas.fill_rect({x + 15, y + 6, 2, 4}, foreground, 1);

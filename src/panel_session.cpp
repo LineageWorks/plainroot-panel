@@ -339,7 +339,11 @@ struct BarSurface {
         plainroot_ui_label_get_overflow_tooltip_needed_v1(view.title, &needs_tooltip) ==
             PLAINROOT_UI_RESULT_OK && needs_tooltip)
       return view.title;
-    for (auto *button : {session_menu.button(), network.button(), profile.button()}) {
+    uint8_t profile_visible = 0;
+    (void)plainroot_ui_widget_get_visible_v1(view.profile, &profile_visible);
+    for (auto *button : {session_menu.button(), network.button(),
+                         profile_visible ? profile.button() : nullptr}) {
+      if (!button) continue;
       uint64_t button_id = 0;
       if (id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(button, &button_id) ==
                           PLAINROOT_UI_RESULT_OK && button_id == id))

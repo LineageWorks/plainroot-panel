@@ -60,9 +60,6 @@ msgstr "Tastaturbelegung"
 msgid "%s%%"
 msgstr "%s %%"
 
-msgid "AC power"
-msgstr "Netzstrom"
-
 msgid "Battery charging"
 msgstr "Akku wird geladen"
 

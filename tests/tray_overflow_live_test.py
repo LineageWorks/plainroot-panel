@@ -30,7 +30,7 @@ def main():
     run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
                  build / "plainroot-panel"]
     trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-wayland.log"
-    env = os.environ.copy()
+    env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"]}
     if os.getenv("PLAINROOT_POPUP_TRACE"):
         env["WAYLAND_DEBUG"] = "client"
     with trace_path.open("w") as stderr:
@@ -101,7 +101,7 @@ def main():
             subprocess.run([*run_panel, "--focus", output], check=True)
             wait_for(lambda: screenshot(output).crop((0, 0, width, 36)).tobytes() != before_focus,
                      "the bar did not show keyboard focus")
-            key("shift-tab", "shift-tab", "shift-tab", "shift-tab", "enter")
+            key("shift-tab", "shift-tab", "shift-tab", "enter")
         else:
             subprocess.run([pointer, str(x), "18", str(width), str(height)], check=True)
         wait_for(lambda: below_bar() != baseline, "tray overflow did not map a popup")

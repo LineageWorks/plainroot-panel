@@ -57,18 +57,22 @@ def main():
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         assert fixture.stdout.readline().strip() == "ready"
         previous = changed(unavailable, "battery discovery")
-        for state in ("charge", "unknown", "paused", "empty", "remove"):
+        for state in ("charge", "unknown", "paused", "empty"):
             fixture.stdin.write(state + "\n")
             fixture.stdin.flush()
             previous = changed(previous, state)
 
+        fixture.stdin.write("remove\n")
+        fixture.stdin.flush()
+        wait_for(lambda: power_region() == unavailable,
+                 "power icons stayed visible on a battery-free device")
         fixture.stdin.close()
         assert fixture.wait(timeout=4) == 0
         fixture = None
         wait_for(lambda: power_region() == unavailable,
                  "the power indicator stayed visible after its service stopped")
         assert panel.poll() is None
-        print("Rendered battery and AC transitions and cleared the indicator on service exit.")
+        print("Rendered the battery states and hid both power icons when the battery was removed.")
     finally:
         if fixture is not None:
             fixture.stdin.close()

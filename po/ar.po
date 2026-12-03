@@ -60,9 +60,6 @@ msgstr "تخطيط لوحة المفاتيح"
 msgid "%s%%"
 msgstr "%s٪"
 
-msgid "AC power"
-msgstr "طاقة التيار المتردد"
-
 msgid "Battery charging"
 msgstr "جارٍ شحن البطارية"
 

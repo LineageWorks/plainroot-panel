@@ -35,7 +35,7 @@ struct StatusBarView final {
   bool set_widget_editing(bool editing, uint32_t width);
   bool set_title(std::string_view window_title);
   bool set_keyboard_label(std::string_view keyboard_short, std::string_view keyboard_full);
-  bool set_power(PowerState state) { return power_indicator_.update(state); }
+  bool set_power(PowerState state);
 
  private:
   plainroot_ui_widget *exit_button_ = nullptr;

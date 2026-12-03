@@ -69,7 +69,7 @@ def main():
         wait_for(lambda: graph_pixels() != initial, "network graph did not update")
         closed = content()
         focus()
-        key("shift-tab", "shift-tab", "shift-tab", "enter")
+        key("shift-tab", "shift-tab", "enter")
         wait_for(lambda: content() != closed, "network graph did not open its tab")
         direct = content(357)
         subprocess.run(["grim", "-o", output, Path(os.environ["XDG_STATE_HOME"]) / "panel-network.png"], check=True, timeout=5)

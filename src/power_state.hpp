@@ -20,6 +20,10 @@ struct PowerState {
   PowerActivity activity = PowerActivity::unavailable;
   std::optional<double> percentage;
   std::optional<bool> on_battery;
+  bool has_battery() const {
+    return activity != PowerActivity::unavailable && activity != PowerActivity::mains;
+  }
+
   bool operator==(const PowerState &) const = default;
 };
 

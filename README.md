@@ -24,12 +24,12 @@ interfaces. Click the graph to open the Network tab. The tab shows connection st
 and local IP addresses, with a button to copy them. NetworkManager sessions also
 provide a networking switch and a Wi-Fi switch when a wireless radio is available.
 The panel follows route changes through GIO, including on systemd-networkd systems.
-The gauge after the network graph opens the Power profile tab. Its needle shows
-the active mode. Choose Power saver, Balanced, or Performance when offered by
-the system `org.freedesktop.UPower.PowerProfiles` service. The tab follows external changes and
-shows when profiles are unavailable or performance is limited.
-When UPower is available, the end region shows battery
-level and charge state or AC power. The tray shows active application icons.
+When UPower reports a battery, the end region shows its charge and a gauge for
+the active power profile. Click the gauge to open the Power profile tab. The
+tab is also accessible from the system menu and offers Power saver, Balanced,
+or Performance as supported by the system `org.freedesktop.UPower.PowerProfiles`
+service. It follows external changes and reports when profiles are unavailable
+or performance is limited. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.

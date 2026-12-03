@@ -60,9 +60,6 @@ msgstr "Раскладка клавиатуры"
 msgid "%s%%"
 msgstr "%s %%"
 
-msgid "AC power"
-msgstr "Питание от сети"
-
 msgid "Battery charging"
 msgstr "Батарея заряжается"
 

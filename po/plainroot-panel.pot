@@ -80,10 +80,6 @@ msgstr ""
 msgid "%s%%"
 msgstr ""
 
-#: src/power_indicator.cpp:38
-msgid "AC power"
-msgstr ""
-
 #: src/power_indicator.cpp:39
 msgid "Battery charging"
 msgstr ""

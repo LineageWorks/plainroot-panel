@@ -151,6 +151,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
          add(end_indicators, session_menu) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&
          add(row, end) && add(root, row) &&
+         plainroot_ui_widget_set_visible_v1(profile, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(tray, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(keyboard_layout, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_text_direction_v1(clock, PLAINROOT_UI_TEXT_LTR) ==
@@ -170,6 +171,11 @@ bool StatusBarView::set_widget_editing(bool editing, uint32_t width) {
   }
   return plainroot_ui_widget_set_visible_v1(workspaces, !editing) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(edit_actions, editing) == PLAINROOT_UI_RESULT_OK;
+}
+
+bool StatusBarView::set_power(PowerState state) {
+  return power_indicator_.update(state) &&
+      plainroot_ui_widget_set_visible_v1(profile, state.has_battery()) == PLAINROOT_UI_RESULT_OK;
 }
 
 bool StatusBarView::set_title(std::string_view window_title) {

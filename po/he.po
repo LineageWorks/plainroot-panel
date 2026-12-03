@@ -60,9 +60,6 @@ msgstr "פריסת מקלדת"
 msgid "%s%%"
 msgstr "%s%%"
 
-msgid "AC power"
-msgstr "מתח רשת"
-
 msgid "Battery charging"
 msgstr "הסוללה נטענת"
 

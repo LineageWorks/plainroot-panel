@@ -30,7 +30,8 @@ def main():
     capacity = 1 if width < 420 else 2 if width < 600 else 3 if width < 1000 else 6
     run_panel = [source.parent / "scripts/run-localized.sh", locale, build / "po",
                  build / "plainroot-panel"]
-    panel = subprocess.Popen([*run_panel, "--config", source / "examples/config.lua"])
+    env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"]}
+    panel = subprocess.Popen([*run_panel, "--config", source / "examples/config.lua"], env=env)
     children = [panel]
 
     def fixture(mode):
@@ -76,7 +77,7 @@ def main():
             wait_for(lambda: subprocess.run([*run_panel, "--focus", output],
                                             capture_output=True).returncode == 0,
                      "the bar was not ready for keyboard focus")
-            key("shift-tab", "shift-tab", "shift-tab", "shift-tab")
+            key("shift-tab", "shift-tab", "shift-tab")
         if overflow:
             key("enter")
             wait_for(lambda: menu_pixels() != baseline, "More did not open")

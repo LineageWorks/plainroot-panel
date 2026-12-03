@@ -234,12 +234,13 @@ bool check_profile_entry() {
         *static_cast<bool *>(data) = true;
       }, &opened)) return false;
   const plainroot_ui_rect_v1 rect{sizeof(rect), 0, 0, 390, 36};
-  return require(plainroot_ui_context_layout_v1(context.get(), &rect) == PLAINROOT_UI_RESULT_OK &&
+  return require(view.set_power({PowerActivity::charging, 81, false}) &&
+                     plainroot_ui_context_layout_v1(context.get(), &rect) == PLAINROOT_UI_RESULT_OK &&
                      bounds(profile.button()).width >= 24 &&
                      plainroot_ui_widget_accessibility_perform_action_v1(
                          profile.button(), PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) == PLAINROOT_UI_RESULT_OK &&
                      opened,
-                 "the profile icon opens its menu even when no profile service is installed");
+                 "the profile icon opens its menu while charging even without a profile service");
 }
 
 bool check_workspace_controls(const char *language) {
@@ -430,12 +431,14 @@ bool check_power_emission() {
                      plainroot_ui_context_emit_v1(context.get(), commands.get()) == PLAINROOT_UI_RESULT_OK,
                  "every power state emits valid render commands"))
       return false;
-    uint8_t visible = 0;
-    if (!require(plainroot_ui_widget_get_visible_v1(view.power, &visible) ==
-                     PLAINROOT_UI_RESULT_OK &&
-                     (visible != 0) == (state.activity != PowerActivity::unavailable),
-                 "an unavailable power provider leaves the power slot hidden"))
-      return false;
+    const bool expected = state.activity != PowerActivity::mains && state.activity != PowerActivity::unavailable;
+    for (auto *indicator : {view.power, view.profile}) {
+      uint8_t visible = 0;
+      if (!require(plainroot_ui_widget_get_visible_v1(indicator, &visible) == PLAINROOT_UI_RESULT_OK &&
+                       (visible != 0) == expected,
+                   "both power slots follow battery presence"))
+        return false;
+    }
   }
   return true;
 }

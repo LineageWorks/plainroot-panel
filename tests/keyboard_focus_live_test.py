@@ -61,7 +61,7 @@ def main():
         first, first_address = mapped_window()
         select_workspace(first_workspace + 1)
         previous, previous_address = mapped_window()
-        env = os.environ.copy()
+        env = {**os.environ, "DBUS_SYSTEM_BUS_ADDRESS": os.environ["DBUS_SESSION_BUS_ADDRESS"]}
         if os.getenv("PLAINROOT_PANEL_FOCUS_TRACE"):
             env["WAYLAND_DEBUG"] = "client"
         trace_path = Path(os.environ["XDG_STATE_HOME"]) / "panel-keyboard.log"
@@ -100,7 +100,7 @@ def main():
 
         subprocess.run([*run_panel, "--focus", output], check=True)
         wait_for(lambda: zone(not rtl) != original, "the named output did not take focus")
-        key("shift-tab", "shift-tab", "shift-tab", "shift-tab", "enter")
+        key("shift-tab", "shift-tab", "shift-tab", "enter")
         assert next_line(tray).startswith("Activate ")
         previous_app_receives_tab(previous, previous_address)
 
