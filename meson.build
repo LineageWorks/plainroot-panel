@@ -22,6 +22,7 @@ plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
 notifications_dep = dependency('plainroot-notifications', version: '>= 0.8.0')
 notifications_ui_dep = dependency('plainroot-notifications-ui', version: '>= 0.6.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
+gio_dep = dependency('gio-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
 threads_dep = dependency('threads')
@@ -65,6 +66,8 @@ executable(
   [
     'src/audio_volume_provider.cpp',
     'src/main.cpp',
+    'src/network_control.cpp',
+    'src/network_provider.cpp',
     'src/compositor_state.cpp',
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
@@ -90,7 +93,7 @@ executable(
     'src/widget_settings.cpp',
     'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep,
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep,
                  jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep,
                  notifications_dep, notifications_ui_dep],
   install: true,
@@ -200,6 +203,16 @@ executable(
   build_by_default: get_option('build_tests'),
 )
 dbus_run_session = find_program('dbus-run-session')
+network_test = executable(
+  'plainroot-panel-network-test',
+  ['tests/network_provider_test.cpp', 'src/network_provider.cpp'],
+  dependencies: [gio_dep],
+  include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
+)
+test('Panel network controls and service lifecycle', dbus_run_session,
+     args: ['--', network_test], env: ['G_NETWORK_MONITOR=base'])
+
 dbus_connection_test = executable(
   'plainroot-panel-dbus-connection-test',
   ['tests/dbus_connection_test.cpp', 'src/dbus_connection.cpp'],

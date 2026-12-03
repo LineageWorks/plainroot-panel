@@ -32,6 +32,7 @@ const wl_registry_listener registry_listener = {
 
 int main(int argc, char **argv) {
   const bool report_keys = argc == 2 && std::strcmp(argv[1], "--report-keys") == 0;
+  const bool read_clipboard = argc == 2 && std::strcmp(argv[1], "--read-clipboard") == 0;
   char error[512]{};
   plainroot_wayland_display *display = nullptr;
   const plainroot_wayland_display_options_v1 display_options{
@@ -98,6 +99,16 @@ int main(int argc, char **argv) {
     if (poll(&input, 1, 0) <= 0) continue;
     std::string title;
     if (!std::getline(std::cin, title)) break;
+    if (read_clipboard) {
+      const char *text = nullptr;
+      size_t size = 0;
+      if (!plainroot_wayland_display_get_clipboard_text_v1(display, 1000, &text, &size, error, sizeof(error))) {
+        std::fprintf(stderr, "%s\n", error);
+        return 1;
+      }
+      if (size) std::cout.write(text, size);
+      break;
+    }
     if (!plainroot_wayland_window_set_title(window, title.c_str())) break;
   }
 

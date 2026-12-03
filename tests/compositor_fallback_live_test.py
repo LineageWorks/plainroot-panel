@@ -164,7 +164,7 @@ def probe(build, labwc, state):
                     assert window.wait(timeout=4) == 0
                     wait_for(center_is_clear, "closing the window left a stale title")
                     assert len(set(screenshot().crop(
-                        (image.width - 220, 0, image.width - 110, 36)).getdata())) == 1, (
+                        (image.width - 260, 0, image.width - 160, 36)).getdata())) == 1, (
                         "an unavailable keyboard layout or power indicator was rendered")
                 elif title_support:
                     assert subprocess.run([*run_panel, "--focus"],
@@ -194,7 +194,7 @@ def probe(build, labwc, state):
                     keyboard("tab")
                     assert next_line(window) == "key 15"
                 else:
-                    assert len(set(image.crop((0, 0, image.width - 110, 36)).getdata())) == 1, (
+                    assert len(set(image.crop((0, 0, image.width - 160, 36)).getdata())) == 1, (
                         "an unavailable workspace, title, keyboard, or power indicator was rendered"
                     )
                     assert subprocess.run([*run_panel, "--focus"],
@@ -211,11 +211,11 @@ def probe(build, labwc, state):
                 consumers.append(tray)
                 assert next_line(tray) == "ready"
                 wait_for(lambda: (241, 36, 67) in screenshot().crop(
-                    (image.width - 180, 0, image.width, 36)).getdata(), "the tray icon did not render")
+                    (image.width - 240, 0, image.width, 36)).getdata(), "the tray icon did not render")
                 tray.stdin.close()
                 assert tray.wait(timeout=4) == 0
                 wait_for(lambda: (241, 36, 67) not in screenshot().crop(
-                    (image.width - 180, 0, image.width, 36)).getdata(),
+                    (image.width - 240, 0, image.width, 36)).getdata(),
                     "the tray icon remained after its app stopped")
                 assert panel.poll() is None
                 print(f"Labwc {image.width}x{image.height}: {state}. "

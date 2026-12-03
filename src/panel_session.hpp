@@ -2,6 +2,7 @@
 #define PLAINROOT_PANEL_SESSION_HPP
 
 #include "audio_volume_provider.hpp"
+#include "network_provider.hpp"
 #include "panel_config.hpp"
 #include "panel_control.hpp"
 #include "panel_preferences.hpp"
@@ -72,6 +73,7 @@ class PanelSession final {
   SessionActions session_actions_;
   UPowerProvider upower_;
   AudioVolumeProvider audio_;
+  NetworkProvider network_;
   StatusNotifierWatcher tray_watcher_;
   StatusNotifierHost tray_host_;
   PanelControl control_;

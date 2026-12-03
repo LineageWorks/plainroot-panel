@@ -76,7 +76,7 @@ def main():
             wait_for(lambda: subprocess.run([*run_panel, "--focus", output],
                                             capture_output=True).returncode == 0,
                      "the bar was not ready for keyboard focus")
-            key("shift-tab", "shift-tab")
+            key("shift-tab", "shift-tab", "shift-tab")
         if overflow:
             key("enter")
             wait_for(lambda: menu_pixels() != baseline, "More did not open")

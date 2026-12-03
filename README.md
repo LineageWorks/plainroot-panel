@@ -16,6 +16,10 @@ volume. With the icon focused, press `+` or `-` for five percentage points and
 device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
+The network icon beside volume opens the Network tab. It shows connection status
+and local IP addresses, with a button to copy them. NetworkManager sessions also
+provide a networking switch and a Wi-Fi switch when a wireless radio is available.
+The panel follows route changes through GIO, including on systemd-networkd systems.
 When UPower is available, the end region shows battery
 level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
@@ -32,7 +36,7 @@ initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
-The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, and Audio.
+The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, Audio, and Network.
 The Notifications tab lists unattended notifications that timed out, newest
 first, with their summaries and optional bodies. It updates as notifications
 expire and shares the daemon's in-memory history across displays. The
@@ -72,6 +76,7 @@ integration. See the desktop status bar roadmap for design decisions and
 verification.
 
 The compositor adapter builds with wayland-protocols 1.39 or later. The
+network provider uses `gio-2.0` and the
 volume provider builds with `libpulse-mainloop-glib`. The
 bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
 (`d783533489e1f75d6886c2ab5c5960090ef268f8`).
@@ -219,6 +224,13 @@ requires `pulseaudio` and `pactl` and runs inside a debug session.
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
       python3 plainroot-panel/tests/volume_live_test.py build/plainroot-panel ar
+
+The network probe checks direct icon entry and tab navigation on an isolated
+output. On a machine with a local IP address, add `--check-clipboard` to
+verify clipboard transfer to a second Wayland client.
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --laptop -- \
+      python3 plainroot-panel/tests/network_live_test.py build/plainroot-panel en --check-clipboard
 
 The tray probe also uses the editor's virtual pointer client to click the
 tray in the isolated session:

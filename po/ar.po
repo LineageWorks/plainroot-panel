@@ -390,3 +390,47 @@ msgstr "الصوت"
 
 msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
 msgstr "مرّر أو اضغط على + أو - لضبط مستوى الصوت. اضغط على M لكتم الصوت أو إلغاء كتمه."
+
+#: src/session_menu.cpp
+msgid "Network"
+msgstr "الشبكة"
+
+#: src/network_control.cpp
+msgid "Network connected"
+msgstr "الشبكة متصلة"
+
+#: src/network_control.cpp
+msgid "Wi-Fi connected"
+msgstr "شبكة واي فاي متصلة"
+
+#: src/network_control.cpp
+msgid "Network disconnected"
+msgstr "الشبكة غير متصلة"
+
+#: src/network_control.cpp
+msgid "Local network only"
+msgstr "الشبكة المحلية فقط"
+
+#: src/network_control.cpp
+msgid "Enable networking"
+msgstr "تفعيل الشبكة"
+
+#: src/network_control.cpp
+msgid "Wi-Fi"
+msgstr "واي فاي"
+
+#: src/network_control.cpp
+msgid "Copy IP addresses"
+msgstr "نسخ عناوين IP"
+
+#: src/network_control.cpp
+msgid "Could not change network settings."
+msgstr "تعذّر تغيير إعدادات الشبكة."
+
+#: src/network_control.cpp
+msgid "Could not copy IP addresses."
+msgstr "تعذّر نسخ عناوين IP."
+
+#: src/network_control.cpp
+msgid "Copied"
+msgstr "تم النسخ"

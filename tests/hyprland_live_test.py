@@ -8,8 +8,6 @@ import subprocess
 import sys
 import time
 
-from PIL import Image
-
 
 def hypr(*arguments):
     return subprocess.check_output(["hyprctl", *arguments], text=True).strip()
@@ -41,6 +39,8 @@ def select_workspace(workspace):
 
 
 def screenshot(output):
+    from PIL import Image
+
     png = subprocess.check_output(["grim", "-o", output, "-"])
     with Image.open(io.BytesIO(png)) as image:
         return image.convert("RGB")

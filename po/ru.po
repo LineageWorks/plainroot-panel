@@ -390,3 +390,47 @@ msgstr "Звук"
 
 msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
 msgstr "Прокрутите или нажмите + или - для регулировки громкости. Нажмите M, чтобы выключить или включить звук."
+
+#: src/session_menu.cpp
+msgid "Network"
+msgstr "Сеть"
+
+#: src/network_control.cpp
+msgid "Network connected"
+msgstr "Сеть подключена"
+
+#: src/network_control.cpp
+msgid "Wi-Fi connected"
+msgstr "Wi-Fi подключён"
+
+#: src/network_control.cpp
+msgid "Network disconnected"
+msgstr "Сеть отключена"
+
+#: src/network_control.cpp
+msgid "Local network only"
+msgstr "Только локальная сеть"
+
+#: src/network_control.cpp
+msgid "Enable networking"
+msgstr "Включить сеть"
+
+#: src/network_control.cpp
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: src/network_control.cpp
+msgid "Copy IP addresses"
+msgstr "Скопировать IP-адреса"
+
+#: src/network_control.cpp
+msgid "Could not change network settings."
+msgstr "Не удалось изменить настройки сети."
+
+#: src/network_control.cpp
+msgid "Could not copy IP addresses."
+msgstr "Не удалось скопировать IP-адреса."
+
+#: src/network_control.cpp
+msgid "Copied"
+msgstr "Скопировано"

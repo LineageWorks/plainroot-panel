@@ -390,3 +390,47 @@ msgstr "Audio"
 
 msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
 msgstr "Zum Anpassen der Lautstärke scrollen oder + oder - drücken. M schaltet die Stummschaltung ein oder aus."
+
+#: src/session_menu.cpp
+msgid "Network"
+msgstr "Netzwerk"
+
+#: src/network_control.cpp
+msgid "Network connected"
+msgstr "Mit Netzwerk verbunden"
+
+#: src/network_control.cpp
+msgid "Wi-Fi connected"
+msgstr "Mit WLAN verbunden"
+
+#: src/network_control.cpp
+msgid "Network disconnected"
+msgstr "Keine Netzwerkverbindung"
+
+#: src/network_control.cpp
+msgid "Local network only"
+msgstr "Nur lokales Netzwerk"
+
+#: src/network_control.cpp
+msgid "Enable networking"
+msgstr "Netzwerk aktivieren"
+
+#: src/network_control.cpp
+msgid "Wi-Fi"
+msgstr "WLAN"
+
+#: src/network_control.cpp
+msgid "Copy IP addresses"
+msgstr "IP-Adressen kopieren"
+
+#: src/network_control.cpp
+msgid "Could not change network settings."
+msgstr "Die Netzwerkeinstellungen konnten nicht geändert werden."
+
+#: src/network_control.cpp
+msgid "Could not copy IP addresses."
+msgstr "Die IP-Adressen konnten nicht kopiert werden."
+
+#: src/network_control.cpp
+msgid "Copied"
+msgstr "Kopiert"

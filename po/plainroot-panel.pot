@@ -420,3 +420,47 @@ msgstr ""
 
 msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
 msgstr ""
+
+#: src/session_menu.cpp
+msgid "Network"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Network connected"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Wi-Fi connected"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Network disconnected"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Local network only"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Enable networking"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Wi-Fi"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Copy IP addresses"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Could not change network settings."
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Could not copy IP addresses."
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Copied"
+msgstr ""

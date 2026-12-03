@@ -35,9 +35,9 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(session->audio_),
+        title_tooltip(app), volume(session->audio_), network(app, session->network_),
         session_menu(app, session->notifications_, session->notification_watch_,
-                     session->preferences_, volume) {}
+                     session->preferences_, volume, network) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
@@ -67,6 +67,14 @@ struct BarSurface {
             surface.activate_after_keyboard([&surface] {
               surface.session_menu.stop_widget_editing();
             });
+          } catch (...) {}
+        }, this) ||
+        !network.build(context, view.network, [](void *data, plainroot_ui_widget *) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.popup.close();
+            surface.title_tooltip.close();
+            surface.session_menu.show(surface.window, SessionMenu::Page::network);
           } catch (...) {}
         }, this) ||
         !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *) {
@@ -323,11 +331,12 @@ struct BarSurface {
         plainroot_ui_label_get_overflow_tooltip_needed_v1(view.title, &needs_tooltip) ==
             PLAINROOT_UI_RESULT_OK && needs_tooltip)
       return view.title;
-    auto *button = session_menu.button();
-    uint64_t button_id = 0;
-    if (id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(button, &button_id) ==
-                      PLAINROOT_UI_RESULT_OK && button_id == id))
-      return button;
+    for (auto *button : {session_menu.button(), network.button()}) {
+      uint64_t button_id = 0;
+      if (id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(button, &button_id) ==
+                          PLAINROOT_UI_RESULT_OK && button_id == id))
+        return button;
+    }
     return nullptr;
   }
 
@@ -431,6 +440,7 @@ struct BarSurface {
   PanelPopup popup;
   TitleTooltip title_tooltip;
   VolumeControl volume;
+  NetworkControl network;
   SessionMenu session_menu;
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
@@ -460,6 +470,13 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this),
       audio_([](void *data, const AudioLevels &levels) {
         static_cast<PanelSession *>(data)->update_audio(levels);
+      }, this),
+      network_([](void *data) {
+        for (const auto &[id, surface] : static_cast<PanelSession *>(data)->surfaces_) {
+          surface->network.sync_bar();
+          plainroot_toolkit_window_request_redraw(surface->window);
+          surface->session_menu.network_changed();
+        }
       }, this),
       tray_host_([](void *data, const std::vector<TrayItem> &items) {
         static_cast<PanelSession *>(data)->update_tray(items);
@@ -516,6 +533,7 @@ bool PanelSession::start() {
   if (use_hyprland_) wayland_.stop();
   upower_.start();
   audio_.start();
+  network_.start();
   tray_watcher_.start();
   control_.start([](void *data, std::string_view output) {
     return static_cast<PanelSession *>(data)->focus_bar(output);
@@ -727,6 +745,7 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
             surface->set_compositor(compositor_);
             surface->set_power(power_);
             surface->set_audio(audio_levels_);
+            surface->network.sync_bar();
             surface->set_tray(tray_items_);
             return surface;
           },

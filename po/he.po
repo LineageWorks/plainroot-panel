@@ -390,3 +390,47 @@ msgstr "שמע"
 
 msgid "Scroll or press + or - to adjust volume. Press M to mute or unmute."
 msgstr "אפשר לגלול או ללחוץ על + או על - כדי לשנות את עוצמת השמע. לחיצה על M תשתיק את השמע או תבטל את ההשתקה."
+
+#: src/session_menu.cpp
+msgid "Network"
+msgstr "רשת"
+
+#: src/network_control.cpp
+msgid "Network connected"
+msgstr "הרשת מחוברת"
+
+#: src/network_control.cpp
+msgid "Wi-Fi connected"
+msgstr "הרשת האלחוטית מחוברת"
+
+#: src/network_control.cpp
+msgid "Network disconnected"
+msgstr "הרשת מנותקת"
+
+#: src/network_control.cpp
+msgid "Local network only"
+msgstr "רשת מקומית בלבד"
+
+#: src/network_control.cpp
+msgid "Enable networking"
+msgstr "הפעלת הרשת"
+
+#: src/network_control.cpp
+msgid "Wi-Fi"
+msgstr "רשת אלחוטית"
+
+#: src/network_control.cpp
+msgid "Copy IP addresses"
+msgstr "העתקת כתובות IP"
+
+#: src/network_control.cpp
+msgid "Could not change network settings."
+msgstr "שינוי הגדרות הרשת נכשל."
+
+#: src/network_control.cpp
+msgid "Could not copy IP addresses."
+msgstr "העתקת כתובות IP נכשלה."
+
+#: src/network_control.cpp
+msgid "Copied"
+msgstr "הועתק"

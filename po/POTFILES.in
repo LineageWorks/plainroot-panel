@@ -2,6 +2,7 @@ src/main.cpp
 src/status_bar_view.cpp
 src/power_indicator.cpp
 src/session_menu.cpp
+src/network_control.cpp
 src/panel_preferences.cpp
 src/panel_settings.cpp
 src/notification_list.cpp

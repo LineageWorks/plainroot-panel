@@ -66,6 +66,7 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                    set_text(view.keyboard_layout, "EN") &&
                    add_sample(context.get(), view.workspaces, "1  2  3") &&
                    add_sample(context.get(), view.tray, "Mail") &&
+                   add_sample(context.get(), view.network, "Net") &&
                    add_sample(context.get(), view.volume, "Vol"),
                "status bar sample content builds"))
     return false;
@@ -113,7 +114,8 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                  "the active title aligns to the monitor midpoint when it fits") ||
         !require(before(bounds(view.workspaces), title) &&
                      before(title, bounds(view.tray)) &&
-                     before(bounds(view.tray), bounds(view.volume)) &&
+                     before(bounds(view.tray), bounds(view.network)) &&
+                     before(bounds(view.network), bounds(view.volume)) &&
                      before(bounds(view.volume), bounds(view.power)) &&
                      before(bounds(view.power), bounds(view.keyboard_layout)) &&
                      before(bounds(view.keyboard_layout), bounds(view.clock)) &&

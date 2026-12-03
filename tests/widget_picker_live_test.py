@@ -100,7 +100,7 @@ def main():
             click(width - 26, 18)
             wait_for(lambda: menu_pixels() != desktop, "the system menu did not appear")
             notifications = menu_pixels()
-            click(width - 8 - min(440, width - 22) // 2, 257)
+            click(width - 8 - round(min(440, width - 22) * 0.69), 257)
             wait_for(lambda: menu_pixels() != notifications, "the widget settings tab did not appear")
             click(width - 185, 444)
             wait_for(lambda: len(widgets()) == 1, "Clock was not placed from its preview")

@@ -99,6 +99,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   exit_button_ = plainroot_ui_button_create_v1(
       context, exit_label.data(), exit_label.size(), 0, exit_edit_mode, data);
   tray = group();
+  network = group();
   volume = group();
   session_menu = group();
   auto *end_indicators = group();
@@ -116,6 +117,9 @@ bool StatusBarView::build(plainroot_ui_context *context,
       .panel-bar { gap: var(--plainroot-space-1); }
       .panel-indicators { gap: var(--plainroot-space-1); }
     }
+    @media (max-width: 419px) {
+      .panel-indicators { gap: 1px; }
+    }
   )";
   return plainroot_ui_context_set_stylesheet_v1(
              context, stylesheet.data(), stylesheet.size()) == PLAINROOT_UI_RESULT_OK &&
@@ -131,7 +135,8 @@ bool StatusBarView::build(plainroot_ui_context *context,
          set_widget_editing(false, 0) && add(center, title) &&
          plainroot_ui_widget_set_accessible_name_v1(
              exit_button_, exit_label.data(), exit_label.size()) == PLAINROOT_UI_RESULT_OK &&
-         add(end_indicators, tray) && add(end_indicators, volume) && add(end_indicators, power) &&
+         add(end_indicators, tray) && add(end_indicators, network) &&
+         add(end_indicators, volume) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end_indicators, session_menu) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&
