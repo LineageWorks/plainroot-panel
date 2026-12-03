@@ -38,8 +38,9 @@ graph, clock and system menu.
 
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
 down, Log out, and Lock screen buttons. The media card below these buttons shows the most recently opened player
-with media available. Click its speaker chip to open or close the volume
-slider and mute toggle. The card displays artwork from the player's MPRIS
+with media available. Click the speaker to mute or unmute the player. Hover
+over the speaker or focus it with the keyboard to show the volume slider
+beside it. The card displays artwork from the player's MPRIS
 metadata when it supplies a local or HTTPS PNG, JPEG, WebP, or GIF.
 Playback controls stay on the card. The three-column
 shortcut grid follows the card. Appearance, System Monitor, and About each have an

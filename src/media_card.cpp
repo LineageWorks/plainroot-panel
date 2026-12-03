@@ -14,6 +14,13 @@ namespace plainroot::panel {
 namespace {
 const char *_(const char *message) { return plainroot_i18n_gettext_v1("plainroot-panel", message); }
 
+uint32_t widget_state(const plainroot_ui_widget *widget) {
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  (void)plainroot_ui_widget_accessibility_v1(widget, &info);
+  return info.state;
+}
+
 bool add(plainroot_ui_widget *parent, plainroot_ui_widget *child) {
   return plainroot_ui_widget_add_child_v1(parent, child) == PLAINROOT_UI_RESULT_OK;
 }
@@ -53,15 +60,17 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   auto *column = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
   auto *header = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
   auto *details = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto *control_row = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  auto *playback_spacer = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
   auto *playback_slot = plainroot_ui_alignment_create_v1(
-      context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
+      context, PLAINROOT_UI_ALIGN_STRETCH, PLAINROOT_UI_ALIGN_END, 0);
+  auto *playback_inset = plainroot_ui_padding_create_v1(context, 0, 0, 0, 4, 0);
   auto *playback = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  auto *slider_slot = plainroot_ui_alignment_create_v1(
+      context, PLAINROOT_UI_ALIGN_STRETCH, PLAINROOT_UI_ALIGN_END, 1);
   image_row_ = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   image_ = plainroot_ui_image_create_v2(context, 0, 1, 1, 256, 144, PLAINROOT_UI_IMAGE_FIT_CONTAIN,
                                       nullptr, 0, 1, 0);
-  volume_controls_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 4, 0);
-  auto *mute_slot = plainroot_ui_alignment_create_v1(
-      context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   title_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
   artist_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0);
   const std::string_view error = _("Could not control playback.");
@@ -75,31 +84,31 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
             plainroot_ui_slider_get_value_v1(slider, &value) == PLAINROOT_UI_RESULT_OK)
           card.provider_.set_volume(*card.key_, value / 100);
       }, this);
-  // Use the native chip face and selected state with a custom speaker glyph.
-  volume_chip_ = plainroot_ui_chip_create_v2(context, PLAINROOT_UI_CHIP_FILTER, " ", 1, 0, 0, 0,
-      [](void *data, plainroot_ui_widget *chip) {
-        uint32_t selected = 0;
-        if (plainroot_ui_chip_get_selected_v1(chip, &selected) == PLAINROOT_UI_RESULT_OK)
-          static_cast<MediaCard *>(data)->set_volume_open(selected);
-      }, this);
-  mute_ = plainroot_ui_chip_create_v2(context, PLAINROOT_UI_CHIP_FILTER, " ", 1, 0, 0, 0,
+  mute_ = plainroot_ui_button_create_v1(context, "", 0, 0,
       [](void *data, plainroot_ui_widget *) {
         auto &card = *static_cast<MediaCard *>(data);
         if (card.key_) card.provider_.activate(*card.key_, MediaAction::mute);
       }, this);
 
   const std::string_view volume_name = _("Volume");
+  // Reserve space for the native slider so revealing it doesn't move the
+  // playback buttons or the sections below the media card.
+  constexpr float slider_width = 180.0F;
+  constexpr float control_row_height = 68.0F;
   if (!add(container_, inset) || !add(inset, column) ||
       !add(column, header) || !add(header, details) || !add(header, error_) ||
       !add(column, image_row_) || !add(image_row_, image_) ||
-      !add(column, playback_slot) || !add(playback_slot, playback) ||
-      !add(column, volume_controls_) ||
+      !add(column, control_row) || !add(control_row, playback_spacer) ||
+      !add(control_row, playback_slot) || !add(playback_slot, playback_inset) || !add(playback_inset, playback) ||
+      !add(control_row, slider_slot) || !add(slider_slot, slider_) ||
       !add(details, title_) || !add(details, artist_) ||
-      !add(volume_controls_, mute_slot) || !add(mute_slot, mute_) || !add(volume_controls_, slider_) ||
+      plainroot_ui_widget_set_minimum_size_v1(control_row, 0, control_row_height) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(playback_spacer, slider_width, 0) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(slider_slot, slider_width, 0) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_style_classes_v1(container_, "panel-app-card", 14) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(title_, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_label_set_typography_v1(artist_, PLAINROOT_UI_LABEL_BODY_SMALL) != PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_text_direction_v1(playback, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_text_direction_v1(control_row, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_tooltip_v1(error_, error.data(), error.size()) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_accessible_name_v1(slider_, volume_name.data(), volume_name.size()) !=
           PLAINROOT_UI_RESULT_OK ||
@@ -128,46 +137,80 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
         }, &button) != PLAINROOT_UI_RESULT_OK)
       return nullptr;
   }
-  for (auto *chip : {volume_chip_, mute_}) {
-    if (plainroot_ui_widget_set_minimum_size_v1(chip, 40, 40) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_style_classes_v1(chip, "panel-media-control", 19) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_render_callback_v1(chip, [](void *data, const plainroot_ui_rect_v1 *bounds,
-            const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) {
-          const auto &card = *static_cast<MediaCard *>(data);
-          const auto &state = card.provider_.state();
-          const double volume = state && state->volume ? *state->volume : 0;
-          return draw_volume_icon(card.context_,
-              {.description = {}, .percent = static_cast<unsigned>(std::round(std::min(volume, 1.0) * 100)),
-               .muted = volume == 0, .available = true}, *bounds, commands);
-        }, this) != PLAINROOT_UI_RESULT_OK)
+  if (!add(playback, mute_) ||
+      plainroot_ui_widget_set_minimum_size_v1(mute_, 40, 40) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_style_classes_v1(mute_, "panel-media-control", 19) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_button_set_style_v1(mute_, PLAINROOT_UI_BUTTON_STYLE_FLAT) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_render_callback_v1(mute_, [](void *data, const plainroot_ui_rect_v1 *bounds,
+          const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) {
+        const auto &card = *static_cast<MediaCard *>(data);
+        const auto &state = card.provider_.state();
+        const double volume = state ? state->volume.value_or(0) : 0;
+        return draw_volume_icon(card.context_,
+            {.description = {}, .percent = static_cast<unsigned>(std::round(std::min(volume, 1.0) * 100)),
+             .muted = volume == 0, .available = true}, *bounds, commands);
+      }, this) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+
+  for (auto *control : {mute_, slider_}) {
+    if (plainroot_ui_widget_set_input_callbacks_v1(control,
+          [](void *data, plainroot_ui_widget *, const plainroot_ui_event_v1 *event, uint8_t *) {
+            auto &card = *static_cast<MediaCard *>(data);
+            if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN) card.pointer_volume_focus_ = true;
+            if (event->type == PLAINROOT_UI_EVENT_KEY_DOWN) {
+              card.pointer_volume_focus_ = false;
+              card.sync_slider_visibility();
+            }
+            return PLAINROOT_UI_RESULT_OK;
+          }, nullptr, nullptr, this) != PLAINROOT_UI_RESULT_OK)
       return nullptr;
   }
-  if (!add(playback, volume_chip_) ||
-      plainroot_ui_widget_set_accessible_name_v1(volume_chip_, volume_name.data(), volume_name.size()) !=
-          PLAINROOT_UI_RESULT_OK ||
-      plainroot_ui_widget_set_tooltip_v1(volume_chip_, volume_name.data(), volume_name.size()) !=
-          PLAINROOT_UI_RESULT_OK)
-    return nullptr;
-  close_volume();
+  (void)plainroot_ui_widget_set_visible_v1(slider_, false);
   (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
   sync();
   return container_;
 }
 
-void MediaCard::set_volume_open(bool open) {
-  plainroot_ui_widget_set_visible_v1(volume_controls_, open);
+void MediaCard::track_volume() {
+  const auto &state = provider_.state();
+  if (!window_ || !state || !state->volume || volume_source_) return;
+  // Hover and focus are exposed as widget state. Sample only while this
+  // popup has a player with adjustable volume.
+  volume_source_ = g_timeout_add(33, [](void *data) -> gboolean {
+    static_cast<MediaCard *>(data)->sync_slider_visibility();
+    return G_SOURCE_CONTINUE;
+  }, this);
 }
 
-void MediaCard::close_volume() {
-  if (!volume_chip_) return;
-  plainroot_ui_chip_set_selected_v1(volume_chip_, false);
-  set_volume_open(false);
+void MediaCard::stop_volume_tracking() {
+  if (volume_source_) g_source_remove(std::exchange(volume_source_, 0));
+  pointer_volume_focus_ = false;
+}
+
+void MediaCard::sync_slider_visibility() {
+  const auto &state = provider_.state();
+  const uint32_t interaction = widget_state(mute_) | widget_state(slider_);
+  const bool focused = (interaction & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0;
+  if (!focused) pointer_volume_focus_ = false;
+  const bool engaged = (interaction & (PLAINROOT_UI_WIDGET_STATE_HOVERED | PLAINROOT_UI_WIDGET_STATE_PRESSED)) ||
+      (focused && !pointer_volume_focus_);
+  const bool visible = state && state->volume && engaged;
+  uint8_t was_visible = 0;
+  (void)plainroot_ui_widget_get_visible_v1(slider_, &was_visible);
+  if (visible == (was_visible != 0)) return;
+  (void)plainroot_ui_widget_set_visible_v1(slider_, visible);
+  if (window_) plainroot_toolkit_window_request_redraw(window_);
 }
 
 void MediaCard::sync() {
   const auto &state = provider_.state();
   plainroot_ui_widget_set_visible_v1(container_, state.has_value());
-  if (!state || key_ != state->key || !state->volume) close_volume();
+  if (state && state->volume) {
+    track_volume();
+  } else {
+    stop_volume_tracking();
+    (void)plainroot_ui_widget_set_visible_v1(slider_, false);
+  }
   sync_artwork();
   if (!state) {
     key_.reset();
@@ -178,10 +221,9 @@ void MediaCard::sync() {
   text(artist_, state->artist.empty() && !state->title.empty() ? state->player : state->artist);
   plainroot_ui_widget_set_visible_v1(artist_, !state->artist.empty() || !state->title.empty());
   plainroot_ui_widget_set_visible_v1(error_, state->failed);
-  plainroot_ui_widget_set_enabled_v1(volume_chip_, state->volume.has_value());
+  plainroot_ui_widget_set_enabled_v1(mute_, state->volume.has_value());
   const double volume = state->volume.value_or(0);
   const std::string_view mute_label = volume > 0 ? _("Mute media player") : _("Unmute media player");
-  plainroot_ui_chip_set_selected_v1(mute_, volume == 0);
   plainroot_ui_widget_set_accessible_name_v1(mute_, mute_label.data(), mute_label.size());
   plainroot_ui_widget_set_tooltip_v1(mute_, mute_label.data(), mute_label.size());
   syncing_ = true;
@@ -200,6 +242,7 @@ void MediaCard::sync() {
 
 void MediaCard::attach(plainroot_toolkit_window *window) {
   window_ = window;
+  track_volume();
   sync_artwork();
 }
 
@@ -211,9 +254,11 @@ void MediaCard::cancel_artwork() {
 
 void MediaCard::detach() {
   const bool attached = std::exchange(window_, nullptr) != nullptr;
+  stop_volume_tracking();
   texture_ = 0;
   cancel_artwork();
   if (!attached) return;
+  (void)plainroot_ui_widget_set_visible_v1(slider_, false);
   (void)plainroot_ui_image_set_resource_v1(image_, 0, 1, 1);
   (void)plainroot_ui_widget_set_visible_v1(image_row_, false);
 }

@@ -479,7 +479,6 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   if (page == Page::audio) opener_ = volume_.button();
   if (page == Page::network) opener_ = network_.button();
   if (page == Page::power_profile) opener_ = profile_.button();
-  media_.close_volume();
   media_.sync();
   profile_.sync_page();
   network_.refresh_links();
