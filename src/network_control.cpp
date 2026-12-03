@@ -5,12 +5,27 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <string_view>
 
 namespace plainroot::panel {
 namespace {
 const char *_(const char *message) {
   return plainroot_i18n_gettext_v1("plainroot-panel", message);
+}
+
+const char *_F(const char *message) { return _(message); }
+
+std::string number(double rate) {
+  char buffer[64]{};
+  size_t length = 0;
+  // Keep small transfers visible while leaving room for both directions.
+  const unsigned digits = rate < 0.01 ? 3 : rate < 10 ? 2 : rate < 100 ? 1 : 0;
+  if (plainroot_i18n_format_number_for_tag_v1(nullptr, rate, 1, 0, digits, 0, buffer,
+                                             sizeof(buffer), &length) != PLAINROOT_I18N_RESULT_OK)
+    std::snprintf(buffer, sizeof(buffer), "%.3g", rate);
+  return buffer;
 }
 
 std::string_view status(const NetworkState &state) {
@@ -27,24 +42,12 @@ void set_text(plainroot_ui_widget *widget, std::string_view text) {
 }
 } // namespace
 
-void NetworkControl::draw_icon(render::Canvas2D &canvas, float x, float y, render::Color color,
-                               bool wireless, bool connected) {
-  if (wireless) {
-    for (const float radius : {10.f, 6.f}) {
-      render::Path arc;
-      arc.move_to({x + 12 - radius, y + 19 - radius})
-          .quadratic_to({x + 12, y + 18 - radius * 2}, {x + 12 + radius, y + 19 - radius});
-      canvas.stroke_path(arc, color, 2);
-    }
-    canvas.fill_ellipse({x + 10, y + 16, 4, 4}, color);
-  } else {
-    canvas.fill_rect({x + 7, y + 3, 10, 7}, color, 1);
-    canvas.stroke_line({x + 12, y + 10}, {x + 12, y + 14}, color, 2);
-    canvas.stroke_line({x + 5, y + 14}, {x + 19, y + 14}, color, 2);
-    for (float left : {3.f, 17.f})
-      canvas.fill_rect({x + left, y + 14, 4, 5}, color, 1);
-  }
-  if (!connected) canvas.stroke_line({x + 2, y + 3}, {x + 22, y + 22}, color, 2);
+void NetworkControl::draw_icon(render::Canvas2D &canvas, float x, float y, render::Color color) {
+  canvas.fill_rect({x + 7, y + 3, 10, 7}, color, 1);
+  canvas.stroke_line({x + 12, y + 10}, {x + 12, y + 14}, color, 2);
+  canvas.stroke_line({x + 5, y + 14}, {x + 19, y + 14}, color, 2);
+  for (float left : {3.f, 17.f})
+    canvas.fill_rect({x + left, y + 14, 4, 5}, color, 1);
 }
 
 bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *group,
@@ -56,27 +59,89 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
     auto &view = *static_cast<NetworkControl *>(data);
     view.open_(view.data_, button);
   }, this);
-  return button_ && add(group, button_) &&
-      plainroot_ui_widget_set_minimum_size_v1(button_, 40, 0) == PLAINROOT_UI_RESULT_OK &&
+  auto *overlay = plainroot_ui_overlay_create_v1(context, 1);
+  auto *inset = plainroot_ui_padding_create_v1(context, 0, 2, 0, 0, 0);
+  auto *top = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_START, 0);
+  rate_label_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  return button_ && add(group, overlay) && add(overlay, inset) && add(inset, top) &&
+      add(top, rate_label_) && add(overlay, button_) &&
+      plainroot_ui_label_set_typography_v1(rate_label_, PLAINROOT_UI_LABEL_LABEL_SMALL) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_text_direction_v1(rate_label_, PLAINROOT_UI_TEXT_LTR) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_minimum_size_v1(button_, 96, 32) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_button_set_style_v1(button_, PLAINROOT_UI_BUTTON_STYLE_FLAT) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_style_classes_v1(button_, "panel-action-icon", 17) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_render_callback_v1(button_, [](void *data, const plainroot_ui_rect_v1 *bounds,
           const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) -> int {
-        const auto &view = *static_cast<NetworkControl *>(data);
-        const auto &state = view.provider_.state();
-        render::Canvas2D canvas(commands, {bounds->x, bounds->y, bounds->width, bounds->height});
-        float color[4]{};
-        plainroot_ui_context_theme_color_v5(view.bar_context_, PLAINROOT_UI_COLOR_ON_SURFACE_V3, color);
-        draw_icon(canvas, bounds->x + (bounds->width - 24) / 2, bounds->y + (bounds->height - 24) / 2,
-                  {color[0], color[1], color[2], color[3]}, state.wireless_connection, state.routed);
-        return canvas.finish();
+        return static_cast<const NetworkControl *>(data)->draw_traffic(*bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK;
+}
+
+int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
+                                 plainroot_render_command_list_v2 *commands) const {
+  plainroot_ui_rect_v1 label{};
+  label.struct_size = sizeof(label);
+  if (plainroot_ui_widget_bounds_v1(rate_label_, &label) != PLAINROOT_UI_RESULT_OK) return 0;
+  const float left = bounds.x + 3;
+  const float top = label.y + label.height + 1;
+  const float bottom = bounds.y + bounds.height - 2;
+  const float width = bounds.width - 6;
+  if (top >= bottom || width <= 0) return 1;
+
+  render::Canvas2D canvas(commands, {left, top, width, bottom - top + 1});
+  const auto color = [&](uint32_t role) {
+    float rgba[4]{};
+    plainroot_ui_context_theme_color_v5(bar_context_, role, rgba);
+    return render::Color{rgba[0], rgba[1], rgba[2], rgba[3]};
+  };
+  const auto download = color(PLAINROOT_UI_COLOR_PRIMARY_V3);
+  const auto upload = color(PLAINROOT_UI_COLOR_TERTIARY_V3);
+  auto axis = color(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+  axis.alpha *= 0.25F;
+  canvas.stroke_line({left, bottom}, {left + width, bottom}, axis, 1);
+  const auto &history = traffic_.history();
+  double peak = 0.001;
+  for (const auto &sample : history)
+    if (sample) peak = std::max({peak, sample->download, sample->upload});
+
+  const float step = width / history.size();
+  const auto y = [&](double rate) { return bottom - static_cast<float>(rate / peak) * (bottom - top); };
+  // Filled columns for download and a continuous stroke for upload stay
+  // distinguishable even in a monochrome theme.
+  for (size_t i = 0; i < history.size(); ++i) {
+    if (!history[i]) continue;
+    const float height = bottom - y(history[i]->download);
+    canvas.fill_rect({left + i * step, bottom - height, step, height + 1}, download);
+  }
+  for (size_t i = 0; i < history.size(); ++i) {
+    if (!history[i]) continue;
+    const render::Point end{left + (i + 0.5F) * step, y(history[i]->upload)};
+    if (i && history[i - 1]) {
+      canvas.stroke_line({end.x - step, y(history[i - 1]->upload)}, end, upload, 1.5F);
+    } else {
+      canvas.fill_ellipse({end.x - 0.75F, end.y - 0.75F, 1.5F, 1.5F}, upload);
+    }
+  }
+  return canvas.finish();
+}
+
+void NetworkControl::sync_traffic() {
+  const auto &sample = traffic_.history().back();
+  const auto down = sample ? number(sample->download) : "—";
+  const auto up = sample ? number(sample->upload) : "—";
+  char text[160]{};
+  std::snprintf(text, sizeof(text), _F("%s/%s MB/s"), down.c_str(), up.c_str());
+  if (rate_text_ == text) return;
+  rate_text_ = text;
+  set_text(rate_label_, rate_text_);
+  char description[320]{};
+  std::snprintf(description, sizeof(description), _F("Download %s MB/s, upload %s MB/s"), down.c_str(), up.c_str());
+  plainroot_ui_widget_set_accessible_description_v1(button_, description, std::string_view(description).size());
+  plainroot_ui_widget_set_tooltip_v1(button_, description, std::string_view(description).size());
 }
 
 void NetworkControl::sync_bar() {
   const auto text = status(provider_.state());
   plainroot_ui_widget_set_accessible_name_v1(button_, text.data(), text.size());
-  plainroot_ui_widget_set_tooltip_v1(button_, text.data(), text.size());
 }
 
 plainroot_ui_widget *NetworkControl::build_page(plainroot_ui_context *context) {

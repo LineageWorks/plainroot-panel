@@ -434,3 +434,13 @@ msgstr "Не удалось скопировать IP-адреса."
 #: src/network_control.cpp
 msgid "Copied"
 msgstr "Скопировано"
+
+#: src/network_control.cpp
+#, c-format
+msgid "%s/%s MB/s"
+msgstr "%s/%s МБ/с"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Download %s MB/s, upload %s MB/s"
+msgstr "Загрузка %s МБ/с, отдача %s МБ/с"

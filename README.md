@@ -16,7 +16,10 @@ volume. With the icon focused, press `+` or `-` for five percentage points and
 device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
-The network icon beside volume opens the Network tab. It shows connection status
+The network graph beside volume shows the latest 30 samples. Filled columns show
+download and the line shows upload on the same scale. The readout above them
+shows download/upload in decimal MB/s, sampled once per second across non-loopback
+interfaces. Click the graph to open the Network tab. The tab shows connection status
 and local IP addresses, with a button to copy them. NetworkManager sessions also
 provide a networking switch and a Wi-Fi switch when a wireless radio is available.
 The panel follows route changes through GIO, including on systemd-networkd systems.
@@ -26,7 +29,7 @@ Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
 Below 420 logical units, the tray has a single slot to leave room for the
-clock and system menu.
+graph, clock and system menu.
 
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
 down, Log out, and Lock screen buttons, followed by a three-column shortcut

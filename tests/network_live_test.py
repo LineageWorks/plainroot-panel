@@ -57,10 +57,20 @@ def main():
         wait_for(lambda: any(layer["pid"] == panel.pid for layer in
                              json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
                  "panel did not map")
+        # On this isolated bar the graph is the only changing control between
+        # the workspace and the keyboard layout. Wait for a throughput sample.
+        def graph_pixels():
+            row = content(3, 32)
+            width = monitor["width"]
+            left, right = (99, 173) if locale in ("ar", "he") else (width - 173, width - 99)
+            return b"".join(row[(y * width + left) * 3:(y * width + right) * 3] for y in range(29))
+
+        initial = graph_pixels()
+        wait_for(lambda: graph_pixels() != initial, "network graph did not update")
         closed = content()
         focus()
         key("shift-tab", "shift-tab", "enter")
-        wait_for(lambda: content() != closed, "network icon did not open its tab")
+        wait_for(lambda: content() != closed, "network graph did not open its tab")
         direct = content(357)
         subprocess.run(["grim", "-o", output, Path(os.environ["XDG_STATE_HOME"]) / "panel-network.png"], check=True, timeout=5)
         if check_clipboard:
@@ -72,7 +82,7 @@ def main():
         key("shift-tab", "enter")
         wait_for(lambda: content() != closed, "system menu did not open")
         history = content()
-        assert content(357) != direct, "network icon opened Notifications"
+        assert content(357) != direct, "network graph opened Notifications"
         key(*(["tab"] * 7), *(["left" if locale in ("ar", "he") else "right"] * 4))
         wait_for(lambda: content() != history and content() != closed, "network tab did not open")
         wait_for(lambda: content(357) == direct, "the two entry points showed different content")
@@ -95,7 +105,7 @@ def main():
                 finally:
                     if receiver.poll() is None:
                         receiver.terminate()
-        print(f"{locale}: Network icon, tab navigation and dismissal passed.")
+        print(f"{locale}: Network graph, tab navigation and dismissal passed.")
     except Exception:
         subprocess.run(["grim", "-o", output, Path(os.environ["XDG_STATE_HOME"]) / "panel-network-failure.png"], timeout=5)
         raise

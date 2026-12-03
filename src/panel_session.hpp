@@ -3,6 +3,7 @@
 
 #include "audio_volume_provider.hpp"
 #include "network_provider.hpp"
+#include "network_traffic.hpp"
 #include "panel_config.hpp"
 #include "panel_control.hpp"
 #include "panel_preferences.hpp"
@@ -74,6 +75,8 @@ class PanelSession final {
   UPowerProvider upower_;
   AudioVolumeProvider audio_;
   NetworkProvider network_;
+  NetworkTraffic traffic_;
+  guint traffic_source_ = 0;
   StatusNotifierWatcher tray_watcher_;
   StatusNotifierHost tray_host_;
   PanelControl control_;

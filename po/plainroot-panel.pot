@@ -464,3 +464,13 @@ msgstr ""
 #: src/network_control.cpp
 msgid "Copied"
 msgstr ""
+
+#: src/network_control.cpp
+#, c-format
+msgid "%s/%s MB/s"
+msgstr ""
+
+#: src/network_control.cpp
+#, c-format
+msgid "Download %s MB/s, upload %s MB/s"
+msgstr ""

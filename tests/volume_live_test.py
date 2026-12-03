@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import hypr, screenshot, wait_for
+from hyprland_live_test import graph_span, hypr, screenshot, wait_for
 from status_notifier_host_test import next_line
 
 
@@ -67,8 +67,9 @@ set-default-source panel_input_a
             def end_region():
                 image = screenshot(output)
                 # Keep the clock out of the comparison across minute boundaries.
-                left, right = ((90, 235) if locale in ("ar", "he")
-                               else (image.width - 235, image.width - 90))
+                rtl = locale in ("ar", "he")
+                start, end = graph_span(image, rtl)
+                left, right = (90, max(90, start - 3)) if rtl else (min(end + 3, image.width - 90), image.width - 90)
                 return image.crop((left, 0, right, 36)).tobytes()
 
             def below_bar():

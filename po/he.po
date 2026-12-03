@@ -434,3 +434,13 @@ msgstr "העתקת כתובות IP נכשלה."
 #: src/network_control.cpp
 msgid "Copied"
 msgstr "הועתק"
+
+#: src/network_control.cpp
+#, c-format
+msgid "%s/%s MB/s"
+msgstr "%s/%s MB/s"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Download %s MB/s, upload %s MB/s"
+msgstr "הורדה %s מ״ב/שנ׳, העלאה %s מ״ב/שנ׳"

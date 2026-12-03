@@ -22,6 +22,7 @@ plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
 notifications_dep = dependency('plainroot-notifications', version: '>= 0.8.0')
 notifications_ui_dep = dependency('plainroot-notifications-ui', version: '>= 0.6.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
+system_info_dep = dependency('plainroot-system-info', version: '>= 0.1.0')
 gio_dep = dependency('gio-2.0', version: '>= 2.66')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
@@ -68,6 +69,7 @@ executable(
     'src/main.cpp',
     'src/network_control.cpp',
     'src/network_provider.cpp',
+    'src/network_traffic.cpp',
     'src/compositor_state.cpp',
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
@@ -93,7 +95,7 @@ executable(
     'src/widget_settings.cpp',
     'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep,
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep, system_info_dep,
                  jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep,
                  notifications_dep, notifications_ui_dep],
   install: true,
@@ -136,8 +138,9 @@ install_data(
 status_bar_test = executable(
   'plainroot-panel-status-bar-test',
   ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp',
-   'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp'],
-  dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep],
+   'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp',
+   'src/network_control.cpp', 'src/network_provider.cpp', 'src/network_traffic.cpp'],
+  dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep, gio_dep, system_info_dep],
   include_directories: include_directories('src'),
   build_by_default: get_option('build_tests'),
 )

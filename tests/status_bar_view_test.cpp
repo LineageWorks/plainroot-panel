@@ -1,4 +1,5 @@
 #include "status_bar_view.hpp"
+#include "network_control.hpp"
 #include "workspace_strip.hpp"
 
 #include <plainroot/ui/style.h>
@@ -59,17 +60,22 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
     if (plainroot_ui_context_set_theme_v3(context.get(), &theme) != PLAINROOT_UI_RESULT_OK)
       return false;
   }
+  plainroot::panel::NetworkTraffic traffic;
+  plainroot::panel::NetworkProvider provider([](void *) {}, nullptr);
+  plainroot::panel::NetworkControl network(nullptr, provider, traffic);
+  traffic.update(plainroot::system_info::NetworkSnapshot{1, {{2, "eth0", 0, 0}}});
+  traffic.update(plainroot::system_info::NetworkSnapshot{1'000'000'001, {{2, "eth0", 2'500'000, 250'000}}});
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
       !require(set_text(view.title, "Notes · ملاحظات") &&
                    view.set_power({PowerActivity::charging, 85, false}) &&
                    set_text(view.keyboard_layout, "EN") &&
-                   add_sample(context.get(), view.workspaces, "1  2  3") &&
                    add_sample(context.get(), view.tray, "Mail") &&
-                   add_sample(context.get(), view.network, "Net") &&
+                   network.build(context.get(), view.network, [](void *, plainroot_ui_widget *) {}, nullptr) &&
                    add_sample(context.get(), view.volume, "Vol"),
                "status bar sample content builds"))
     return false;
+  network.sync_traffic();
   auto *second_tray_item = plainroot_ui_label_create_v1(
       context.get(), "Sync", 4, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
   if (plainroot_ui_widget_add_child_v1(view.tray, second_tray_item) != PLAINROOT_UI_RESULT_OK)
@@ -83,7 +89,10 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
     if (plainroot_ui_widget_set_visible_v1(indicator, true) != PLAINROOT_UI_RESULT_OK)
       return false;
 
+  auto *workspace = plainroot_ui_label_create_v1(context.get(), "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 1);
+  if (plainroot_ui_widget_add_child_v1(view.workspaces, workspace) != PLAINROOT_UI_RESULT_OK) return false;
   const auto layout = [&](float width) {
+    if (!set_text(workspace, width < 600 ? " 1 " : "1  2  3")) return false;
     if (plainroot_ui_widget_set_visible_v1(second_tray_item, width >= 420) != PLAINROOT_UI_RESULT_OK)
       return false;
     const plainroot_ui_rect_v1 rect{sizeof(rect), 0, 0, width, 36};
@@ -330,6 +339,22 @@ bool check_preferences_storage() {
   return passed && !error;
 }
 
+bool check_network_rates() {
+  using plainroot::system_info::NetworkSnapshot;
+  plainroot::panel::NetworkTraffic traffic;
+  traffic.update(NetworkSnapshot{0, {{1, "lo", 0, 0}, {2, "eth0", 50, 0}, {3, "wifi", 0, 0}}});
+  if (!require(!traffic.history().back(), "first counters establish a baseline")) return false;
+  traffic.update(NetworkSnapshot{2'000'000'000, {
+      {1, "lo", 1'000'000, 4'000'000}, {2, "eth0", 3'000'050, 0}, {3, "wifi", 1'000'000, 500'000}}});
+  if (!require(traffic.history().back() == plainroot::panel::TransferRates{2, .25},
+               "rates sum matching external interfaces using elapsed time and decimal MB")) return false;
+  traffic.update(NetworkSnapshot{3'000'000'000, {{2, "eth0", 3, 5}, {4, "wifi", 99'000'000, 900'000}}});
+  if (!require(!traffic.history().back(), "replaced and reset counters require a new baseline")) return false;
+  traffic.update(std::nullopt);
+  traffic.update(NetworkSnapshot{5'000'000'000, {{2, "eth0", 99'000, 800}}});
+  return require(!traffic.history().back(), "missing samples break the trace and reset its baseline");
+}
+
 bool check_power_emission() {
   using namespace plainroot::panel;
   const auto context = std::unique_ptr<plainroot_ui_context,
@@ -371,7 +396,7 @@ bool check_power_emission() {
 }  // namespace
 
 int main() {
-  return check_display_preferences() && check_preferences_storage() &&
+  return check_network_rates() && check_display_preferences() && check_preferences_storage() &&
       check_layout("en", false) && check_layout("ar", true) &&
       check_layout("he", true) && check_layout("en", false, true) &&
       check_layout("ar", true, true) && check_workspace_controls("en") &&

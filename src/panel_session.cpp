@@ -35,7 +35,7 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(session->audio_), network(app, session->network_),
+        title_tooltip(app), volume(session->audio_), network(app, session->network_, session->traffic_),
         session_menu(app, session->notifications_, session->notification_watch_,
                      session->preferences_, volume, network) {}
 
@@ -483,6 +483,7 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this) {}
 
 PanelSession::~PanelSession() {
+  if (traffic_source_) g_source_remove(traffic_source_);
   surfaces_.clear();
   plainroot_notification_history_watch_destroy_v1(notification_watch_);
   plainroot_toolkit_application_set_outputs_changed_callback_v1(
@@ -746,6 +747,7 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
             surface->set_power(power_);
             surface->set_audio(audio_levels_);
             surface->network.sync_bar();
+            surface->network.sync_traffic();
             surface->set_tray(tray_items_);
             return surface;
           },
@@ -755,9 +757,24 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
             surface.set_menu_size(output.width_logical, output.height_logical);
           }))
     return false;
-  if (surfaces_.empty())
+  if (surfaces_.empty()) {
+    if (traffic_source_) g_source_remove(std::exchange(traffic_source_, 0));
+    traffic_ = {};
     tray_host_.stop();
-  else {
+  } else {
+    if (!traffic_source_) {
+      traffic_.update(system_info::sample_network());
+      traffic_source_ = g_timeout_add_seconds(1, [](gpointer data) -> gboolean {
+        auto &session = *static_cast<PanelSession *>(data);
+        if (session.traffic_.update(system_info::sample_network())) {
+          for (const auto &[id, surface] : session.surfaces_) {
+            surface->network.sync_traffic();
+            plainroot_toolkit_window_request_redraw(surface->window);
+          }
+        }
+        return G_SOURCE_CONTINUE;
+      }, this);
+    }
     if (restore_theme_) {
       if (!apply_theme(preferences_) && !preferences_.theme_id.empty()) {
         preferences_.theme_id.clear();

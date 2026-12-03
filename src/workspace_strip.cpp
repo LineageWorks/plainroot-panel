@@ -84,7 +84,7 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
       control->show_menu = workspace.debug ? nullptr : open;
       control->widget = plainroot_ui_chip_create_v2(context,
           PLAINROOT_UI_CHIP_FILTER, text.data(), static_cast<uint32_t>(text.size()),
-          0, 0, 0, [](void *data, plainroot_ui_widget *widget) {
+          0, 0, 1, [](void *data, plainroot_ui_widget *widget) {
             const auto &control = *static_cast<Control *>(data);
             plainroot_ui_chip_set_selected_v1(widget, control.selected);
             if (control.show_menu != nullptr) {

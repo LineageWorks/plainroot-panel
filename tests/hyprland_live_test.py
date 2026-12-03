@@ -1,5 +1,6 @@
 """Exercise workspace and status updates in a private Plainroot Hyprland session."""
 
+from itertools import groupby
 import io
 import json
 import os
@@ -44,6 +45,18 @@ def screenshot(output):
     png = subprocess.check_output(["grim", "-o", output, "-"])
     with Image.open(io.BytesIO(png)) as image:
         return image.convert("RGB")
+
+
+def graph_span(image, rtl=False):
+    """Locate the graph baseline so indicator checks can exclude live traffic."""
+    y = 33
+    background = image.getpixel((0, y))
+    pixels = range(image.width // 2) if rtl else range(image.width // 2, image.width)
+    runs = (list(xs) for painted, xs in groupby(pixels, lambda x: image.getpixel((x, y)) != background)
+            if painted)
+    span = max(runs, key=len)
+    assert len(span) > 45, "network graph baseline missing"
+    return span[0], span[-1] + 1
 
 
 def region(image, left, right):

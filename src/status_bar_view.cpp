@@ -97,7 +97,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   edit_actions = group();
   const std::string_view exit_label = _("Exit Edit");
   exit_button_ = plainroot_ui_button_create_v1(
-      context, exit_label.data(), exit_label.size(), 0, exit_edit_mode, data);
+      context, exit_label.data(), exit_label.size(), 1, exit_edit_mode, data);
   tray = group();
   network = group();
   volume = group();
@@ -118,13 +118,19 @@ bool StatusBarView::build(plainroot_ui_context *context,
       .panel-indicators { gap: var(--plainroot-space-1); }
     }
     @media (max-width: 419px) {
-      .panel-indicators { gap: 1px; }
+      .panel-edge { padding: 0px 2px; }
+      .panel-exit-edit { padding: 0px 3px; }
+      .panel-bar { gap: 1px; }
+      .panel-indicators { gap: 0px; }
     }
   )";
   return plainroot_ui_context_set_stylesheet_v1(
              context, stylesheet.data(), stylesheet.size()) == PLAINROOT_UI_RESULT_OK &&
-         style_class(row, "panel-bar") &&
+         style_class(root, "panel-edge") && style_class(row, "panel-bar") &&
          style_class(end_indicators, "panel-indicators") &&
+         plainroot_ui_widget_set_flex_v1(workspaces, 1) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_flex_v1(edit_actions, 1) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_flex_v1(network, 1) == PLAINROOT_UI_RESULT_OK &&
          style_class(tray, "panel-indicators") &&
          style_class(exit_button_, "panel-exit-edit") &&
          plainroot_ui_button_set_style_v1(exit_button_, PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL) ==

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import foreground, hypr, screenshot, wait_for
+from hyprland_live_test import graph_span, foreground, hypr, screenshot, wait_for
 
 
 def main():
@@ -33,7 +33,8 @@ def main():
 
     def power_region():
         image = screenshot(output)
-        left, right = (85, 194) if rtl else (image.width - 194, image.width - 85)
+        start, end = graph_span(image, rtl)
+        left, right = (85, max(85, start - 3)) if rtl else (min(end + 3, image.width - 85), image.width - 85)
         return image.crop((left, 10, right, 26)).tobytes()
 
     def clock_ready():

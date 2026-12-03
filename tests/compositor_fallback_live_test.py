@@ -12,7 +12,7 @@ import tempfile
 from PIL import Image
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import wait_for
+from hyprland_live_test import graph_span, wait_for
 from status_notifier_host_test import next_line
 from status_notifier_watcher_test import KDE, property_value
 
@@ -163,8 +163,9 @@ def probe(build, labwc, state):
                     window.stdin.close()
                     assert window.wait(timeout=4) == 0
                     wait_for(center_is_clear, "closing the window left a stale title")
-                    assert len(set(screenshot().crop(
-                        (image.width - 260, 0, image.width - 160, 36)).getdata())) == 1, (
+                    bar = screenshot()
+                    start, _ = graph_span(bar)
+                    assert len(set(bar.crop((start - 106, 0, start - 6, 36)).getdata())) == 1, (
                         "an unavailable keyboard layout or power indicator was rendered")
                 elif title_support:
                     assert subprocess.run([*run_panel, "--focus"],
@@ -194,7 +195,7 @@ def probe(build, labwc, state):
                     keyboard("tab")
                     assert next_line(window) == "key 15"
                 else:
-                    assert len(set(image.crop((0, 0, image.width - 160, 36)).getdata())) == 1, (
+                    assert len(set(image.crop((0, 0, graph_span(image)[0] - 6, 36)).getdata())) == 1, (
                         "an unavailable workspace, title, keyboard, or power indicator was rendered"
                     )
                     assert subprocess.run([*run_panel, "--focus"],
@@ -211,11 +212,11 @@ def probe(build, labwc, state):
                 consumers.append(tray)
                 assert next_line(tray) == "ready"
                 wait_for(lambda: (241, 36, 67) in screenshot().crop(
-                    (image.width - 240, 0, image.width, 36)).getdata(), "the tray icon did not render")
+                    (image.width - 320, 0, image.width, 36)).getdata(), "the tray icon did not render")
                 tray.stdin.close()
                 assert tray.wait(timeout=4) == 0
                 wait_for(lambda: (241, 36, 67) not in screenshot().crop(
-                    (image.width - 240, 0, image.width, 36)).getdata(),
+                    (image.width - 320, 0, image.width, 36)).getdata(),
                     "the tray icon remained after its app stopped")
                 assert panel.poll() is None
                 print(f"Labwc {image.width}x{image.height}: {state}. "
