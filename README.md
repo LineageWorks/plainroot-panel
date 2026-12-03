@@ -39,7 +39,16 @@ graph, clock and system menu.
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
 down, Log out, and Lock screen buttons. The media card below these buttons shows the most recently opened player
 with media available. Click its speaker chip to open or close the volume
-slider and mute toggle. Playback controls stay on the card. The three-column
+slider and mute toggle. The card displays artwork from the player's MPRIS
+metadata when it supplies a local or HTTPS PNG, JPEG, WebP, or GIF.
+
+Choose **Live preview** to share one window through the desktop picker.
+For Firefox video, first open Firefox's Picture-in-Picture window and then
+select that window in the picker. The panel menu reopens with a video-only
+preview. Choose **Stop live preview** or close the menu with the three-dot
+button to end sharing. The next preview asks you to choose a window again.
+
+Playback controls stay on the card. The three-column
 shortcut grid follows the card. Appearance, System Monitor, and About each have an
 icon centered above the label. Each session action asks for confirmation and
 initially focuses Cancel. Restart and shutdown use systemd-logind, logout
@@ -89,8 +98,10 @@ The compositor adapter builds with wayland-protocols 1.39 or later. The
 network provider uses `gio-2.0` and the
 volume provider builds with `libpulse-mainloop-glib`. The media card discovers
 MPRIS players over D-Bus, including host players when a staged session uses the
-host Wayland display. The
-bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
+host Wayland display. Artwork downloads use libcurl 7.85 or later. Live preview
+requires GStreamer's app and video libraries, the PipeWire GStreamer plugin,
+and a desktop ScreenCast portal backend that supports sharing windows.
+The bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
 (`d783533489e1f75d6886c2ab5c5960090ef268f8`).
 
 ## Configuration

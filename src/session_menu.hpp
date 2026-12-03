@@ -64,6 +64,9 @@ class SessionMenu final {
   bool update_notification_badge();
   bool position(plainroot_toolkit_layer_popup_position_v1 &result) const;
   bool reposition();
+  void open(plainroot_toolkit_window *parent, Page page, bool grab);
+  void toggle_preview();
+  bool poll_preview();
   void confirm(SessionAction action);
   void activate(SessionAction action);
 
@@ -71,6 +74,12 @@ class SessionMenu final {
   NetworkControl &network_;
   PowerProfileControl &profile_;
   MediaCard media_;
+  MediaPreview preview_;
+  plainroot_toolkit_window *preview_parent_ = nullptr;
+  Page preview_page_ = Page::notifications;
+  unsigned preview_start_source_ = 0;
+  unsigned preview_poll_source_ = 0;
+  bool grabbed_ = false;
   plainroot_ui_widget *opener_ = nullptr;
   plainroot_toolkit_application *app_;
   const std::vector<NotificationEntry> &history_;

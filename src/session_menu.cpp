@@ -368,7 +368,9 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
     if (binding.action == SessionAction::restart) first_action_ = button;
   }
 
-  return add(column, media_.build(popup_context_)) && add_shortcuts(column) && add_tabs(column) &&
+  return add(column, media_.build(popup_context_, [](void *data, plainroot_ui_widget *) {
+           static_cast<SessionMenu *>(data)->toggle_preview();
+         }, this)) && add_shortcuts(column) && add_tabs(column) &&
       plainroot_ui_context_set_root_v1(popup_context_, root) == PLAINROOT_UI_RESULT_OK;
 }
 
@@ -473,7 +475,15 @@ bool SessionMenu::prepare(const plainroot_toolkit_font_set *fonts) {
 }
 
 void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
+  if (popup_ && grabbed_) return;
+  const bool toggle_closed = popup_ && !grabbed_ && page == Page::notifications;
+  if (popup_ || preview_parent_) close();
+  if (!toggle_closed) open(parent, page, true);
+}
+
+void SessionMenu::open(plainroot_toolkit_window *parent, Page page, bool grab) {
   if (popup_ != nullptr || !prepare()) return;
+  grabbed_ = grab;
   parent_ = parent;
   opener_ = button_;
   if (page == Page::audio) opener_ = volume_.button();
@@ -488,7 +498,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   (void)plainroot_ui_tabs_set_active_v1(tabs_, static_cast<uint32_t>(page));
   plainroot_toolkit_layer_popup_options_v1 options{};
   options.struct_size = sizeof(options);
-  options.grab = 1;
+  options.grab = grab;
   options.ui_context = popup_context_;
   if (!position(options.position) || plainroot_toolkit_window_create_layer_popup_v1(
           parent, &options, [](void *data, plainroot_toolkit_window *) {
@@ -502,6 +512,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
           [](void *data, plainroot_toolkit_window *window) {
             auto &menu = *static_cast<SessionMenu *>(data);
             if (menu.popup_ != window) return;
+            menu.media_.attach(window);
             menu.notification_list_.attach(window);
             (void)menu.notification_list_.update(menu.history_);
           }, this) != PLAINROOT_TOOLKIT_RESULT_OK) {
@@ -525,7 +536,63 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
       PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
 }
 
+void SessionMenu::toggle_preview() {
+  if (preview_.running()) {
+    if (preview_poll_source_) g_source_remove(std::exchange(preview_poll_source_, 0));
+    preview_.stop();
+    media_.set_preview_status(MediaPreview::Status::waiting);
+    return;
+  }
+  if (!parent_ || preview_start_source_) return;
+  preview_start_source_ = g_idle_add([](void *data) -> gboolean {
+    auto &menu = *static_cast<SessionMenu *>(data);
+    menu.preview_start_source_ = 0;
+    auto *parent = menu.parent_;
+    uint32_t page = 0;
+    (void)plainroot_ui_tabs_get_active_v1(menu.tabs_, &page);
+    // Release the Wayland popup grab before the sharing picker opens.
+    menu.close();
+    menu.preview_parent_ = parent;
+    menu.preview_page_ = static_cast<Page>(page);
+    menu.preview_.start();
+    menu.preview_poll_source_ = g_timeout_add(100, [](void *data) -> gboolean {
+      return static_cast<SessionMenu *>(data)->poll_preview();
+    }, &menu);
+    return G_SOURCE_REMOVE;
+  }, this);
+}
+
+bool SessionMenu::poll_preview() {
+  using Status = MediaPreview::Status;
+  auto update = preview_.poll();
+  if (update.status == Status::waiting) return true;
+  if (!media_.has_media()) {
+    close();
+    return false;
+  }
+  auto *parent = std::exchange(preview_parent_, nullptr);
+  if (update.status != Status::playing) {
+    preview_.stop();
+    preview_poll_source_ = 0;
+  }
+  if (parent) open(parent, preview_page_, false);
+  if (!popup_) {
+    close();
+    return false;
+  }
+  if (parent || update.status != Status::playing) media_.set_preview_status(update.status);
+  if (!update.pixels.empty()) media_.show_preview(std::move(update.pixels));
+  return update.status == Status::playing;
+}
+
 void SessionMenu::media_changed() {
+  if (!media_.has_media() && preview_.running()) {
+    if (preview_parent_) {
+      close();
+      return;
+    }
+    toggle_preview();
+  }
   if (!popup_) return;
   media_.sync();
   plainroot_toolkit_window_request_redraw(popup_);
@@ -585,6 +652,12 @@ void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
 }
 
 void SessionMenu::close() {
+  if (preview_start_source_) g_source_remove(std::exchange(preview_start_source_, 0));
+  if (preview_poll_source_) g_source_remove(std::exchange(preview_poll_source_, 0));
+  preview_parent_ = nullptr;
+  preview_.stop();
+  media_.detach();
+  if (popup_context_) media_.set_preview_status(MediaPreview::Status::waiting);
   widget_settings_.detach();
   panel_settings_.close_choices();
   if (reposition_source_ != 0) g_source_remove(std::exchange(reposition_source_, 0));

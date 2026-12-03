@@ -10,6 +10,8 @@
 
 namespace plainroot::panel {
 
+const char *host_desktop_bus_address();
+
 enum class MediaAction { previous, playback, next, mute };
 using MediaPlayerKey = std::pair<size_t, std::string>;
 
@@ -17,6 +19,7 @@ struct MediaState {
   MediaPlayerKey key;
   std::string title;
   std::string artist;
+  std::string artwork_uri;
   std::string player;
   bool playing = false;
   bool can_playback = false;
