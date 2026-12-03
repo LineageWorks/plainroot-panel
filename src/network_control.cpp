@@ -60,17 +60,18 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
     view.open_(view.data_, button);
   }, this);
   auto *overlay = plainroot_ui_overlay_create_v1(context, 1);
-  auto *inset = plainroot_ui_padding_create_v1(context, 0, 2, 0, 0, 0);
-  auto *top = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_START, 0);
+  auto *center = plainroot_ui_alignment_create_v1(
+      context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   rate_label_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
-  return button_ && add(group, overlay) && add(overlay, inset) && add(inset, top) &&
-      add(top, rate_label_) && add(overlay, button_) &&
+  constexpr std::string_view graph_class = "panel-network-graph";
+  return button_ && add(group, overlay) && add(overlay, center) &&
+      add(center, rate_label_) && add(overlay, button_) &&
       plainroot_ui_label_set_typography_v1(rate_label_, PLAINROOT_UI_LABEL_LABEL_SMALL) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_text_direction_v1(rate_label_, PLAINROOT_UI_TEXT_LTR) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_minimum_size_v1(button_, 96, 32) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_button_set_style_v1(button_, PLAINROOT_UI_BUTTON_STYLE_FLAT) == PLAINROOT_UI_RESULT_OK &&
-      plainroot_ui_widget_set_style_classes_v1(button_, "panel-action-icon", 17) == PLAINROOT_UI_RESULT_OK &&
-      plainroot_ui_widget_set_render_callback_v1(button_, [](void *data, const plainroot_ui_rect_v1 *bounds,
+      plainroot_ui_widget_set_style_classes_v1(button_, graph_class.data(), graph_class.size()) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_render_callback_v1(overlay, [](void *data, const plainroot_ui_rect_v1 *bounds,
           const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) -> int {
         return static_cast<const NetworkControl *>(data)->draw_traffic(*bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK;
@@ -78,11 +79,8 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
 
 int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
                                  plainroot_render_command_list_v2 *commands) const {
-  plainroot_ui_rect_v1 label{};
-  label.struct_size = sizeof(label);
-  if (plainroot_ui_widget_bounds_v1(rate_label_, &label) != PLAINROOT_UI_RESULT_OK) return 0;
   const float left = bounds.x + 3;
-  const float top = label.y + label.height + 1;
+  const float top = bounds.y + 2;
   const float bottom = bounds.y + bounds.height - 2;
   const float width = bounds.width - 6;
   if (top >= bottom || width <= 0) return 1;
@@ -93,8 +91,10 @@ int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
     plainroot_ui_context_theme_color_v5(bar_context_, role, rgba);
     return render::Color{rgba[0], rgba[1], rgba[2], rgba[3]};
   };
-  const auto download = color(PLAINROOT_UI_COLOR_PRIMARY_V3);
-  const auto upload = color(PLAINROOT_UI_COLOR_TERTIARY_V3);
+  auto download = color(PLAINROOT_UI_COLOR_PRIMARY_V3);
+  auto upload = color(PLAINROOT_UI_COLOR_TERTIARY_V3);
+  download.alpha *= 0.45F;
+  upload.alpha *= 0.65F;
   auto axis = color(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
   axis.alpha *= 0.25F;
   canvas.stroke_line({left, bottom}, {left + width, bottom}, axis, 1);

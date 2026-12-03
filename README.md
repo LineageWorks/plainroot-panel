@@ -8,7 +8,7 @@ switching. On compact outputs, the active workspace opens the workspace menu
 when switching is available. Hyprland and compositors that expose
 `zwlr_foreign_toplevel_manager_v1` supply the active window title. Hyprland
 also supplies the main keyboard's active layout. Each indicator appears as
-its data becomes available. The volume button sits before power and opens the
+its data becomes available. The volume button opens the
 system menu directly on its Audio tab, with sliders and mute controls for the
 default output and input. Scroll vertically over the bar icon to adjust output
 volume. With the icon focused, press `+` or `-` for five percentage points and
@@ -16,8 +16,8 @@ volume. With the icon focused, press `+` or `-` for five percentage points and
 device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
-The network graph beside volume shows the latest 30 samples. Filled columns show
-download and the line shows upload on the same scale. The readout above them
+The network graph immediately after volume shows the latest 30 samples. Filled columns show
+download and the line shows upload on the same scale. The readout centered over the graph
 shows download/upload in decimal MB/s, sampled once per second across non-loopback
 interfaces. Click the graph to open the Network tab. The tab shows connection status
 and local IP addresses, with a button to copy them. NetworkManager sessions also

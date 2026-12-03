@@ -64,12 +64,12 @@ set-default-source panel_input_a
             def keyboard(*keys):
                 subprocess.run([build / "plainroot-panel-virtual-keyboard", *keys], check=True)
 
-            def end_region():
+            def volume_region():
                 image = screenshot(output)
-                # Keep the clock out of the comparison across minute boundaries.
+                # Volume occupies the slot immediately before the graph.
                 rtl = locale in ("ar", "he")
                 start, end = graph_span(image, rtl)
-                left, right = (90, max(90, start - 3)) if rtl else (min(end + 3, image.width - 90), image.width - 90)
+                left, right = (end + 3, end + 43) if rtl else (start - 43, start - 3)
                 return image.crop((left, 0, right, 36)).tobytes()
 
             def below_bar():
@@ -84,7 +84,7 @@ set-default-source panel_input_a
 
             def activate_panel():
                 subprocess.run([*run_panel, "--focus", output], env=panel_env, check=True)
-                keyboard("shift-tab", "shift-tab")
+                keyboard("shift-tab", "shift-tab", "shift-tab")
                 keyboard("+", "+")
                 wait_for(lambda: level("sink", "panel_output_a") == 50,
                          "rapid increases on the focused volume icon did not accumulate")
@@ -114,11 +114,11 @@ set-default-source panel_input_a
                         "--exit-idle-time=-1", "--file", config,
                     ], env=env, stderr=log)
 
-            unavailable = end_region()
+            unavailable = volume_region()
             server = start_mixer()
             wait_for(socket.is_socket, "the private mixer did not start")
             configure_levels()
-            wait_for(lambda: end_region() != unavailable, "the audio indicator did not appear")
+            wait_for(lambda: volume_region() != unavailable, "the audio indicator did not appear")
 
             closed = below_bar()
             activate_panel()
@@ -168,10 +168,10 @@ set-default-source panel_input_a
             keyboard("escape")
             server.terminate()
             server.wait(timeout=5)
-            wait_for(lambda: end_region() == unavailable, "the icon remained without audio")
+            wait_for(lambda: volume_region() == unavailable, "the icon remained without audio")
             server = start_mixer()
             wait_for(socket.is_socket, "the private mixer did not restart")
-            wait_for(lambda: end_region() != unavailable, "the audio indicator did not recover")
+            wait_for(lambda: volume_region() != unavailable, "the audio indicator did not recover")
             assert panel.poll() is None
             print(f"{locale} {image.width}×{image.height}: output and input volume, independent "
                   "mute with disabled sliders, default-device changes, zero volume, "

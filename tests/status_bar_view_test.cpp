@@ -123,9 +123,9 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                  "the active title aligns to the monitor midpoint when it fits") ||
         !require(before(bounds(view.workspaces), title) &&
                      before(title, bounds(view.tray)) &&
-                     before(bounds(view.tray), bounds(view.network)) &&
-                     before(bounds(view.network), bounds(view.volume)) &&
-                     before(bounds(view.volume), bounds(view.power)) &&
+                     before(bounds(view.tray), bounds(view.volume)) &&
+                     before(bounds(view.volume), bounds(view.network)) &&
+                     before(bounds(view.network), bounds(view.power)) &&
                      before(bounds(view.power), bounds(view.keyboard_layout)) &&
                      before(bounds(view.keyboard_layout), bounds(view.clock)) &&
                      before(bounds(view.clock), bounds(view.session_menu)),

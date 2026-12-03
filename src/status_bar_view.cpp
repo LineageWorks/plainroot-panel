@@ -99,8 +99,8 @@ bool StatusBarView::build(plainroot_ui_context *context,
   exit_button_ = plainroot_ui_button_create_v1(
       context, exit_label.data(), exit_label.size(), 1, exit_edit_mode, data);
   tray = group();
-  network = group();
   volume = group();
+  network = group();
   session_menu = group();
   auto *end_indicators = group();
   title = make_label(context, {});
@@ -110,6 +110,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
 
   const std::string_view time_name = _("Local time");
   constexpr std::string_view stylesheet = R"(
+    .panel-network-graph { padding: 0px; border-radius: 0px; }
     .panel-volume { padding: 0px; border-radius: 18px; }
     .panel-action-icon { padding: 0px; border-radius: 18px; }
     .panel-exit-edit { padding: 0px 12px; border-radius: 16px; }
@@ -141,8 +142,8 @@ bool StatusBarView::build(plainroot_ui_context *context,
          set_widget_editing(false, 0) && add(center, title) &&
          plainroot_ui_widget_set_accessible_name_v1(
              exit_button_, exit_label.data(), exit_label.size()) == PLAINROOT_UI_RESULT_OK &&
-         add(end_indicators, tray) && add(end_indicators, network) &&
-         add(end_indicators, volume) && add(end_indicators, power) &&
+         add(end_indicators, tray) && add(end_indicators, volume) &&
+         add(end_indicators, network) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end_indicators, session_menu) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&
