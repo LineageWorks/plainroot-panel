@@ -1,10 +1,11 @@
 #pragma once
 
 #include <gio/gio.h>
-#include <playerctl/playerctl.h>
 
+#include <array>
 #include <map>
 #include <string>
+#include <utility>
 
 namespace plainroot::panel {
 
@@ -40,15 +41,21 @@ class MediaProvider final {
     unsigned request = 0;
   };
   struct Pending;
-  void connect(const PlayerctlPlayerName &name);
-  void disconnect(const PlayerctlPlayerName &name);
+  struct Bus {
+    GDBusConnection *connection = nullptr;
+    guint subscription = 0;
+  };
+  using PlayerKey = std::pair<size_t, std::string>;
+  void watch_bus(size_t index, GDBusConnection *connection);
+  void connect(PlayerKey key);
+  void disconnect(const PlayerKey &key);
   void refresh();
 
   Changed changed_;
   void *data_;
-  PlayerctlPlayerManager *manager_ = nullptr;
   GCancellable *lifetime_ = g_cancellable_new();
-  std::map<std::string, Player> players_;
+  std::array<Bus, 2> buses_{};
+  std::map<PlayerKey, Player> players_;
   GDBusProxy *selected_ = nullptr;
   unsigned connection_request_ = 0;
   unsigned playback_request_ = 0;

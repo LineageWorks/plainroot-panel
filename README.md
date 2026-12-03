@@ -87,8 +87,9 @@ verification.
 
 The compositor adapter builds with wayland-protocols 1.39 or later. The
 network provider uses `gio-2.0` and the
-volume provider builds with `libpulse-mainloop-glib`. Media discovery uses the
-`playerctl` library to find MPRIS players. The
+volume provider builds with `libpulse-mainloop-glib`. The media card discovers
+MPRIS players over D-Bus, including host players when a staged session uses the
+host Wayland display. The
 bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
 (`d783533489e1f75d6886c2ab5c5960090ef268f8`).
 

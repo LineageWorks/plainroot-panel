@@ -24,7 +24,6 @@ notifications_ui_dep = dependency('plainroot-notifications-ui', version: '>= 0.6
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 system_info_dep = dependency('plainroot-system-info', version: '>= 0.1.0')
 gio_dep = dependency('gio-2.0', version: '>= 2.66')
-playerctl_dep = dependency('playerctl', version: '>= 2.0')
 pulse_dep = dependency('libpulse-mainloop-glib')
 jansson_dep = dependency('jansson')
 threads_dep = dependency('threads')
@@ -100,7 +99,7 @@ executable(
     'src/widget_settings.cpp',
     'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep, system_info_dep, playerctl_dep,
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep, system_info_dep,
                  jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep,
                  notifications_dep, notifications_ui_dep],
   install: true,

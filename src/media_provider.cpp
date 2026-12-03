@@ -8,7 +8,22 @@ namespace plainroot::panel {
 namespace {
 constexpr char path[] = "/org/mpris/MediaPlayer2";
 constexpr char interface[] = "org.mpris.MediaPlayer2.Player";
-constexpr char prefix[] = "org.mpris.MediaPlayer2.";
+constexpr std::string_view prefix = "org.mpris.MediaPlayer2.";
+constexpr char bus_service[] = "org.freedesktop.DBus";
+constexpr char bus_path[] = "/org/freedesktop/DBus";
+
+const char *host_bus_address() {
+  const char *host = g_getenv("PLAINROOT_HOST_URI_DBUS_SESSION_BUS_ADDRESS");
+  const char *display = g_getenv("WAYLAND_DISPLAY");
+  const char *runtime = g_getenv("XDG_RUNTIME_DIR");
+  if (!host || !*host || !display || !*display || !runtime || !*runtime ||
+      g_strcmp0(host, g_getenv("DBUS_SESSION_BUS_ADDRESS")) == 0 ||
+      g_strcmp0(display, g_getenv("PLAINROOT_HOST_URI_WAYLAND_DISPLAY")) != 0 ||
+      g_strcmp0(runtime, g_getenv("PLAINROOT_HOST_URI_XDG_RUNTIME_DIR")) != 0)
+    return nullptr;
+  return host;
+}
+
 
 bool capability(GDBusProxy *proxy, const char *property) {
   g_autoptr(GVariant) value = g_dbus_proxy_get_cached_property(proxy, property);
@@ -63,7 +78,7 @@ Playback read_player(GDBusProxy *proxy, const std::string &name) {
 struct MediaProvider::Pending {
   MediaProvider *provider;
   GCancellable *lifetime;
-  std::string instance;
+  PlayerKey key;
   unsigned request;
   ~Pending() { g_object_unref(lifetime); }
   bool alive() const { return !g_cancellable_is_cancelled(lifetime); }
@@ -71,8 +86,10 @@ struct MediaProvider::Pending {
 
 MediaProvider::~MediaProvider() {
   g_cancellable_cancel(lifetime_);
-  if (manager_) g_signal_handlers_disconnect_by_data(manager_, this);
-  g_clear_object(&manager_);
+  for (auto &bus : buses_) {
+    if (bus.subscription) g_dbus_connection_signal_unsubscribe(bus.connection, bus.subscription);
+    g_clear_object(&bus.connection);
+  }
   for (auto &[instance, player] : players_) {
     if (player.proxy) g_signal_handlers_disconnect_by_data(player.proxy, this);
     g_clear_object(&player.proxy);
@@ -81,33 +98,72 @@ MediaProvider::~MediaProvider() {
 }
 
 void MediaProvider::start() {
-  manager_ = playerctl_player_manager_new(nullptr);
-  if (!manager_) return;
-  g_signal_connect(manager_, "name-appeared", G_CALLBACK(+[](PlayerctlPlayerManager *,
-      PlayerctlPlayerName *name, gpointer data) { static_cast<MediaProvider *>(data)->connect(*name); }), this);
-  g_signal_connect(manager_, "name-vanished", G_CALLBACK(+[](PlayerctlPlayerManager *,
-      PlayerctlPlayerName *name, gpointer data) { static_cast<MediaProvider *>(data)->disconnect(*name); }), this);
-  GList *names = nullptr;
-  g_object_get(manager_, "player-names", &names, nullptr);
-  for (const auto *entry = names; entry; entry = entry->next)
-    connect(*static_cast<const PlayerctlPlayerName *>(entry->data));
+  g_bus_get(G_BUS_TYPE_SESSION, lifetime_, [](GObject *, GAsyncResult *result, gpointer data) {
+    std::unique_ptr<Pending> pending(static_cast<Pending *>(data));
+    auto *connection = g_bus_get_finish(result, nullptr);
+    if (connection && pending->alive()) pending->provider->watch_bus(0, connection);
+    else g_clear_object(&connection);
+  }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {}, 0});
+  if (const char *host = host_bus_address()) {
+    constexpr auto flags = static_cast<GDBusConnectionFlags>(
+        G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION);
+    g_dbus_connection_new_for_address(host, flags, nullptr, lifetime_,
+        [](GObject *, GAsyncResult *result, gpointer data) {
+          std::unique_ptr<Pending> pending(static_cast<Pending *>(data));
+          auto *connection = g_dbus_connection_new_for_address_finish(result, nullptr);
+          if (connection && pending->alive()) pending->provider->watch_bus(1, connection);
+          else g_clear_object(&connection);
+        }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {}, 0});
+  }
 }
 
-void MediaProvider::connect(const PlayerctlPlayerName &name) {
-  if (name.source != PLAYERCTL_SOURCE_DBUS_SESSION || players_.contains(name.instance)) return;
+void MediaProvider::watch_bus(size_t index, GDBusConnection *connection) {
+  auto &bus = buses_[index];
+  bus.connection = connection;
+  // Subscribe before listing so players that start during discovery are picked up.
+  bus.subscription = g_dbus_connection_signal_subscribe(connection, bus_service, bus_service,
+      "NameOwnerChanged", bus_path, "org.mpris.MediaPlayer2", G_DBUS_SIGNAL_FLAGS_MATCH_ARG0_NAMESPACE,
+      [](GDBusConnection *, const gchar *, const gchar *, const gchar *, const gchar *, GVariant *parameters,
+         gpointer data) {
+        const auto &pending = *static_cast<Pending *>(data);
+        if (!pending.alive()) return;
+        const char *name, *old_owner, *new_owner;
+        g_variant_get(parameters, "(&s&s&s)", &name, &old_owner, &new_owner);
+        if (!*new_owner) pending.provider->disconnect({pending.key.first, name});
+        else pending.provider->connect({pending.key.first, name});
+      }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {index, {}}, 0},
+      [](gpointer data) { delete static_cast<Pending *>(data); });
+  g_dbus_connection_call(connection, bus_service, bus_path, bus_service, "ListNames", nullptr,
+      G_VARIANT_TYPE("(as)"), G_DBUS_CALL_FLAGS_NONE, 5000, lifetime_,
+      [](GObject *source, GAsyncResult *result, gpointer data) {
+        std::unique_ptr<Pending> pending(static_cast<Pending *>(data));
+        g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, nullptr);
+        if (!reply || !pending->alive()) return;
+        g_autoptr(GVariant) names = g_variant_get_child_value(reply, 0);
+        GVariantIter iter;
+        g_variant_iter_init(&iter, names);
+        const char *name;
+        while (g_variant_iter_next(&iter, "&s", &name))
+          pending->provider->connect({pending->key.first, name});
+      }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {index, {}}, 0});
+}
+
+void MediaProvider::connect(PlayerKey key) {
+  if (!key.second.starts_with(prefix) || key.second.size() == prefix.size() || players_.contains(key)) return;
   const auto request = ++connection_request_;
-  players_.emplace(name.instance, Player{name.name, nullptr, request});
-  const std::string destination = std::string(prefix) + name.instance;
-  // Use an asynchronous proxy so a slow player cannot stall the panel.
+  auto name = key.second.substr(prefix.size());
+  if (const auto instance = name.find('.'); instance != std::string::npos) name.resize(instance);
+  players_.emplace(key, Player{std::move(name), nullptr, request});
   constexpr auto flags = static_cast<GDBusProxyFlags>(
       G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START | G_DBUS_PROXY_FLAGS_GET_INVALIDATED_PROPERTIES);
-  g_dbus_proxy_new_for_bus(G_BUS_TYPE_SESSION, flags, nullptr,
-      destination.c_str(), path, interface, lifetime_, [](GObject *, GAsyncResult *result, gpointer data) {
+  auto *pending = new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), std::move(key), request};
+  g_dbus_proxy_new(buses_[pending->key.first].connection, flags, nullptr, pending->key.second.c_str(),
+      path, interface, lifetime_, [](GObject *, GAsyncResult *result, gpointer data) {
         std::unique_ptr<Pending> pending(static_cast<Pending *>(data));
-        auto *proxy = g_dbus_proxy_new_for_bus_finish(result, nullptr);
+        auto *proxy = g_dbus_proxy_new_finish(result, nullptr);
         if (pending->alive()) {
           auto &self = *pending->provider;
-          const auto entry = self.players_.find(pending->instance);
+          const auto entry = self.players_.find(pending->key);
           if (entry != self.players_.end() && entry->second.request == pending->request && proxy) {
             entry->second.proxy = proxy;
             g_signal_connect(proxy, "g-properties-changed", G_CALLBACK(+[](GDBusProxy *, GVariant *,
@@ -119,12 +175,11 @@ void MediaProvider::connect(const PlayerctlPlayerName &name) {
           }
         }
         g_clear_object(&proxy);
-      }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), name.instance, request});
+      }, pending);
 }
 
-void MediaProvider::disconnect(const PlayerctlPlayerName &name) {
-  if (name.source != PLAYERCTL_SOURCE_DBUS_SESSION) return;
-  auto entry = players_.find(name.instance);
+void MediaProvider::disconnect(const PlayerKey &key) {
+  auto entry = players_.find(key);
   if (entry == players_.end()) return;
   if (entry->second.proxy) g_signal_handlers_disconnect_by_data(entry->second.proxy, this);
   GDBusProxy *proxy = entry->second.proxy;
