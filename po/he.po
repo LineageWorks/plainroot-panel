@@ -476,3 +476,23 @@ msgstr "פרופיל צריכת החשמל משתנה…"
 #: src/power_profile_control.cpp
 msgid "Performance is limited."
 msgstr "הביצועים מוגבלים."
+
+#: src/media_card.cpp
+msgid "Previous track"
+msgstr "הרצועה הקודמת"
+
+#: src/media_card.cpp
+msgid "Pause"
+msgstr "השהיה"
+
+#: src/media_card.cpp
+msgid "Play"
+msgstr "ניגון"
+
+#: src/media_card.cpp
+msgid "Next track"
+msgstr "הרצועה הבאה"
+
+#: src/media_card.cpp
+msgid "Could not control playback."
+msgstr "לא ניתן היה לשלוט בניגון."

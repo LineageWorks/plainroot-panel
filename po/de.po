@@ -476,3 +476,23 @@ msgstr "Energieprofil wird gewechselt…"
 #: src/power_profile_control.cpp
 msgid "Performance is limited."
 msgstr "Die Leistung ist eingeschränkt."
+
+#: src/media_card.cpp
+msgid "Previous track"
+msgstr "Vorheriger Titel"
+
+#: src/media_card.cpp
+msgid "Pause"
+msgstr "Pause"
+
+#: src/media_card.cpp
+msgid "Play"
+msgstr "Wiedergabe"
+
+#: src/media_card.cpp
+msgid "Next track"
+msgstr "Nächster Titel"
+
+#: src/media_card.cpp
+msgid "Could not control playback."
+msgstr "Die Wiedergabe konnte nicht gesteuert werden."

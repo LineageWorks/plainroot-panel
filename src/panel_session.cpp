@@ -37,7 +37,7 @@ struct BarSurface {
       : application(app), session(session), tray_host(host), popup(app),
         title_tooltip(app), volume(session->audio_), network(app, session->network_, session->traffic_),
         profile(session->profiles_), session_menu(app, session->notifications_, session->notification_watch_,
-                     session->preferences_, volume, network, profile) {}
+                     session->preferences_, volume, network, profile, session->media_) {}
 
   ~BarSurface() {
     cancel_focus_timeout();
@@ -494,6 +494,10 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
           surface->session_menu.power_profile_changed();
         }
       }, this),
+      media_([](void *data) {
+        for (const auto &[id, surface] : static_cast<PanelSession *>(data)->surfaces_)
+          surface->session_menu.media_changed();
+      }, this),
       tray_host_([](void *data, const std::vector<TrayItem> &items) {
         static_cast<PanelSession *>(data)->update_tray(items);
       }, this) {}
@@ -552,6 +556,7 @@ bool PanelSession::start() {
   audio_.start();
   network_.start();
   profiles_.start();
+  media_.start();
   tray_watcher_.start();
   control_.start([](void *data, std::string_view output) {
     return static_cast<PanelSession *>(data)->focus_bar(output);

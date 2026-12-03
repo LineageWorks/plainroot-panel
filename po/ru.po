@@ -476,3 +476,23 @@ msgstr "Смена профиля питания…"
 #: src/power_profile_control.cpp
 msgid "Performance is limited."
 msgstr "Производительность ограничена."
+
+#: src/media_card.cpp
+msgid "Previous track"
+msgstr "Предыдущий трек"
+
+#: src/media_card.cpp
+msgid "Pause"
+msgstr "Пауза"
+
+#: src/media_card.cpp
+msgid "Play"
+msgstr "Воспроизвести"
+
+#: src/media_card.cpp
+msgid "Next track"
+msgstr "Следующий трек"
+
+#: src/media_card.cpp
+msgid "Could not control playback."
+msgstr "Не удалось управлять воспроизведением."

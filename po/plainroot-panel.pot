@@ -506,3 +506,23 @@ msgstr ""
 #: src/power_profile_control.cpp
 msgid "Performance is limited."
 msgstr ""
+
+#: src/media_card.cpp
+msgid "Previous track"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Pause"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Play"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Next track"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Could not control playback."
+msgstr ""

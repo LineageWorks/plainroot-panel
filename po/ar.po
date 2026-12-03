@@ -476,3 +476,23 @@ msgstr "جارٍ تبديل ملف تعريف الطاقة…"
 #: src/power_profile_control.cpp
 msgid "Performance is limited."
 msgstr "الأداء محدود."
+
+#: src/media_card.cpp
+msgid "Previous track"
+msgstr "المقطع السابق"
+
+#: src/media_card.cpp
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+#: src/media_card.cpp
+msgid "Play"
+msgstr "تشغيل"
+
+#: src/media_card.cpp
+msgid "Next track"
+msgstr "المقطع التالي"
+
+#: src/media_card.cpp
+msgid "Could not control playback."
+msgstr "تعذّر التحكم في التشغيل."

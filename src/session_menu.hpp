@@ -3,6 +3,7 @@
 
 #include "notification_list.hpp"
 #include "network_control.hpp"
+#include "media_card.hpp"
 #include "power_profile_control.hpp"
 #include "panel_settings.hpp"
 #include "widget_settings.hpp"
@@ -25,8 +26,10 @@ class SessionMenu final {
 
   SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
               plainroot_notification_history_watch *watch, const PanelPreferences &preferences,
-              VolumeControl &volume, NetworkControl &network, PowerProfileControl &profile)
-      : volume_(volume), network_(network), profile_(profile), app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
+              VolumeControl &volume, NetworkControl &network, PowerProfileControl &profile,
+              MediaProvider &media)
+      : volume_(volume), network_(network), profile_(profile), media_(media), app_(app),
+        history_(history), preferences_(preferences), notification_list_(app, watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
@@ -36,6 +39,7 @@ class SessionMenu final {
   enum class Page : uint32_t { notifications, widgets, settings, audio, network, power_profile, count };
   void show(plainroot_toolkit_window *parent, Page page = Page::notifications);
   void audio_changed();
+  void media_changed();
   void network_changed();
   void power_profile_changed();
   bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
@@ -66,6 +70,7 @@ class SessionMenu final {
   VolumeControl &volume_;
   NetworkControl &network_;
   PowerProfileControl &profile_;
+  MediaCard media_;
   plainroot_ui_widget *opener_ = nullptr;
   plainroot_toolkit_application *app_;
   const std::vector<NotificationEntry> &history_;

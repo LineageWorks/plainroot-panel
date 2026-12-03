@@ -37,8 +37,10 @@ Below 420 logical units, the tray has a single slot to leave room for the
 graph, clock and system menu.
 
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
-down, Log out, and Lock screen buttons, followed by a three-column shortcut
-grid in an inset card. Appearance, System Monitor, and About each have an
+down, Log out, and Lock screen buttons. When a media player exposes a track,
+a card below these buttons shows the track and artist with previous, play or pause,
+and next controls. The card prefers a playing source and follows playback and track
+changes. The three-column shortcut grid follows the media card. Appearance, System Monitor, and About each have an
 icon centered above the label. Each session action asks for confirmation and
 initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
@@ -85,7 +87,8 @@ verification.
 
 The compositor adapter builds with wayland-protocols 1.39 or later. The
 network provider uses `gio-2.0` and the
-volume provider builds with `libpulse-mainloop-glib`. The
+volume provider builds with `libpulse-mainloop-glib`. Media discovery uses the
+`playerctl` library to find MPRIS players. The
 bundled foreign-toplevel protocol XML comes from wlroots 0.20.2
 (`d783533489e1f75d6886c2ab5c5960090ef268f8`).
 

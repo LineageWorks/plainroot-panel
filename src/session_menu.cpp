@@ -330,6 +330,8 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
     .volume-mute:disabled { opacity: 0.38; }
     .volume-level:disabled { opacity: 0.38; }
     .panel-app-card { padding: 0px; }
+    .panel-media-control { padding: 0px; border-radius: 20px; }
+    .panel-media-control:disabled { opacity: 0.38; }
     .panel-app-shortcut { padding: 0px; border-radius: 12px; }
     .notification-info-dismiss { color: var(--plainroot-color-on-info-container); }
   )";
@@ -366,7 +368,7 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
     if (binding.action == SessionAction::restart) first_action_ = button;
   }
 
-  return add_shortcuts(column) && add_tabs(column) &&
+  return add(column, media_.build(popup_context_)) && add_shortcuts(column) && add_tabs(column) &&
       plainroot_ui_context_set_root_v1(popup_context_, root) == PLAINROOT_UI_RESULT_OK;
 }
 
@@ -477,6 +479,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   if (page == Page::audio) opener_ = volume_.button();
   if (page == Page::network) opener_ = network_.button();
   if (page == Page::power_profile) opener_ = profile_.button();
+  media_.sync();
   profile_.sync_page();
   network_.refresh_links();
   network_.sync_page();
@@ -519,6 +522,12 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   }
   (void)plainroot_ui_widget_accessibility_perform_action_v1(focus,
       PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+}
+
+void SessionMenu::media_changed() {
+  if (!popup_) return;
+  media_.sync();
+  plainroot_toolkit_window_request_redraw(popup_);
 }
 
 void SessionMenu::network_changed() {
