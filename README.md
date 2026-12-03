@@ -17,7 +17,8 @@ device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
 The network graph immediately after volume shows the latest 30 samples as two
-overlapping filled areas on a shared scale. The centered readout above the plot
+overlapping filled areas on a shared scale. The default palette uses blue for
+download and amber for upload. The centered readout above the plot
 shows download/upload in decimal MB/s, sampled once per second across non-loopback
 interfaces. Click the graph to open the Network tab. The tab shows connection status
 and local IP addresses, with a button to copy them. NetworkManager sessions also

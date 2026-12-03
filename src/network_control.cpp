@@ -96,10 +96,10 @@ int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,
     plainroot_ui_context_theme_color_v5(bar_context_, role, rgba);
     return render::Color{rgba[0], rgba[1], rgba[2], rgba[3]};
   };
-  auto download = color(PLAINROOT_UI_COLOR_PRIMARY_V3);
-  auto upload = color(PLAINROOT_UI_COLOR_TERTIARY_V3);
-  download.alpha *= 0.75F;
-  upload.alpha *= 0.55F;
+  auto download = color(PLAINROOT_UI_COLOR_INFO_V5);
+  auto upload = color(PLAINROOT_UI_COLOR_WARNING_V5);
+  download.alpha *= 0.90F;
+  upload.alpha *= 0.65F;
   auto axis = color(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
   axis.alpha *= 0.25F;
   canvas.stroke_line({left, bottom}, {left + width, bottom}, axis, 1);
