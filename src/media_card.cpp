@@ -53,6 +53,8 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
   auto *column = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
   auto *header = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
   auto *details = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto *playback_slot = plainroot_ui_alignment_create_v1(
+      context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   auto *playback = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
   image_row_ = plainroot_ui_alignment_create_v1(context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   image_ = plainroot_ui_image_create_v2(context, 0, 1, 1, 256, 144, PLAINROOT_UI_IMAGE_FIT_CONTAIN,
@@ -88,9 +90,10 @@ plainroot_ui_widget *MediaCard::build(plainroot_ui_context *context) {
 
   const std::string_view volume_name = _("Volume");
   if (!add(container_, inset) || !add(inset, column) ||
-      !add(column, header) || !add(column, volume_controls_) ||
+      !add(column, header) || !add(header, details) || !add(header, error_) ||
       !add(column, image_row_) || !add(image_row_, image_) ||
-      !add(header, details) || !add(header, error_) || !add(header, playback) ||
+      !add(column, playback_slot) || !add(playback_slot, playback) ||
+      !add(column, volume_controls_) ||
       !add(details, title_) || !add(details, artist_) ||
       !add(volume_controls_, mute_slot) || !add(mute_slot, mute_) || !add(volume_controls_, slider_) ||
       plainroot_ui_widget_set_style_classes_v1(container_, "panel-app-card", 14) != PLAINROOT_UI_RESULT_OK ||
