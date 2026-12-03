@@ -444,3 +444,35 @@ msgstr "%s/%s MB/s"
 #, c-format
 msgid "Download %s MB/s, upload %s MB/s"
 msgstr "التنزيل %s م.ب/ث، الرفع %s م.ب/ث"
+
+#: src/power_profile_control.cpp src/session_menu.cpp
+msgid "Power profile"
+msgstr "ملف تعريف الطاقة"
+
+#: src/power_profile_control.cpp
+msgid "Power saver"
+msgstr "توفير الطاقة"
+
+#: src/power_profile_control.cpp
+msgid "Balanced"
+msgstr "متوازن"
+
+#: src/power_profile_control.cpp
+msgid "Performance"
+msgstr "الأداء"
+
+#: src/power_profile_control.cpp
+msgid "Power profiles unavailable"
+msgstr "ملفات تعريف الطاقة غير متاحة"
+
+#: src/power_profile_control.cpp
+msgid "Could not change power profile."
+msgstr "تعذّر تغيير ملف تعريف الطاقة."
+
+#: src/power_profile_control.cpp
+msgid "Switching power profile…"
+msgstr "جارٍ تبديل ملف تعريف الطاقة…"
+
+#: src/power_profile_control.cpp
+msgid "Performance is limited."
+msgstr "الأداء محدود."

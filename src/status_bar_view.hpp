@@ -24,6 +24,7 @@ struct StatusBarView final {
   plainroot_ui_widget *tray = nullptr;
   plainroot_ui_widget *network = nullptr;
   plainroot_ui_widget *volume = nullptr;
+  plainroot_ui_widget *profile = nullptr;
   plainroot_ui_widget *power = nullptr;
   plainroot_ui_widget *keyboard_layout = nullptr;
   plainroot_ui_widget *clock = nullptr;

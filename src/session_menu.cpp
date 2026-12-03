@@ -239,8 +239,10 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
       Path wave;
       wave.move_to({x + 16, y + 7}).quadratic_to({x + 23, y + 12}, {x + 16, y + 17});
       canvas.stroke_path(wave, color, 1.75F);
-    } else {
+    } else if (tab == static_cast<uint32_t>(SessionMenu::Page::network)) {
       NetworkControl::draw_icon(canvas, x, y, color);
+    } else {
+      PowerProfileControl::draw_gauge(canvas, x, y, color, PowerMode::balanced);
     }
   }
   return canvas.finish();
@@ -417,9 +419,9 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
   auto *settings = panel_settings_.build(popup_context_, preferences_, change_preferences_, data_);
   if (!add(column, tabs_)) return false;
   const std::array<std::string_view, static_cast<size_t>(Page::count)> names{
-      _("Notifications"), _("Widget settings"), _("Panel settings"), _("Audio"), _("Network")};
+      _("Notifications"), _("Widget settings"), _("Panel settings"), _("Audio"), _("Network"), _("Power profile")};
   const std::array content{notifications, widgets, settings, volume_.build_page(popup_context_),
-                           network_.build_page(popup_context_)};
+                           network_.build_page(popup_context_), profile_.build_page(popup_context_)};
   for (size_t index = 0; index < names.size(); ++index) {
     // The labels for these icon-only headers are exposed through accessibility.
     auto *page = plainroot_ui_tab_create_v1(popup_context_, " ", 1);
@@ -474,6 +476,8 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   opener_ = button_;
   if (page == Page::audio) opener_ = volume_.button();
   if (page == Page::network) opener_ = network_.button();
+  if (page == Page::power_profile) opener_ = profile_.button();
+  profile_.sync_page();
   network_.refresh_links();
   network_.sync_page();
   volume_.sync_page();
@@ -505,6 +509,10 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
   widget_settings_.attach(popup_, tabs_);
   auto *focus = first_action_;
   if (page == Page::audio) focus = volume_.first_control();
+  if (page == Page::power_profile) {
+    focus = profile_.selected();
+    if (!focus) focus = tabs_;
+  }
   if (page == Page::network) {
     focus = network_.first_control();
     if (!focus) focus = tabs_;
@@ -519,6 +527,15 @@ void SessionMenu::network_changed() {
   uint32_t active = 0;
   if (plainroot_ui_tabs_get_active_v1(tabs_, &active) == PLAINROOT_UI_RESULT_OK &&
       active == static_cast<uint32_t>(Page::network))
+    plainroot_toolkit_window_request_redraw(popup_);
+}
+
+void SessionMenu::power_profile_changed() {
+  if (!popup_) return;
+  profile_.sync_page();
+  uint32_t active = 0;
+  if (plainroot_ui_tabs_get_active_v1(tabs_, &active) == PLAINROOT_UI_RESULT_OK &&
+      active == static_cast<uint32_t>(Page::power_profile))
     plainroot_toolkit_window_request_redraw(popup_);
 }
 

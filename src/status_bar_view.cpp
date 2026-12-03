@@ -101,6 +101,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
   tray = group();
   volume = group();
   network = group();
+  profile = group();
   session_menu = group();
   auto *end_indicators = group();
   title = make_label(context, {});
@@ -145,7 +146,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
          plainroot_ui_widget_set_accessible_name_v1(
              exit_button_, exit_label.data(), exit_label.size()) == PLAINROOT_UI_RESULT_OK &&
          add(end_indicators, tray) && add(end_indicators, volume) &&
-         add(end_indicators, network) && add(end_indicators, power) &&
+         add(end_indicators, network) && add(end_indicators, profile) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end_indicators, session_menu) &&
          add(end, end_indicators) && add(row, start) && add(row, center) &&

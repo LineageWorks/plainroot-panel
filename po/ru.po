@@ -444,3 +444,35 @@ msgstr "%s/%s МБ/с"
 #, c-format
 msgid "Download %s MB/s, upload %s MB/s"
 msgstr "Загрузка %s МБ/с, отдача %s МБ/с"
+
+#: src/power_profile_control.cpp src/session_menu.cpp
+msgid "Power profile"
+msgstr "Профиль питания"
+
+#: src/power_profile_control.cpp
+msgid "Power saver"
+msgstr "Энергосбережение"
+
+#: src/power_profile_control.cpp
+msgid "Balanced"
+msgstr "Сбалансированный"
+
+#: src/power_profile_control.cpp
+msgid "Performance"
+msgstr "Производительность"
+
+#: src/power_profile_control.cpp
+msgid "Power profiles unavailable"
+msgstr "Профили питания недоступны"
+
+#: src/power_profile_control.cpp
+msgid "Could not change power profile."
+msgstr "Не удалось изменить профиль питания."
+
+#: src/power_profile_control.cpp
+msgid "Switching power profile…"
+msgstr "Смена профиля питания…"
+
+#: src/power_profile_control.cpp
+msgid "Performance is limited."
+msgstr "Производительность ограничена."

@@ -1,5 +1,6 @@
 #include "status_bar_view.hpp"
 #include "network_control.hpp"
+#include "power_profile_control.hpp"
 #include "workspace_strip.hpp"
 
 #include <plainroot/ui/style.h>
@@ -220,6 +221,27 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                  "a long mixed-direction title stays between the side groups");
 }
 
+bool check_profile_entry() {
+  using namespace plainroot::panel;
+  const auto context = std::unique_ptr<plainroot_ui_context, decltype(&plainroot_ui_context_destroy)>(
+      create_status_bar_context("en"), plainroot_ui_context_destroy);
+  StatusBarView view;
+  PowerProfiles provider([](void *) {}, nullptr);
+  PowerProfileControl profile(provider);
+  bool opened = false;
+  if (!context || !view.build(context.get(), "17:04") ||
+      !profile.build(context.get(), view.profile, [](void *data, plainroot_ui_widget *) {
+        *static_cast<bool *>(data) = true;
+      }, &opened)) return false;
+  const plainroot_ui_rect_v1 rect{sizeof(rect), 0, 0, 390, 36};
+  return require(plainroot_ui_context_layout_v1(context.get(), &rect) == PLAINROOT_UI_RESULT_OK &&
+                     bounds(profile.button()).width >= 24 &&
+                     plainroot_ui_widget_accessibility_perform_action_v1(
+                         profile.button(), PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) == PLAINROOT_UI_RESULT_OK &&
+                     opened,
+                 "the profile icon opens its menu even when no profile service is installed");
+}
+
 bool check_workspace_controls(const char *language) {
   using namespace plainroot::panel;
   const auto context = std::unique_ptr<plainroot_ui_context,
@@ -421,7 +443,7 @@ bool check_power_emission() {
 }  // namespace
 
 int main() {
-  return check_network_rates() && check_display_preferences() && check_preferences_storage() &&
+  return check_profile_entry() && check_network_rates() && check_display_preferences() && check_preferences_storage() &&
       check_layout("en", false) && check_layout("ar", true) &&
       check_layout("he", true) && check_layout("en", false, true) &&
       check_layout("ar", true, true) && check_workspace_controls("en") &&

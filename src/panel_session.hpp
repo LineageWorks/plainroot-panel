@@ -11,6 +11,7 @@
 #include "notification_list.hpp"
 #include "session_actions.hpp"
 #include "upower_provider.hpp"
+#include "power_profiles.hpp"
 #include "status_notifier_watcher.hpp"
 #include "status_notifier_host.hpp"
 #include "wayland_compositor_provider.hpp"
@@ -75,6 +76,7 @@ class PanelSession final {
   UPowerProvider upower_;
   AudioVolumeProvider audio_;
   NetworkProvider network_;
+  PowerProfiles profiles_;
   NetworkTraffic traffic_;
   guint traffic_source_ = 0;
   StatusNotifierWatcher tray_watcher_;

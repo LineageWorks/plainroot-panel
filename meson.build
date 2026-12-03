@@ -70,6 +70,8 @@ executable(
     'src/network_control.cpp',
     'src/network_provider.cpp',
     'src/network_traffic.cpp',
+    'src/power_profiles.cpp',
+    'src/power_profile_control.cpp',
     'src/compositor_state.cpp',
     'src/dbus_connection.cpp',
     'src/hyprland_provider.cpp',
@@ -139,7 +141,8 @@ status_bar_test = executable(
   'plainroot-panel-status-bar-test',
   ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp',
    'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp',
-   'src/network_control.cpp', 'src/network_provider.cpp', 'src/network_traffic.cpp'],
+   'src/network_control.cpp', 'src/network_provider.cpp', 'src/network_traffic.cpp',
+   'src/power_profile_control.cpp', 'src/power_profiles.cpp'],
   dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep, gio_dep, system_info_dep],
   include_directories: include_directories('src'),
   build_by_default: get_option('build_tests'),
@@ -206,6 +209,16 @@ executable(
   build_by_default: get_option('build_tests'),
 )
 dbus_run_session = find_program('dbus-run-session')
+profiles_test = executable(
+  'plainroot-panel-power-profiles-test',
+  ['tests/power_profiles_test.cpp', 'src/power_profiles.cpp'],
+  dependencies: [gio_dep],
+  include_directories: include_directories('src'),
+  build_by_default: get_option('build_tests'),
+)
+test('Panel power profile selection and service lifecycle', dbus_run_session,
+     args: ['--', profiles_test])
+
 network_test = executable(
   'plainroot-panel-network-test',
   ['tests/network_provider_test.cpp', 'src/network_provider.cpp'],

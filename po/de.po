@@ -444,3 +444,35 @@ msgstr "%s/%s MB/s"
 #, c-format
 msgid "Download %s MB/s, upload %s MB/s"
 msgstr "Download %s MB/s, Upload %s MB/s"
+
+#: src/power_profile_control.cpp src/session_menu.cpp
+msgid "Power profile"
+msgstr "Energieprofil"
+
+#: src/power_profile_control.cpp
+msgid "Power saver"
+msgstr "Energiesparen"
+
+#: src/power_profile_control.cpp
+msgid "Balanced"
+msgstr "Ausgeglichen"
+
+#: src/power_profile_control.cpp
+msgid "Performance"
+msgstr "Leistung"
+
+#: src/power_profile_control.cpp
+msgid "Power profiles unavailable"
+msgstr "Energieprofile nicht verfügbar"
+
+#: src/power_profile_control.cpp
+msgid "Could not change power profile."
+msgstr "Das Energieprofil konnte nicht geändert werden."
+
+#: src/power_profile_control.cpp
+msgid "Switching power profile…"
+msgstr "Energieprofil wird gewechselt…"
+
+#: src/power_profile_control.cpp
+msgid "Performance is limited."
+msgstr "Die Leistung ist eingeschränkt."

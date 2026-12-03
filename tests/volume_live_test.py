@@ -84,7 +84,7 @@ set-default-source panel_input_a
 
             def activate_panel():
                 subprocess.run([*run_panel, "--focus", output], env=panel_env, check=True)
-                keyboard("shift-tab", "shift-tab", "shift-tab")
+                keyboard("shift-tab", "shift-tab", "shift-tab", "shift-tab")
                 keyboard("+", "+")
                 wait_for(lambda: level("sink", "panel_output_a") == 50,
                          "rapid increases on the focused volume icon did not accumulate")

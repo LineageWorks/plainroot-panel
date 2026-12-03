@@ -24,6 +24,10 @@ interfaces. Click the graph to open the Network tab. The tab shows connection st
 and local IP addresses, with a button to copy them. NetworkManager sessions also
 provide a networking switch and a Wi-Fi switch when a wireless radio is available.
 The panel follows route changes through GIO, including on systemd-networkd systems.
+The gauge after the network graph opens the Power profile tab. Its needle shows
+the active mode. Choose Power saver, Balanced, or Performance when offered by
+the system `org.freedesktop.UPower.PowerProfiles` service. The tab follows external changes and
+shows when profiles are unavailable or performance is limited.
 When UPower is available, the end region shows battery
 level and charge state or AC power. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
@@ -40,7 +44,7 @@ initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,
 and Lock screen launches `hyprlock` from `PATH`.
 
-The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, Audio, and Network.
+The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, Audio, Network, and Power profile.
 The Notifications tab lists unattended notifications that timed out, newest
 first, with their summaries and optional bodies. It updates as notifications
 expire and shares the daemon's in-memory history across displays. The
@@ -228,6 +232,11 @@ requires `pulseaudio` and `pactl` and runs inside a debug session.
 
     PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
       python3 plainroot-panel/tests/volume_live_test.py build/plainroot-panel ar
+
+To exercise power profiles inside a private debug session, start
+`build/plainroot-panel/plainroot-panel-power-profiles-test --serve` on its
+session bus and launch the panel with `DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"`.
+The fixture offers all three profiles and switching affects only the fixture.
 
 The network probe checks direct icon entry and tab navigation on an isolated
 output. On a machine with a local IP address, add `--check-clipboard` to

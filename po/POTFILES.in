@@ -1,6 +1,7 @@
 src/main.cpp
 src/status_bar_view.cpp
 src/power_indicator.cpp
+src/power_profile_control.cpp
 src/session_menu.cpp
 src/network_control.cpp
 src/panel_preferences.cpp

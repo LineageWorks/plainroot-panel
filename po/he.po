@@ -444,3 +444,35 @@ msgstr "%s/%s MB/s"
 #, c-format
 msgid "Download %s MB/s, upload %s MB/s"
 msgstr "הורדה %s מ״ב/שנ׳, העלאה %s מ״ב/שנ׳"
+
+#: src/power_profile_control.cpp src/session_menu.cpp
+msgid "Power profile"
+msgstr "פרופיל צריכת חשמל"
+
+#: src/power_profile_control.cpp
+msgid "Power saver"
+msgstr "חיסכון בחשמל"
+
+#: src/power_profile_control.cpp
+msgid "Balanced"
+msgstr "מאוזן"
+
+#: src/power_profile_control.cpp
+msgid "Performance"
+msgstr "ביצועים"
+
+#: src/power_profile_control.cpp
+msgid "Power profiles unavailable"
+msgstr "פרופילי צריכת החשמל אינם זמינים"
+
+#: src/power_profile_control.cpp
+msgid "Could not change power profile."
+msgstr "לא ניתן היה לשנות את פרופיל צריכת החשמל."
+
+#: src/power_profile_control.cpp
+msgid "Switching power profile…"
+msgstr "פרופיל צריכת החשמל משתנה…"
+
+#: src/power_profile_control.cpp
+msgid "Performance is limited."
+msgstr "הביצועים מוגבלים."

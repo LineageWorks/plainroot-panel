@@ -3,6 +3,7 @@
 
 #include "notification_list.hpp"
 #include "network_control.hpp"
+#include "power_profile_control.hpp"
 #include "panel_settings.hpp"
 #include "widget_settings.hpp"
 #include "volume_control.hpp"
@@ -24,18 +25,19 @@ class SessionMenu final {
 
   SessionMenu(plainroot_toolkit_application *app, const std::vector<NotificationEntry> &history,
               plainroot_notification_history_watch *watch, const PanelPreferences &preferences,
-              VolumeControl &volume, NetworkControl &network)
-      : volume_(volume), network_(network), app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
+              VolumeControl &volume, NetworkControl &network, PowerProfileControl &profile)
+      : volume_(volume), network_(network), profile_(profile), app_(app), history_(history), preferences_(preferences), notification_list_(app, watch) {}
   ~SessionMenu();
 
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
              plainroot_ui_button_activated_fn open, Activate activate,
              WidgetSettings::EditorStarted editor_started, PanelSettings::Change change_preferences,
              void *data, const std::string &output);
-  enum class Page : uint32_t { notifications, widgets, settings, audio, network, count };
+  enum class Page : uint32_t { notifications, widgets, settings, audio, network, power_profile, count };
   void show(plainroot_toolkit_window *parent, Page page = Page::notifications);
   void audio_changed();
   void network_changed();
+  void power_profile_changed();
   bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   void close();
   void notifications_changed(plainroot_toolkit_window *bar);
@@ -63,6 +65,7 @@ class SessionMenu final {
 
   VolumeControl &volume_;
   NetworkControl &network_;
+  PowerProfileControl &profile_;
   plainroot_ui_widget *opener_ = nullptr;
   plainroot_toolkit_application *app_;
   const std::vector<NotificationEntry> &history_;

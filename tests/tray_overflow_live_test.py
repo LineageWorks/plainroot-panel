@@ -101,7 +101,7 @@ def main():
             subprocess.run([*run_panel, "--focus", output], check=True)
             wait_for(lambda: screenshot(output).crop((0, 0, width, 36)).tobytes() != before_focus,
                      "the bar did not show keyboard focus")
-            key("shift-tab", "shift-tab", "shift-tab", "enter")
+            key("shift-tab", "shift-tab", "shift-tab", "shift-tab", "enter")
         else:
             subprocess.run([pointer, str(x), "18", str(width), str(height)], check=True)
         wait_for(lambda: below_bar() != baseline, "tray overflow did not map a popup")
