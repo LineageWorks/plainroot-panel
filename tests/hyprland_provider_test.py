@@ -52,7 +52,7 @@ class Compositor:
                      "activeWorkspace": {"id": self.workspace, "name": str(self.workspace)}}]
         if request == "j/workspaces":
             return [{"id": item, "name": str(item), "monitor": "test-output"}
-                    for item in (1, 2)]
+                    for item in (1, 2)] + [{"address": "special:plainroot-debug-test-7", "monitor": "test-output"}]
         if request == "j/workspacerules":
             return [{"workspaceString": str(item), "defaultName": name}
                     for item, name in self.default_names.items()]
@@ -173,6 +173,15 @@ def main():
             expect(messages, "unavailable")
             compositor = Compositor(path)
             expect(messages, "1\tInitial title\tUS\tWeb")
+            # New Hyprland versions assign only an address to a named special
+            # workspace. Check its actual dispatch through the provider.
+            process.terminate()
+            process.wait(timeout=3)
+            reader.join(timeout=1)
+            process = subprocess.Popen([sys.argv[1], path, "test-output", "special:plainroot-debug-test-7"],
+                                       stdout=subprocess.DEVNULL)
+            name = "".join(f"\\{ord(char):03d}" for char in "plainroot-debug-test-7")
+            expect(compositor.activated, f'/dispatch hl.dsp.workspace.toggle_special("{name}")')
         finally:
             process.terminate()
             process.wait(timeout=3)

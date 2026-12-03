@@ -183,6 +183,14 @@ std::string quote_lua(std::string_view text) {
 
 void dispatch_workspace(const std::filesystem::path &control,
                          const Workspace &workspace, bool &legacy) {
+  if (workspace.debug) {
+    const auto name = workspace.name.substr(std::string_view("special:").size());
+    if (!legacy && !request(control, "/dispatch hl.dsp.workspace.toggle_special(" +
+        quote_lua(name) + ")").starts_with("Invalid dispatcher")) return;
+    legacy = true;
+    request(control, "/dispatch togglespecialworkspace " + name);
+    return;
+  }
   const std::string selector = workspace.id > 0
       ? std::to_string(workspace.id) : "name:" + workspace.name;
   if (!legacy) {
@@ -264,7 +272,7 @@ bool HyprlandProvider::start(const std::filesystem::path &instance) {
 }
 
 bool HyprlandProvider::activate_workspace(const Workspace &workspace) {
-  if (!worker_.joinable() || workspace.id == 0 || workspace.id == -1 ||
+  if (!worker_.joinable() || (!workspace.debug && (workspace.id == 0 || workspace.id == -1)) ||
       workspace.name.empty() || workspace.name.size() > 256 ||
       workspace.name.find_first_of("\r\n") != std::string::npos)
     return false;

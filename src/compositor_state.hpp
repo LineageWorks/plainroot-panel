@@ -10,11 +10,18 @@
 
 namespace plainroot::panel {
 
+inline constexpr std::string_view debug_workspace_prefix = "special:plainroot-debug-";
+
 struct Workspace {
   int64_t id = 0;
   std::string name;
   bool activatable = true;
   bool id_is_number = true;
+  bool debug = false;
+  bool same_workspace(const Workspace &other) const {
+    if (debug || other.debug) return debug && other.debug && name == other.name;
+    return id == other.id;
+  }
   bool operator==(const Workspace &) const = default;
 };
 

@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <span>
 
 namespace plainroot::panel {
 namespace {
@@ -28,22 +27,29 @@ std::string localize_number(std::string_view label) {
   return std::string(label);
 }
 
-std::span<const Workspace> visible_workspaces(const CompositorOutput &output,
+std::vector<Workspace> visible_workspaces(const CompositorOutput &output,
                                               uint32_t width, bool menu) {
-  const std::span list(output.workspaces);
+  std::vector<Workspace> regular, debug;
+  for (const auto &workspace : output.workspaces)
+    (workspace.debug ? debug : regular).push_back(workspace);
   const std::size_t limit = menu ? 1 : (width < 1000 ? 4 : 6);
-  if (list.size() <= limit) return list;
-  const auto active = std::ranges::find_if(list, [&](const Workspace &value) {
-    return output.active_workspace && value.id == output.active_workspace->id;
-  });
-  const auto index = static_cast<size_t>(active - list.begin());
-  const auto offset = index > limit / 2 ? index - limit / 2 : 0;
-  return list.subspan(std::min(offset, list.size() - limit), limit);
+  if (regular.size() > limit) {
+    const auto active = std::ranges::find_if(regular, [&](const Workspace &value) {
+      return output.active_workspace && value.same_workspace(*output.active_workspace);
+    });
+    const auto index = active == regular.end() ? 0 : static_cast<size_t>(active - regular.begin());
+    const auto offset = std::min(index > limit / 2 ? index - limit / 2 : 0, regular.size() - limit);
+    regular.erase(regular.begin(), regular.begin() + offset);
+    regular.resize(limit);
+  }
+  regular.insert(regular.end(), debug.begin(), debug.end());
+  return regular;
 }
 
 }  // namespace
 
 std::string workspace_label(const Workspace &workspace, WorkspaceDisplay display) {
+  if (workspace.debug) return workspace.name.substr(debug_workspace_prefix.size());
   if (!workspace.id_is_number || workspace.id <= 0)
     return localize_number(workspace.name);
   const auto id = std::to_string(workspace.id);
@@ -63,7 +69,7 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
   const auto visible = visible_workspaces(output, width, open != nullptr);
   if (display != display_ || !std::ranges::equal(visible, controls_,
           [open](const Workspace &workspace, const auto &control) {
-            return control->workspace == workspace && control->show_menu == open;
+            return control->workspace == workspace && control->show_menu == (workspace.debug ? nullptr : open);
           })) {
     for (const auto &control : controls_)
       plainroot_ui_widget_destroy_subtree_v1(control->widget);
@@ -75,7 +81,7 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
       control->activate = activate;
       control->user_data = user_data;
       const auto text = workspace_label(workspace, display);
-      control->show_menu = open;
+      control->show_menu = workspace.debug ? nullptr : open;
       control->widget = plainroot_ui_chip_create_v2(context,
           PLAINROOT_UI_CHIP_FILTER, text.data(), static_cast<uint32_t>(text.size()),
           0, 0, 0, [](void *data, plainroot_ui_widget *widget) {
@@ -85,11 +91,11 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
               control.show_menu(control.user_data, widget);
               return;
             }
-            if (!control.selected && control.workspace.activatable && control.activate != nullptr)
+            if ((!control.selected || control.workspace.debug) && control.workspace.activatable && control.activate != nullptr)
               control.activate(control.user_data, control.workspace);
           }, control.get());
       if (control->widget == nullptr) return false;
-      if (open != nullptr) {
+      if (control->show_menu != nullptr) {
         const std::string_view name = plainroot_i18n_gettext_v1("plainroot-panel", "Workspaces");
         plainroot_ui_widget_set_accessible_name_v1(control->widget, name.data(), name.size());
         plainroot_ui_widget_set_accessible_description_v1(control->widget, text.data(), text.size());
@@ -107,14 +113,14 @@ bool WorkspaceStrip::update(plainroot_ui_context *context,
   const bool menu_has_actions = open != nullptr &&
       std::ranges::any_of(output.workspaces, &Workspace::activatable);
   for (const auto &control : controls_) {
-    const bool enabled = open != nullptr ? menu_has_actions : control->workspace.activatable;
+    const bool enabled = control->show_menu != nullptr ? menu_has_actions : control->workspace.activatable;
     if (enabled != control->enabled) {
       if (plainroot_ui_widget_set_enabled_v1(control->widget, enabled) != PLAINROOT_UI_RESULT_OK)
         return false;
       control->enabled = enabled;
     }
     const bool selected = output.active_workspace &&
-        output.active_workspace->id == control->workspace.id;
+        control->workspace.same_workspace(*output.active_workspace);
     if (control->selected == selected) continue;
     if (plainroot_ui_chip_set_selected_v1(control->widget, selected) !=
         PLAINROOT_UI_RESULT_OK)

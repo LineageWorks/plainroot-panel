@@ -385,7 +385,7 @@ struct BarSurface {
     entries.reserve(workspaces.size());
     for (const auto &workspace : workspaces) {
       const bool active = compositor.active_workspace &&
-          workspace.id == compositor.active_workspace->id;
+          workspace.same_workspace(*compositor.active_workspace);
       entries.push_back({.label = workspace_label(workspace, session->preferences_.workspaces), .checked = active,
                          .enabled = workspace.activatable});
     }

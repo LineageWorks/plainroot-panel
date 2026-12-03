@@ -262,6 +262,20 @@ bool check_workspace_controls(const char *language) {
                "a read-only workspace cannot activate and other chips remain usable"))
     return false;
 
+  output.workspaces.push_back({0, "special:plainroot-debug-editor-42", true, false, true});
+  output.active_workspace = output.workspaces.back();
+  for (const auto width : {390U, 768U, 1366U}) {
+    interaction.opened = false;
+    interaction.requested = -1;
+    if (!layout(width) ||
+        plainroot_ui_widget_accessibility_child_count_v1(view.workspaces, &count) != PLAINROOT_UI_RESULT_OK ||
+        !require(selected(child(count - 1)) && invoke(child(count - 1)) &&
+                     interaction.requested == 0 && !interaction.opened,
+                 "debug workspace has a direct toggle at every panel width"))
+      return false;
+  }
+  output.workspaces.pop_back();
+
   for (auto &workspace : output.workspaces) workspace.activatable = false;
   output.active_workspace = output.workspaces[3];
   interaction.opened = false;
@@ -280,7 +294,8 @@ bool check_display_preferences() {
   const Workspace unnamed{8, "8"};
   const Workspace wayland{10, "Web", true, false};
   PanelPreferences clock;
-  if (!require(workspace_label(named, WorkspaceDisplay::id) == "4" &&
+  if (!require(workspace_label({0, "special:plainroot-debug-editor-42", true, false, true}) == "editor-42" &&
+               workspace_label(named, WorkspaceDisplay::id) == "4" &&
                workspace_label(named, WorkspaceDisplay::id_and_name) == "4: Work" &&
                workspace_label(named) == "Work" &&
                workspace_label(unnamed, WorkspaceDisplay::id_and_name) == "8" &&

@@ -79,6 +79,17 @@ int main() {
                "ignore workspace rules when the compositor does not provide them"))
     return 1;
 
+  const auto debug = parse_hyprland_state(
+      R"([{"name":"DP","specialWorkspace":{"address":"special:plainroot-debug-editor-2"}}])",
+      R"([{"monitor":"DP","name":"special:plainroot-debug-editor-1","id":-97},
+          {"monitor":"DP","address":"special:plainroot-debug-editor-2"},
+          {"monitor":"DP","name":"special:unrelated"}])", "{}", "{}");
+  if (!require(debug && debug->outputs.at("DP").workspaces.size() == 2 &&
+               debug->outputs.at("DP").active_workspace == debug->outputs.at("DP").workspaces.back() &&
+               !debug->outputs.at("DP").workspaces.front().same_workspace(*debug->outputs.at("DP").active_workspace),
+               "identify simultaneous debug sessions by address across Hyprland versions"))
+    return 1;
+
   const auto editing = parse_hyprland_state(
       R"([{"name":"eDP-1","specialWorkspace":{"name":"special:plainroot-widget-edit-5"}}])",
       "[]", "{}", "{}");

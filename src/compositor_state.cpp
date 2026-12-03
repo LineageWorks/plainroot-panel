@@ -32,6 +32,12 @@ std::optional<Workspace> read_workspace(json_t *value,
                                         const WorkspaceNames &default_names) {
   const auto id = json_integer_value(json_object_get(value, "id"));
   auto name = text_field(value, "name", 256);
+  // Current Hyprland identifies special workspaces by address. Older versions
+  // expose the same selector in name and may also assign a negative ID.
+  auto address = text_field(value, "address", 256);
+  if (address.empty()) address = name;
+  if (address.starts_with(debug_workspace_prefix) && address.size() > debug_workspace_prefix.size())
+    return Workspace{id, std::move(address), true, false, true};
   if (id == 0 || id == -1 || name.empty() || name.starts_with("special:"))
     return std::nullopt;
   if (const auto configured = default_names.find(id);
@@ -147,6 +153,9 @@ std::optional<CompositorState> parse_hyprland_state(
     auto &output = result.outputs[std::move(name)];
     output.active_workspace = read_workspace(
         json_object_get(value, "activeWorkspace"), default_names);
+    if (const auto overlay = read_workspace(json_object_get(value, "specialWorkspace"), default_names);
+        overlay && overlay->debug)
+      output.active_workspace = overlay;
     if (shows_active_window(value, active.get()))
       output.active_title = title;
   }
@@ -163,10 +172,11 @@ std::optional<CompositorState> parse_hyprland_state(
     auto &list = output.workspaces;
     if (output.active_workspace &&
         std::ranges::none_of(list, [&](const Workspace &workspace) {
-          return workspace.id == output.active_workspace->id;
+          return workspace.same_workspace(*output.active_workspace);
         }))
       list.push_back(*output.active_workspace);
     std::ranges::sort(list, [](const Workspace &left, const Workspace &right) {
+      if (left.debug != right.debug) return !left.debug;
       if ((left.id > 0) != (right.id > 0)) return left.id > 0;
       if (left.id > 0) return left.id < right.id;
       return left.name < right.name;
