@@ -493,3 +493,11 @@ msgstr "Следующий трек"
 #: src/media_card.cpp
 msgid "Could not control playback."
 msgstr "Не удалось управлять воспроизведением."
+
+#: src/media_card.cpp
+msgid "Mute media player"
+msgstr "Выключить звук проигрывателя"
+
+#: src/media_card.cpp
+msgid "Unmute media player"
+msgstr "Включить звук проигрывателя"

@@ -37,10 +37,11 @@ Below 420 logical units, the tray has a single slot to leave room for the
 graph, clock and system menu.
 
 The three-dot system menu follows the clock. It opens a row of Restart, Shut
-down, Log out, and Lock screen buttons. When a media player exposes a track,
-a card below these buttons shows the track and artist with previous, play or pause,
-and next controls. The card prefers a playing source and follows playback and track
-changes. The three-column shortcut grid follows the media card. Appearance, System Monitor, and About each have an
+down, Log out, and Lock screen buttons. The media list below these buttons shows active and paused players with their
+track information. Each row provides previous, play or pause, and next controls,
+plus volume and mute when the player exposes volume over MPRIS. The list scrolls
+when it contains more than three players. The three-column shortcut grid follows
+the media list. Appearance, System Monitor, and About each have an
 icon centered above the label. Each session action asks for confirmation and
 initially focuses Cancel. Restart and shutdown use systemd-logind, logout
 exits the current Hyprland instance or ends the compositor's logind session,

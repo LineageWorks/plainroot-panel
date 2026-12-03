@@ -522,3 +522,11 @@ msgstr ""
 #: src/media_card.cpp
 msgid "Could not control playback."
 msgstr ""
+
+#: src/media_card.cpp
+msgid "Mute media player"
+msgstr ""
+
+#: src/media_card.cpp
+msgid "Unmute media player"
+msgstr ""

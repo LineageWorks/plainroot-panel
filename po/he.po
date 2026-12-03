@@ -493,3 +493,11 @@ msgstr "הרצועה הבאה"
 #: src/media_card.cpp
 msgid "Could not control playback."
 msgstr "לא ניתן היה לשלוט בניגון."
+
+#: src/media_card.cpp
+msgid "Mute media player"
+msgstr "השתקת נגן המדיה"
+
+#: src/media_card.cpp
+msgid "Unmute media player"
+msgstr "ביטול השתקת נגן המדיה"

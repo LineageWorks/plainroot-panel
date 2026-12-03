@@ -1,5 +1,7 @@
 #include "media_provider.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -30,12 +32,14 @@ bool capability(GDBusProxy *proxy, const char *property) {
   return value && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN) && g_variant_get_boolean(value);
 }
 
-struct Playback {
-  MediaState state;
-  int priority = 0;
-};
+std::optional<double> read_volume(GDBusProxy *proxy) {
+  g_autoptr(GVariant) value = g_dbus_proxy_get_cached_property(proxy, "Volume");
+  if (!value || !g_variant_is_of_type(value, G_VARIANT_TYPE_DOUBLE)) return {};
+  const double volume = g_variant_get_double(value);
+  return std::isfinite(volume) && volume >= 0 ? std::optional(volume) : std::nullopt;
+}
 
-Playback read_player(GDBusProxy *proxy, const std::string &name) {
+MediaState read_player(GDBusProxy *proxy, const std::string &name) {
   g_autoptr(GVariant) status = g_dbus_proxy_get_cached_property(proxy, "PlaybackStatus");
   if (!status || !g_variant_is_of_type(status, G_VARIANT_TYPE_STRING)) return {};
   const std::string_view value = g_variant_get_string(status, nullptr);
@@ -70,18 +74,24 @@ Playback read_player(GDBusProxy *proxy, const std::string &name) {
     state.can_playback = playing ? capability(proxy, "CanPause") : can_play;
     state.can_previous = capability(proxy, "CanGoPrevious");
     state.can_next = capability(proxy, "CanGoNext");
+    state.volume = read_volume(proxy);
   }
-  return {std::move(state), playing ? 3 : paused ? 2 : 1};
+  return state;
 }
 }  // namespace
 
 struct MediaProvider::Pending {
   MediaProvider *provider;
   GCancellable *lifetime;
-  PlayerKey key;
+  MediaPlayerKey key;
   unsigned request;
   ~Pending() { g_object_unref(lifetime); }
   bool alive() const { return !g_cancellable_is_cancelled(lifetime); }
+};
+
+struct MediaProvider::VolumeWrite : Pending {
+  double requested;
+  std::string owner;
 };
 
 MediaProvider::~MediaProvider() {
@@ -148,12 +158,13 @@ void MediaProvider::watch_bus(size_t index, GDBusConnection *connection) {
       }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {index, {}}, 0});
 }
 
-void MediaProvider::connect(PlayerKey key) {
-  if (!key.second.starts_with(prefix) || key.second.size() == prefix.size() || players_.contains(key)) return;
+void MediaProvider::connect(MediaPlayerKey key) {
+  if (!key.second.starts_with(prefix) || key.second.size() == prefix.size()
+      || key.second == "org.mpris.MediaPlayer2.playerctld" || players_.contains(key)) return;
   const auto request = ++connection_request_;
   auto name = key.second.substr(prefix.size());
   if (const auto instance = name.find('.'); instance != std::string::npos) name.resize(instance);
-  players_.emplace(key, Player{std::move(name), nullptr, request});
+  players_.emplace(key, Player{.name = std::move(name), .request = request, .desired_volume = {}});
   constexpr auto flags = static_cast<GDBusProxyFlags>(
       G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START | G_DBUS_PROXY_FLAGS_GET_INVALIDATED_PROPERTIES);
   auto *pending = new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), std::move(key), request};
@@ -178,7 +189,7 @@ void MediaProvider::connect(PlayerKey key) {
       }, pending);
 }
 
-void MediaProvider::disconnect(const PlayerKey &key) {
+void MediaProvider::disconnect(const MediaPlayerKey &key) {
   auto entry = players_.find(key);
   if (entry == players_.end()) return;
   if (entry->second.proxy) g_signal_handlers_disconnect_by_data(entry->second.proxy, this);
@@ -189,58 +200,138 @@ void MediaProvider::disconnect(const PlayerKey &key) {
 }
 
 void MediaProvider::refresh() {
-  Playback current;
-  GDBusProxy *selected = nullptr;
-  for (const auto &[instance, player] : players_) {
+  std::vector<MediaState> states;
+  for (auto &[key, player] : players_) {
     if (!player.proxy) continue;
     g_autofree char *owner = g_dbus_proxy_get_name_owner(player.proxy);
     if (!owner) continue;
-    auto playback = read_player(player.proxy, player.name);
-    if (playback.priority > current.priority ||
-        (playback.priority && playback.priority == current.priority && player.proxy == selected_)) {
-      current = std::move(playback);
-      selected = player.proxy;
+    auto state = read_player(player.proxy, player.name);
+    if (state.player.empty()) continue;
+    if (state.volume) {
+      if (player.desired_volume) state.volume = player.desired_volume;
+      else if (*state.volume > 0) player.restore_volume = *state.volume;
     }
+    state.key = key;
+    state.failed = player.failed;
+    states.push_back(std::move(state));
   }
-  if (selected != selected_) ++playback_request_;
-  else if (current.state.playing == state_.playing && current.state.title == state_.title)
-    current.state.failed = state_.failed;
-  selected_ = selected;
-  if (current.state == state_) return;
-  state_ = std::move(current.state);
+  if (states == states_) return;
+  states_ = std::move(states);
   changed_(data_);
 }
 
-void MediaProvider::activate(MediaAction action) {
+void MediaProvider::activate(const MediaPlayerKey &key, MediaAction action) {
+  const auto entry = players_.find(key);
+  const auto state = std::ranges::find(states_, key, &MediaState::key);
+  if (entry == players_.end() || state == states_.end()) return;
+  auto &player = entry->second;
+  if (action == MediaAction::mute) {
+    if (state->volume) set_volume(key, *state->volume > 0 ? 0 : player.restore_volume);
+    return;
+  }
   const char *method = nullptr;
   switch (action) {
     case MediaAction::previous:
-      if (state_.can_previous) method = "Previous";
+      if (state->can_previous) method = "Previous";
       break;
     case MediaAction::playback:
-      if (state_.can_playback) method = state_.playing ? "Pause" : "Play";
+      if (state->can_playback) method = state->playing ? "Pause" : "Play";
       break;
     case MediaAction::next:
-      if (state_.can_next) method = "Next";
+      if (state->can_next) method = "Next";
       break;
+    case MediaAction::mute: break;
   }
-  if (!selected_ || !method) return;
-  g_autofree char *owner = g_dbus_proxy_get_name_owner(selected_);
+  if (!method) return;
+  g_autofree char *owner = g_dbus_proxy_get_name_owner(player.proxy);
   if (!owner) return;
-  if (state_.failed) {
-    state_.failed = false;
-    changed_(data_);
-  }
-  g_dbus_connection_call(g_dbus_proxy_get_connection(selected_), owner, path, interface, method, nullptr,
+  player.failed = false;
+  refresh();
+  player.playback_request = ++playback_request_;
+  g_dbus_connection_call(g_dbus_proxy_get_connection(player.proxy), owner, path, interface, method, nullptr,
       G_VARIANT_TYPE_UNIT, G_DBUS_CALL_FLAGS_NONE, 5000, lifetime_,
       [](GObject *source, GAsyncResult *result, gpointer data) {
         std::unique_ptr<Pending> pending(static_cast<Pending *>(data));
         g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, nullptr);
         if (!pending->alive() || reply) return;
         auto &self = *pending->provider;
-        if (self.playback_request_ != pending->request) return;
-        self.state_.failed = true;
-        self.changed_(self.data_);
-      }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), {}, ++playback_request_});
+        auto entry = self.players_.find(pending->key);
+        if (entry == self.players_.end() || entry->second.playback_request != pending->request) return;
+        entry->second.failed = true;
+        self.refresh();
+      }, new Pending{this, G_CANCELLABLE(g_object_ref(lifetime_)), key, player.playback_request});
+}
+
+void MediaProvider::set_volume(const MediaPlayerKey &key, double volume) {
+  const auto entry = players_.find(key);
+  const auto state = std::ranges::find(states_, key, &MediaState::key);
+  if (entry == players_.end() || state == states_.end() || !state->volume || !std::isfinite(volume)) return;
+  auto &player = entry->second;
+  volume = std::max(0.0, volume);
+  if (volume == *state->volume) return;
+  if (*state->volume > 0) player.restore_volume = *state->volume;
+  player.desired_volume = volume;
+  player.failed = false;
+  refresh();
+  if (!player.writing_volume) write_volume(key, player);
+}
+
+void MediaProvider::write_volume(const MediaPlayerKey &key, Player &player) {
+  g_autofree char *owner = g_dbus_proxy_get_name_owner(player.proxy);
+  if (!owner) {
+    player.desired_volume.reset();
+    refresh();
+    return;
+  }
+  player.writing_volume = true;
+  const double requested = *player.desired_volume;
+  g_dbus_connection_call(g_dbus_proxy_get_connection(player.proxy), owner, path,
+      "org.freedesktop.DBus.Properties", "Set",
+      g_variant_new("(ssv)", interface, "Volume", g_variant_new_double(requested)),
+      G_VARIANT_TYPE_UNIT, G_DBUS_CALL_FLAGS_NONE, 5000, lifetime_,
+      [](GObject *source, GAsyncResult *result, gpointer data) {
+        std::unique_ptr<VolumeWrite> write(static_cast<VolumeWrite *>(data));
+        g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, nullptr);
+        if (!write->alive()) return;
+        if (!reply) {
+          write->provider->finish_volume_write(*write, nullptr);
+          return;
+        }
+        // Some players apply the new volume without emitting PropertiesChanged.
+        g_dbus_connection_call(G_DBUS_CONNECTION(source), write->owner.c_str(), path,
+            "org.freedesktop.DBus.Properties", "Get", g_variant_new("(ss)", interface, "Volume"),
+            G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 5000, write->lifetime,
+            [](GObject *source, GAsyncResult *result, gpointer data) {
+              std::unique_ptr<VolumeWrite> write(static_cast<VolumeWrite *>(data));
+              g_autoptr(GVariant) reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, nullptr);
+              g_autoptr(GVariant) volume = nullptr;
+              if (reply) g_variant_get(reply, "(v)", &volume);
+              if (write->alive()) write->provider->finish_volume_write(*write, volume);
+            }, write.get());
+        write.release();
+      }, new VolumeWrite{{this, G_CANCELLABLE(g_object_ref(lifetime_)), key, player.request}, requested, owner});
+}
+
+void MediaProvider::finish_volume_write(const VolumeWrite &write, GVariant *confirmed_volume) {
+  const auto entry = players_.find(write.key);
+  if (entry == players_.end() || entry->second.request != write.request) return;
+  auto &player = entry->second;
+  player.writing_volume = false;
+  g_autofree char *owner = g_dbus_proxy_get_name_owner(player.proxy);
+  const bool same_owner = owner && write.owner == owner;
+  const bool confirmed = same_owner && confirmed_volume &&
+      g_variant_is_of_type(confirmed_volume, G_VARIANT_TYPE_DOUBLE) &&
+      std::isfinite(g_variant_get_double(confirmed_volume)) && g_variant_get_double(confirmed_volume) >= 0;
+  if (confirmed) {
+    g_dbus_proxy_set_cached_property(player.proxy, "Volume", confirmed_volume);
+    if (player.desired_volume != write.requested) {
+      write_volume(write.key, player);
+      return;
+    }
+  }
+  player.failed = same_owner && (!confirmed ||
+      std::abs(g_variant_get_double(confirmed_volume) - write.requested) > 0.01);
+  player.desired_volume.reset();
+  refresh();
 }
 }  // namespace plainroot::panel

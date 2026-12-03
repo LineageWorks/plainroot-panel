@@ -9,6 +9,9 @@ namespace plainroot::panel {
 
 class AudioVolumeProvider;
 
+int draw_volume_icon(plainroot_ui_context *context, const AudioLevel &level,
+                     const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands);
+
 class VolumeControl final {
  public:
   explicit VolumeControl(AudioVolumeProvider &provider) : provider_(provider) {}

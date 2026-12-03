@@ -493,3 +493,11 @@ msgstr "Nächster Titel"
 #: src/media_card.cpp
 msgid "Could not control playback."
 msgstr "Die Wiedergabe konnte nicht gesteuert werden."
+
+#: src/media_card.cpp
+msgid "Mute media player"
+msgstr "Medienplayer stummschalten"
+
+#: src/media_card.cpp
+msgid "Unmute media player"
+msgstr "Stummschaltung des Medienplayers aufheben"

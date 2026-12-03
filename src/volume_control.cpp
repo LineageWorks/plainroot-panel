@@ -106,6 +106,11 @@ int draw_audio_icon(plainroot_ui_context *context, AudioDevice device,
 
 } // namespace
 
+int draw_volume_icon(plainroot_ui_context *context, const AudioLevel &level,
+                     const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) {
+  return draw_audio_icon(context, output_device, level, bounds, commands);
+}
+
 bool VolumeControl::build(plainroot_ui_context *context, plainroot_ui_widget *group,
                           plainroot_ui_button_activated_fn open, void *data) {
   bar_context_ = context;
