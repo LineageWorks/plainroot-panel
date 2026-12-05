@@ -509,3 +509,6 @@ msgstr "Cover ausblenden"
 #: src/media_card.cpp
 msgid "Show artwork"
 msgstr "Cover anzeigen"
+
+msgid "Player"
+msgstr "Player"

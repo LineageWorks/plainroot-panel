@@ -55,9 +55,9 @@ class WidgetSettings final {
   plainroot_ui_widget *status_label_ = nullptr;
   plainroot_ui_widget *preview_list_ = nullptr;
   plainroot_ui_widget *empty_list_ = nullptr;
-  std::array<Preview, 3> previews_{{
+  std::array<Preview, 4> previews_{{
       {this, PLAINROOT_PLUGINS_WIDGET_CLOCK}, {this, PLAINROOT_PLUGINS_WIDGET_WEATHER},
-      {this, PLAINROOT_PLUGINS_WIDGET_VISUALIZER}}};
+      {this, PLAINROOT_PLUGINS_WIDGET_VISUALIZER}, {this, PLAINROOT_PLUGINS_WIDGET_PLAYER}}};
   std::string output_;
   EditorStarted editor_started_ = nullptr;
   void *callback_data_ = nullptr;

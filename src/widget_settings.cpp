@@ -43,6 +43,9 @@ int draw_preview(plainroot_plugins_widget_v1 type, const plainroot_ui_rect_v1 &b
       canvas.fill_rect({x + 20, y + 16, 22, 8}, ink, 4);
       canvas.fill_ellipse({x + 27, y + 12, 11, 11}, ink);
       break;
+    case PLAINROOT_PLUGINS_WIDGET_PLAYER:
+      canvas.fill_convex_polygon(std::array<Point, 3>{{{x+24, y+7}, {x+39, y+16}, {x+24, y+25}}}, ink);
+      break;
     case PLAINROOT_PLUGINS_WIDGET_VISUALIZER: {
       constexpr std::array<double, 7> heights{5, 11, 18, 13, 20, 9, 5};
       for (size_t i = 0; i < heights.size(); ++i)
@@ -119,7 +122,7 @@ bool WidgetSettings::build_previews(plainroot_ui_context *context, plainroot_ui_
       !add(preview_list_, empty_list_) || plainroot_ui_label_set_typography_v1(
           heading, PLAINROOT_UI_LABEL_TITLE_SMALL) != PLAINROOT_UI_RESULT_OK)
     return false;
-  const std::array<std::string_view, 3> names{_("Clock"), _("Weather"), _("Sound visualizer")};
+  const std::array<std::string_view, 4> names{_("Clock"), _("Weather"), _("Sound visualizer"), _("Player")};
   for (size_t i = 0; i < previews_.size(); ++i) {
     auto &item = previews_[i];
     item.row = plainroot_ui_overlay_create_v1(context, 0);

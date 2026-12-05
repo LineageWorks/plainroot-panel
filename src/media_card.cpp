@@ -1,5 +1,5 @@
 #include "media_card.hpp"
-#include "media_artwork.hpp"
+#include <plainroot/plugins/detail/media_artwork.hpp>
 #include "volume_control.hpp"
 
 #include <plainroot/i18n/i18n.h>
@@ -322,7 +322,7 @@ void MediaCard::sync_artwork() {
   if (uri.empty()) return;
   artwork_uri_ = uri;
   artwork_cancel_ = g_cancellable_new();
-  load_media_artwork(artwork_uri_.c_str(), artwork_cancel_, [](GObject *, GAsyncResult *result, void *data) {
+  media::load_media_artwork(artwork_uri_.c_str(), artwork_cancel_, [](GObject *, GAsyncResult *result, void *data) {
     auto *task = G_TASK(result);
     if (g_cancellable_is_cancelled(g_task_get_cancellable(task))) return;
     auto &card = *static_cast<MediaCard *>(data);

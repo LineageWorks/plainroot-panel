@@ -509,3 +509,6 @@ msgstr "إخفاء صورة الغلاف"
 #: src/media_card.cpp
 msgid "Show artwork"
 msgstr "إظهار صورة الغلاف"
+
+msgid "Player"
+msgstr "المشغّل"

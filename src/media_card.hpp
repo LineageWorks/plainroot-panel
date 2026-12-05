@@ -1,11 +1,15 @@
 #pragma once
 
-#include "media_provider.hpp"
+#include <plainroot/plugins/detail/media_provider.hpp>
 #include <plainroot/toolkit/toolkit.h>
 
 #include <array>
 
 namespace plainroot::panel {
+
+using media::MediaAction;
+using media::MediaPlayerKey;
+using media::MediaProvider;
 
 class MediaCard final {
  public:

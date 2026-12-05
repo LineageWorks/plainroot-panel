@@ -2,7 +2,7 @@
 #define PLAINROOT_PANEL_SESSION_HPP
 
 #include "audio_volume_provider.hpp"
-#include "media_provider.hpp"
+#include <plainroot/plugins/detail/media_provider.hpp>
 #include "network_provider.hpp"
 #include "network_traffic.hpp"
 #include "panel_config.hpp"
@@ -78,7 +78,7 @@ class PanelSession final {
   AudioVolumeProvider audio_;
   NetworkProvider network_;
   PowerProfiles profiles_;
-  MediaProvider media_;
+  media::MediaProvider media_;
   NetworkTraffic traffic_;
   guint traffic_source_ = 0;
   StatusNotifierWatcher tray_watcher_;

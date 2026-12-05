@@ -509,3 +509,6 @@ msgstr "הסתרת תמונת העטיפה"
 #: src/media_card.cpp
 msgid "Show artwork"
 msgstr "הצגת תמונת העטיפה"
+
+msgid "Player"
+msgstr "נגן"

@@ -87,7 +87,7 @@ def main():
                           env=env) as panel:
         try:
             hypr("dismissnotify")
-            wait_for(lambda: call("GetWidgetTypes", check=False) == "(uint32 7,)",
+            wait_for(lambda: call("GetWidgetTypes", check=False) == "(uint32 15,)",
                      "widget catalog did not become available")
             wait_for(lambda: any(item["namespace"] == "org.plainroot.Panel" for item in
                                  json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
@@ -160,7 +160,7 @@ def main():
             assert daemon.wait(timeout=8) == 0
             with subprocess.Popen([*run_daemon, configuration], env=env) as restarted:
                 try:
-                    wait_for(lambda: call("GetWidgetTypes", check=False) == "(uint32 7,)",
+                    wait_for(lambda: call("GetWidgetTypes", check=False) == "(uint32 15,)",
                              "the empty layout did not load after restart")
                     assert clock not in widget_layers()
                     call("AddWidget", "1", output)
