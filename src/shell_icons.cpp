@@ -14,13 +14,17 @@ void ShellIcons::load(plainroot_toolkit_window *window, bool rtl, bool bar) {
   constexpr std::array names{
       "menu", "notifications", "notifications-unread", "restart", "shutdown", "logout",
       "lock", "appearance", "monitor", "about", "widgets", "settings", "volume-high",
-      "network-wired", "power-balanced", "clock"};
+      "network-wired", "power-balanced", "clock", "network-disconnected",
+      "network-wireless-0", "network-wireless-1", "network-wireless-2",
+      "network-wireless-3", "network-wireless-4"};
   static_assert(names.size() == static_cast<size_t>(ShellIcon::count));
   images_.fill(0);
   for (size_t i = 0; i < names.size(); ++i) {
     const auto icon = static_cast<ShellIcon>(i);
-    if (bar && icon > ShellIcon::unread) continue;
-    if (!bar && (icon == ShellIcon::menu || icon == ShellIcon::unread)) continue;
+    if (bar && icon > ShellIcon::unread && icon != ShellIcon::network &&
+        icon < ShellIcon::network_disconnected) continue;
+    if (!bar && (icon == ShellIcon::menu || icon == ShellIcon::unread ||
+                 icon >= ShellIcon::network_disconnected)) continue;
     const auto path = std::string("/org/plainroot/Panel/icons/") + names[i] + ".svg";
     const std::unique_ptr<GBytes, decltype(&g_bytes_unref)> bytes(
         g_resources_lookup_data(path.c_str(), G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr), g_bytes_unref);

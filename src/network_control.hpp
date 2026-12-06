@@ -1,7 +1,7 @@
 #pragma once
 
 #include "network_provider.hpp"
-#include "network_traffic.hpp"
+#include "shell_icons.hpp"
 #include <plainroot/render/canvas.hpp>
 #include <plainroot/toolkit/toolkit.h>
 
@@ -9,15 +9,14 @@ namespace plainroot::panel {
 
 class NetworkControl final {
  public:
-  NetworkControl(plainroot_toolkit_application *app, NetworkProvider &provider, const NetworkTraffic &traffic)
-      : app_(app), provider_(provider), traffic_(traffic) {}
+  NetworkControl(plainroot_toolkit_application *app, NetworkProvider &provider)
+      : app_(app), provider_(provider) {}
   bool build(plainroot_ui_context *context, plainroot_ui_widget *group,
-             plainroot_ui_button_activated_fn open, void *data);
+             plainroot_ui_button_activated_fn open, void *data, const ShellIcons *icons = nullptr);
   plainroot_ui_widget *build_page(plainroot_ui_context *context);
   void sync_bar();
-  void set_compact(bool compact);
+  void set_target_size(uint32_t panel_height);
   void sync_page();
-  void sync_traffic();
   void refresh_links() { provider_.refresh_links(); }
   plainroot_ui_widget *button() const { return button_; }
   plainroot_ui_widget *first_control() const;
@@ -25,13 +24,10 @@ class NetworkControl final {
 
  private:
   void copy_addresses();
-  int draw_traffic(const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) const;
+  int draw_indicator(const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) const;
   plainroot_toolkit_application *app_;
   NetworkProvider &provider_;
-  const NetworkTraffic &traffic_;
-  plainroot_ui_widget *traffic_plot_ = nullptr;
-  plainroot_ui_widget *rate_label_ = nullptr;
-  std::string rate_text_;
+  const ShellIcons *icons_ = nullptr;
   plainroot_ui_context *bar_context_ = nullptr;
   plainroot_ui_widget *button_ = nullptr;
   plainroot_ui_button_activated_fn open_ = nullptr;
@@ -44,7 +40,6 @@ class NetworkControl final {
   plainroot_ui_widget *copy_ = nullptr;
   plainroot_ui_widget *error_ = nullptr;
   std::vector<plainroot_ui_widget *> address_rows_;
-  bool compact_ = false;
   bool syncing_ = false;
 };
 

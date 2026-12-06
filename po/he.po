@@ -432,16 +432,6 @@ msgstr "העתקת כתובות IP נכשלה."
 msgid "Copied"
 msgstr "הועתק"
 
-#: src/network_control.cpp
-#, c-format
-msgid "%s/%s MB/s"
-msgstr "%s/%s MB/s"
-
-#: src/network_control.cpp
-#, c-format
-msgid "Download %s MB/s, upload %s MB/s"
-msgstr "הורדה %s מ״ב/שנ׳, העלאה %s מ״ב/שנ׳"
-
 #: src/power_profile_control.cpp src/session_menu.cpp
 msgid "Power profile"
 msgstr "פרופיל צריכת חשמל"
@@ -553,3 +543,12 @@ msgstr "ניקוי התראות שאינן קריטיות"
 #: src/notification_list.cpp
 msgid "Mark all read"
 msgstr "סימון הכול כנקרא"
+
+#: src/network_control.cpp
+msgid "Ethernet connected"
+msgstr "אתרנט מחובר"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Wi-Fi signal strength: %s%%"
+msgstr "עוצמת אות ה־Wi-Fi: %s%%"

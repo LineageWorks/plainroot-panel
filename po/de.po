@@ -432,16 +432,6 @@ msgstr "Die IP-Adressen konnten nicht kopiert werden."
 msgid "Copied"
 msgstr "Kopiert"
 
-#: src/network_control.cpp
-#, c-format
-msgid "%s/%s MB/s"
-msgstr "%s/%s MB/s"
-
-#: src/network_control.cpp
-#, c-format
-msgid "Download %s MB/s, upload %s MB/s"
-msgstr "Download %s MB/s, Upload %s MB/s"
-
 #: src/power_profile_control.cpp src/session_menu.cpp
 msgid "Power profile"
 msgstr "Energieprofil"
@@ -553,3 +543,12 @@ msgstr "Unkritische Benachrichtigungen löschen"
 #: src/notification_list.cpp
 msgid "Mark all read"
 msgstr "Alle als gelesen markieren"
+
+#: src/network_control.cpp
+msgid "Ethernet connected"
+msgstr "Ethernet verbunden"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Wi-Fi signal strength: %s%%"
+msgstr "WLAN-Signalstärke: %s %%"

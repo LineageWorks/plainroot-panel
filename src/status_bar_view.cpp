@@ -132,8 +132,6 @@ bool StatusBarView::build(plainroot_ui_context *context,
 
   const std::string_view time_name = _("Local time");
   constexpr std::string_view stylesheet = R"(
-    label.panel-network-rate { font-role: var(--plainroot-type-label-large); }
-    .panel-network-graph { padding: 0px; border-radius: 0px; }
     .panel-volume { padding: 0px; border-radius: 18px; }
     .panel-action-icon { padding: 0px; border-radius: 18px; }
     .panel-status { padding: 0px 4px; border-radius: 16px; }
@@ -143,7 +141,6 @@ bool StatusBarView::build(plainroot_ui_context *context,
       .panel-indicators { gap: var(--plainroot-space-1); }
     }
     @media (max-width: 419px) {
-      label.panel-network-rate { font-role: var(--plainroot-type-label-small); }
       .panel-edge { padding: 0px 2px; }
       .panel-exit-edit { padding: 0px 3px; }
       .panel-bar { gap: 1px; }
@@ -156,7 +153,6 @@ bool StatusBarView::build(plainroot_ui_context *context,
          style_class(end_indicators, "panel-indicators") &&
          plainroot_ui_widget_set_flex_v1(workspaces, 1) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_flex_v1(edit_actions, 1) == PLAINROOT_UI_RESULT_OK &&
-         plainroot_ui_widget_set_flex_v1(network, 1) == PLAINROOT_UI_RESULT_OK &&
          style_class(tray, "panel-indicators") &&
          style_class(exit_button_, "panel-exit-edit") &&
          plainroot_ui_button_set_style_v1(exit_button_, PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL) ==

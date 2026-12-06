@@ -461,16 +461,6 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
-#: src/network_control.cpp
-#, c-format
-msgid "%s/%s MB/s"
-msgstr ""
-
-#: src/network_control.cpp
-#, c-format
-msgid "Download %s MB/s, upload %s MB/s"
-msgstr ""
-
 #: src/power_profile_control.cpp src/session_menu.cpp
 msgid "Power profile"
 msgstr ""
@@ -578,4 +568,13 @@ msgstr ""
 
 #: src/notification_list.cpp
 msgid "Mark all read"
+msgstr ""
+
+#: src/network_control.cpp
+msgid "Ethernet connected"
+msgstr ""
+
+#: src/network_control.cpp
+#, c-format
+msgid "Wi-Fi signal strength: %s%%"
 msgstr ""

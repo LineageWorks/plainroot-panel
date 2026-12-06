@@ -10,7 +10,8 @@ namespace plainroot::panel {
 
 enum class ShellIcon : uint8_t {
   menu, notifications, unread, restart, shutdown, logout, lock, appearance,
-  monitor, about, widgets, settings, audio, network, power, clock, count
+  monitor, about, widgets, settings, audio, network, power, clock,
+  network_disconnected, wifi_0, wifi_1, wifi_2, wifi_3, wifi_4, count
 };
 
 class ShellIcons {

@@ -1,6 +1,5 @@
 """Exercise workspace and status updates in a private Plainroot Hyprland session."""
 
-from itertools import groupby
 import io
 import json
 import os
@@ -47,17 +46,32 @@ def screenshot(output):
         return image.convert("RGB")
 
 
-def graph_span(image, rtl=False):
-    """Locate the graph baseline so indicator checks can exclude live traffic."""
-    y = 33
-    background = image.getpixel((0, y))
-    pixels = range(image.width // 2) if rtl else range(image.width // 2, image.width)
-    runs = (list(xs) for painted, xs in groupby(pixels, lambda x: image.getpixel((x, y)) != background)
-            if painted)
-    span = max(runs, key=len)
-    assert len(span) > 45, "network graph baseline missing"
-    return span[0], span[-1] + 1
+def network_span(image, rtl=False):
+    """Locate the network indicator before the trailing clock and menu."""
+    width, height = image.size
+    bar_height = 48 if width < 1000 or height < 540 or width >= 1800 else 32
+    middle = bar_height // 2
+    bg = image.getpixel((0, 0))
+    search = range(62, min(320, width // 2)) if rtl else range(width - 63, max(width // 2, width - 320), -1)
 
+    def matches(x, required, clear):
+        def ink(dx, dy):
+            return max(abs(a - b) for a, b in zip(image.getpixel((x + dx, middle + dy)), bg)) >= 70
+        return all(ink(*point) for point in required) and not any(ink(*point) for point in clear)
+
+    # The wired glyph has a single port above two ports. Wi-Fi has a dot
+    # and a separate arc, while the disconnected glyph ends in an X.
+    shapes = (
+        (((0, -9), (-8, 5), (8, 5)), ((0, 5), (-8, -9), (8, -9))),
+        (((0, 7), (0, 6), (0, 2)), ((0, 4), (-4, 7), (4, 7))),
+        (((0, 6), (-3, 9), (3, 9)), ((0, -1), (-5, 9), (5, 9))),
+    )
+    for required, clear in shapes:
+        for x in search:
+            if matches(x, required, clear):
+                half = 24 if bar_height == 48 else 18
+                return x - half, x + half
+    raise AssertionError("network indicator missing")
 
 def region(image, left, right):
     return image.crop((int(image.width * left), 5, int(image.width * right), 31))

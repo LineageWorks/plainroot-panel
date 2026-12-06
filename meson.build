@@ -22,7 +22,6 @@ plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
 notifications_dep = dependency('plainroot-notifications', version: '>= 0.9.0')
 notifications_ui_dep = dependency('plainroot-notifications-ui', version: '>= 0.6.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
-system_info_dep = dependency('plainroot-system-info', version: '>= 0.1.0')
 gio_dep = dependency('gio-2.0', version: '>= 2.66')
 media_dep = dependency('plainroot-plugins-media')
 pulse_dep = dependency('libpulse-mainloop-glib')
@@ -78,7 +77,6 @@ executable(
     'src/media_card.cpp',
     'src/network_control.cpp',
     'src/network_provider.cpp',
-    'src/network_traffic.cpp',
     'src/power_profiles.cpp',
     'src/power_profile_control.cpp',
     'src/compositor_state.cpp',
@@ -107,7 +105,7 @@ executable(
     'src/widget_settings.cpp',
     'src/workspace_strip.cpp',
   ],
-  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep, system_info_dep,
+  dependencies: [toolkit_dep, ui_dep, config_dep, i18n_dep, core_dep, image_dep, glib_dep, gio_dep,
                  jansson_dep, threads_dep, systemd_dep, wayland_dep, pulse_dep, plugins_client_dep,
                  notifications_dep, notifications_ui_dep, media_dep],
   install: true,
@@ -151,9 +149,9 @@ status_bar_test = executable(
   'plainroot-panel-status-bar-test',
   ['tests/status_bar_view_test.cpp', 'src/status_bar_view.cpp',
    'src/workspace_strip.cpp', 'src/power_indicator.cpp', 'src/panel_preferences.cpp',
-   'src/network_control.cpp', 'src/network_provider.cpp', 'src/network_traffic.cpp',
+   'src/network_control.cpp', 'src/network_provider.cpp', 'src/shell_icons.cpp',
    'src/power_profile_control.cpp', 'src/power_profiles.cpp'],
-  dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep, gio_dep, system_info_dep],
+  dependencies: [toolkit_dep, ui_dep, i18n_dep, glib_dep, gio_dep, core_dep, image_dep],
   include_directories: include_directories('src'),
   build_by_default: get_option('build_tests'),
 )

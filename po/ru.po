@@ -432,16 +432,6 @@ msgstr "Не удалось скопировать IP-адреса."
 msgid "Copied"
 msgstr "Скопировано"
 
-#: src/network_control.cpp
-#, c-format
-msgid "%s/%s MB/s"
-msgstr "%s/%s МБ/с"
-
-#: src/network_control.cpp
-#, c-format
-msgid "Download %s MB/s, upload %s MB/s"
-msgstr "Загрузка %s МБ/с, отдача %s МБ/с"
-
 #: src/power_profile_control.cpp src/session_menu.cpp
 msgid "Power profile"
 msgstr "Профиль питания"
@@ -553,3 +543,12 @@ msgstr "Удалить некритические уведомления"
 #: src/notification_list.cpp
 msgid "Mark all read"
 msgstr "Отметить все как прочитанные"
+
+#: src/network_control.cpp
+msgid "Ethernet connected"
+msgstr "Ethernet подключён"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Wi-Fi signal strength: %s%%"
+msgstr "Уровень сигнала Wi-Fi: %s%%"

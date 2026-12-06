@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import hypr, wait_for
+from hyprland_live_test import hypr, network_span, screenshot, wait_for
 
 
 def main():
@@ -33,6 +33,9 @@ def main():
                    (monitor["width"], monitor["height"]) for item in json.loads(hypr("-j", "monitors")))
 
     wait_for(configured, "headless output missing")
+    for other in json.loads(hypr("-j", "monitors")):
+        if other["name"] != output:
+            hypr("eval", f'hl.monitor({{output="{other["name"]}", disabled=true}})')
     hypr("dispatch", f'hl.dsp.focus({{monitor="{output}"}})')
     run = [source.parent / "scripts/run-localized.sh", locale, build / "po", build / "plainroot-panel"]
     env = {**os.environ, "PULSE_SERVER": "unix:/nonexistent/panel-test",
@@ -57,35 +60,50 @@ def main():
         wait_for(lambda: any(layer["pid"] == panel.pid for layer in
                              json.loads(hypr("-j", "layers"))[output]["levels"]["2"]),
                  "panel did not map")
-        # On this isolated bar the graph is the only changing control between
-        # the workspace and the keyboard layout. Wait for a throughput sample.
-        def graph_pixels():
-            row = content(3, 32)
-            width = monitor["width"]
-            left, right = (99, 173) if locale in ("ar", "he") else (width - 173, width - 99)
-            return b"".join(row[(y * width + left) * 3:(y * width + right) * 3] for y in range(29))
-
-        initial = graph_pixels()
-        wait_for(lambda: graph_pixels() != initial, "network graph did not update")
+        rtl = locale in ("ar", "he")
+        image = screenshot(output)
+        left, right = network_span(image, rtl)
+        bar_height = 48 if image.width < 1000 or image.height < 540 or image.width >= 1800 else 32
         closed = content()
-        focus()
-        key("shift-tab", "shift-tab", "enter")
-        wait_for(lambda: content() != closed, "network graph did not open its tab")
-        direct = content(357)
+
+        def activate_indicator(left, right):
+            def indicator_pixels():
+                return screenshot(output).crop((left + 8, 0, right - 8, bar_height)).tobytes()
+
+            initial = indicator_pixels()
+            focus()
+            for _ in range(12):
+                key("shift-tab")
+                if indicator_pixels() != initial:
+                    key("enter")
+                    return
+            raise AssertionError("the panel indicator did not receive keyboard focus")
+
+        activate_indicator(left, right)
+        wait_for(lambda: content() != closed, "network indicator did not open its tab")
+        direct = content(125)
         subprocess.run(["grim", "-o", output, Path(os.environ["XDG_STATE_HOME"]) / "panel-network.png"], check=True, timeout=5)
         if check_clipboard:
             key("enter")
         key("escape")
         wait_for(lambda: content() == closed, "network popup did not close")
         key("escape")
-        focus()
-        key("shift-tab", "enter")
+
+        menu_target = 48 if bar_height == 48 else 36
+        margin = 2 if image.width < 420 else 8
+        menu_left = margin if rtl else image.width - margin - menu_target
+        pointer = (Path(os.environ["PLAINROOT_CONSUMERS_BUILD_ROOT"]) /
+                   "plainroot-editor/plainroot-editor-virtual-pointer")
+        subprocess.run([pointer, str(menu_left + menu_target // 2), str(bar_height // 2),
+                        str(image.width), str(image.height)], check=True)
         wait_for(lambda: content() != closed, "system menu did not open")
-        history = content()
-        assert content(357) != direct, "network graph opened Notifications"
-        key(*(["tab"] * 7), *(["left" if locale in ("ar", "he") else "right"] * 4))
-        wait_for(lambda: content() != history and content() != closed, "network tab did not open")
-        wait_for(lambda: content(357) == direct, "the two entry points showed different content")
+        history = content(125)
+        assert history != direct, "network indicator opened Notifications"
+        multi_pane = image.width >= 600 and not (
+            image.height - bar_height >= 540 and 1000 <= image.width < 1800
+        )
+        key(*(["tab"] * (7 if multi_pane else 5)), *(["left" if rtl else "right"] * 4))
+        wait_for(lambda: content() != closed and content(125) != history, "network tab did not open")
         if check_clipboard:
             key("escape")
             wait_for(lambda: content() == closed, "network tab did not close")
@@ -105,7 +123,7 @@ def main():
                 finally:
                     if receiver.poll() is None:
                         receiver.terminate()
-        print(f"{locale}: Network graph, tab navigation and dismissal passed.")
+        print(f"{locale}: Network indicator, tab navigation and dismissal passed.")
     except Exception:
         subprocess.run(["grim", "-o", output, Path(os.environ["XDG_STATE_HOME"]) / "panel-network-failure.png"], timeout=5)
         raise

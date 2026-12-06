@@ -16,14 +16,13 @@ volume. With the icon focused, press `+` or `-` for five percentage points and
 device disables its slider until unmuted. The panel follows
 default-device changes on PulseAudio-compatible servers, including PipeWire
 with `pipewire-pulse`. Volume adjustments range from 0 to 100 percent.
-The network graph immediately after volume shows the latest 30 samples as two
-overlapping filled areas on a shared scale. The default palette uses blue for
-download and amber for upload. The centered readout above the plot
-shows download/upload in decimal MB/s, sampled once per second across non-loopback
-interfaces. Click the graph to open the Network tab. The tab shows connection status
-and local IP addresses, with a button to copy them. NetworkManager sessions also
-provide a networking switch and a Wi-Fi switch when a wireless radio is available.
-The panel follows route changes through GIO, including on systemd-networkd systems.
+The network indicator after volume shows Ethernet for a wired connection
+and Wi-Fi for a wireless connection. With NetworkManager, the Wi-Fi icon
+updates with the active access point's signal strength. Its tooltip and the
+Network tab show the percentage when available. The indicator follows local
+route changes on systems that use systemd-networkd. Click it to open the
+Network tab, which shows local IP addresses and a copy button. NetworkManager
+also supplies networking and Wi-Fi switches when supported.
 When UPower reports a battery, the end region shows its charge and a gauge for
 the active power profile. Click the gauge to open the Power profile tab. The
 tab is also accessible from the system menu and offers Power saver, Balanced,
@@ -33,7 +32,7 @@ or performance is limited. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
-On narrow outputs the tray has one slot, and Network uses a compact icon.
+On narrow outputs the tray has one slot.
 The workspace selector, notification indicator, clock and system menu stay
 reachable. Keyboard layout and power profile remain available in Control Center.
 

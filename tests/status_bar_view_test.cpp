@@ -44,34 +44,6 @@ bool add_sample(plainroot_ui_context *context, plainroot_ui_widget *group,
       PLAINROOT_UI_RESULT_OK;
 }
 
-bool check_traffic_readout(plainroot_ui_context *context, plainroot_ui_rect_v1 graph) {
-  plainroot::render::CommandListV2 commands;
-  if (plainroot_ui_context_emit_v1(context, commands.native_handle()) != PLAINROOT_UI_RESULT_OK)
-    return false;
-  float label_bottom = -1;
-  float plot_top = graph.y + graph.height;
-  unsigned fills = 0;
-  for (size_t i = 0; i < commands.size(); ++i) {
-    plainroot::render::CommandV2 command{};
-    if (!commands.get(i, &command)) return false;
-    const auto &draw = command.base;
-    if (draw.x < graph.x || draw.x >= graph.x + graph.width) continue;
-    if (draw.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT && draw.has_clip)
-      label_bottom = label_bottom < 0 ? draw.clip_y + draw.clip_height
-          : std::min(label_bottom, draw.clip_y + draw.clip_height);
-    if (draw.type == PLAINROOT_RENDER_COMMAND_PATH_FILL) {
-      plot_top = std::min(plot_top, draw.y);
-      ++fills;
-    }
-  }
-  if (fills != 2 || label_bottom <= graph.y || label_bottom > plot_top) {
-    std::fprintf(stderr, "Traffic plot has %u fills, label bottom %.1f, plot top %.1f, graph %.1f×%.1f\n",
-                 fills, label_bottom, plot_top, graph.width, graph.height);
-    return false;
-  }
-  return true;
-}
-
 bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   using plainroot::panel::PowerActivity;
   using plainroot::panel::StatusBarView;
@@ -90,12 +62,8 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
     if (plainroot_ui_context_set_theme_v3(context.get(), &theme) != PLAINROOT_UI_RESULT_OK)
       return false;
   }
-  plainroot::panel::NetworkTraffic traffic;
   plainroot::panel::NetworkProvider provider([](void *) {}, nullptr);
-  plainroot::panel::NetworkControl network(nullptr, provider, traffic);
-  traffic.update(plainroot::system_info::NetworkSnapshot{1, {{2, "eth0", 0, 0}}});
-  traffic.update(plainroot::system_info::NetworkSnapshot{1'000'000'001, {{2, "eth0", 2'500'000, 250'000}}});
-  traffic.update(plainroot::system_info::NetworkSnapshot{2'000'000'001, {{2, "eth0", 2'600'000, 1'850'000}}});
+  plainroot::panel::NetworkControl network(nullptr, provider);
   if (!require(context && view.build(context.get(), "17:04"),
                "status bar builds using system fonts") ||
       !require(set_text(view.title, "Notes · ملاحظات") &&
@@ -106,7 +74,6 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
                    add_sample(context.get(), view.volume, "Vol"),
                "status bar sample content builds"))
     return false;
-  network.sync_traffic();
   auto *second_tray_item = plainroot_ui_label_create_v1(
       context.get(), "Sync", 4, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
   if (plainroot_ui_widget_add_child_v1(view.tray, second_tray_item) != PLAINROOT_UI_RESULT_OK)
@@ -140,7 +107,12 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
   if (!layout(1366)) return false;
   const float natural_title_width = bounds(view.title).width;
   for (float width : std::array{390.0F, 768.0F, 844.0F, 1024.0F, 1366.0F}) {
-    if (!layout(width) || !check_traffic_readout(context.get(), bounds(network.button()))) return false;
+    const uint32_t target = width < 1000 ? 48 : 32;
+    network.set_target_size(target);
+    if (!layout(width) ||
+        !require(bounds(network.button()).width >= (target == 48 ? 48 : 36) &&
+                 bounds(network.button()).width < 64, "the network indicator keeps a compact hit target"))
+      return false;
     const auto title = bounds(view.title);
     const auto workspaces = bounds(view.workspaces);
     const auto tray = bounds(view.tray);
@@ -392,22 +364,6 @@ bool check_preferences_storage() {
   return passed && !error;
 }
 
-bool check_network_rates() {
-  using plainroot::system_info::NetworkSnapshot;
-  plainroot::panel::NetworkTraffic traffic;
-  traffic.update(NetworkSnapshot{0, {{1, "lo", 0, 0}, {2, "eth0", 50, 0}, {3, "wifi", 0, 0}}});
-  if (!require(!traffic.history().back(), "first counters establish a baseline")) return false;
-  traffic.update(NetworkSnapshot{2'000'000'000, {
-      {1, "lo", 1'000'000, 4'000'000}, {2, "eth0", 3'000'050, 0}, {3, "wifi", 1'000'000, 500'000}}});
-  if (!require(traffic.history().back() == plainroot::panel::TransferRates{2, .25},
-               "rates sum matching external interfaces using elapsed time and decimal MB")) return false;
-  traffic.update(NetworkSnapshot{3'000'000'000, {{2, "eth0", 3, 5}, {4, "wifi", 99'000'000, 900'000}}});
-  if (!require(!traffic.history().back(), "replaced and reset counters require a new baseline")) return false;
-  traffic.update(std::nullopt);
-  traffic.update(NetworkSnapshot{5'000'000'000, {{2, "eth0", 99'000, 800}}});
-  return require(!traffic.history().back(), "missing samples break the trace and reset its baseline");
-}
-
 bool check_power_emission() {
   using namespace plainroot::panel;
   const auto context = std::unique_ptr<plainroot_ui_context,
@@ -451,7 +407,7 @@ bool check_power_emission() {
 }  // namespace
 
 int main() {
-  return check_profile_entry() && check_network_rates() && check_display_preferences() && check_preferences_storage() &&
+  return check_profile_entry() && check_display_preferences() && check_preferences_storage() &&
       check_layout("en", false) && check_layout("ar", true) &&
       check_layout("he", true) && check_layout("en", false, true) &&
       check_layout("ar", true, true) && check_workspace_controls("en") &&

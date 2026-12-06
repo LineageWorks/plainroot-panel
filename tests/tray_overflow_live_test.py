@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import graph_span, hypr, screenshot, wait_for
+from hyprland_live_test import network_span, hypr, screenshot, wait_for
 from status_notifier_host_test import next_line
 from status_notifier_watcher_test import KDE, property_value
 
@@ -80,7 +80,7 @@ def main():
         else:
             def overflow_position():
                 image = screenshot(output)
-                start, end = graph_span(image, rtl)
+                start, end = network_span(image, rtl)
                 x_range = range(end + 3, end + 51) if rtl else range(start - 51, start - 3)
                 matching = [x for x in x_range if image.getpixel((x, 18)) != image.getpixel((0, 0))]
                 if matching and not rendered_icon_centers():

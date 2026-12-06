@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hyprland_live_test import graph_span, hypr, screenshot, wait_for
+from hyprland_live_test import network_span, hypr, screenshot, wait_for
 from status_notifier_host_test import next_line
 
 
@@ -66,9 +66,9 @@ set-default-source panel_input_a
 
             def volume_region():
                 image = screenshot(output)
-                # Volume occupies the slot immediately before the graph.
+                # Volume occupies the slot immediately before the network indicator.
                 rtl = locale in ("ar", "he")
-                start, end = graph_span(image, rtl)
+                start, end = network_span(image, rtl)
                 left, right = (end + 3, end + 43) if rtl else (start - 43, start - 3)
                 return image.crop((left, 0, right, 36)).tobytes()
 

@@ -432,16 +432,6 @@ msgstr "تعذّر نسخ عناوين IP."
 msgid "Copied"
 msgstr "تم النسخ"
 
-#: src/network_control.cpp
-#, c-format
-msgid "%s/%s MB/s"
-msgstr "%s/%s MB/s"
-
-#: src/network_control.cpp
-#, c-format
-msgid "Download %s MB/s, upload %s MB/s"
-msgstr "التنزيل %s م.ب/ث، الرفع %s م.ب/ث"
-
 #: src/power_profile_control.cpp src/session_menu.cpp
 msgid "Power profile"
 msgstr "ملف تعريف الطاقة"
@@ -553,3 +543,12 @@ msgstr "مسح الإشعارات غير الحرجة"
 #: src/notification_list.cpp
 msgid "Mark all read"
 msgstr "وضع علامة مقروء على الكل"
+
+#: src/network_control.cpp
+msgid "Ethernet connected"
+msgstr "الإيثرنت متصل"
+
+#: src/network_control.cpp
+#, c-format
+msgid "Wi-Fi signal strength: %s%%"
+msgstr "قوة إشارة الواي فاي: %s%%"

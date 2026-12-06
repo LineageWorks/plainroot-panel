@@ -47,6 +47,7 @@ class SessionMenu final {
   void media_changed();
   void network_changed();
   void power_profile_changed();
+  const ShellIcons &bar_icons() const { return bar_icons_; }
   void bar_ready(plainroot_toolkit_window *bar);
   bool prepare(const plainroot_toolkit_font_set *fonts = nullptr);
   void close();

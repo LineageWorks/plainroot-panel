@@ -37,7 +37,7 @@ struct BarSurface {
   BarSurface(plainroot_toolkit_application *app, PanelSession *session,
              StatusNotifierHost *host)
       : application(app), session(session), tray_host(host), popup(app),
-        title_tooltip(app), volume(session->audio_), network(app, session->network_, session->traffic_),
+        title_tooltip(app), volume(session->audio_), network(app, session->network_),
         profile(session->profiles_), session_menu(app, session->notifications_, session->notification_watch_,
                      session->preferences_, volume, network, profile, session->media_) {}
 
@@ -84,7 +84,7 @@ struct BarSurface {
           try {
             surface.open_panel(button, SessionMenu::Page::network);
           } catch (...) {}
-        }, this) ||
+        }, this, &session_menu.bar_icons()) ||
         !profile.build(context, view.profile, [](void *data, plainroot_ui_widget *button) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
@@ -233,7 +233,7 @@ struct BarSurface {
   void update_compact() {
     const bool compact = width < 440;
     view.set_compact(compact);
-    network.set_compact(compact);
+    network.set_target_size(height);
     for (auto *button : {session_menu.button(), session_menu.notification_button(), volume.button()})
       (void)plainroot_ui_widget_set_minimum_size_v1(button, height == 48 ? 48 : 36, height);
   }
@@ -544,7 +544,6 @@ PanelSession::PanelSession(plainroot_toolkit_application *application,
       }, this) {}
 
 PanelSession::~PanelSession() {
-  if (traffic_source_) g_source_remove(traffic_source_);
   surfaces_.clear();
   plainroot_notification_history_watch_destroy_v1(notification_watch_);
   plainroot_toolkit_application_set_outputs_changed_callback_v1(
@@ -819,7 +818,6 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
             surface->set_power(power_);
             surface->set_audio(audio_levels_);
             surface->network.sync_bar();
-            surface->network.sync_traffic();
             surface->set_tray(tray_items_);
             return surface;
           },
@@ -830,23 +828,8 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
           }))
     return false;
   if (surfaces_.empty()) {
-    if (traffic_source_) g_source_remove(std::exchange(traffic_source_, 0));
-    traffic_ = {};
     tray_host_.stop();
   } else {
-    if (!traffic_source_) {
-      traffic_.update(system_info::sample_network());
-      traffic_source_ = g_timeout_add_seconds(1, [](gpointer data) -> gboolean {
-        auto &session = *static_cast<PanelSession *>(data);
-        if (session.traffic_.update(system_info::sample_network())) {
-          for (const auto &[id, surface] : session.surfaces_) {
-            surface->network.sync_traffic();
-            plainroot_toolkit_window_request_redraw(surface->window);
-          }
-        }
-        return G_SOURCE_CONTINUE;
-      }, this);
-    }
     if (restore_theme_) {
       if (!apply_theme(preferences_) && !preferences_.theme_id.empty()) {
         preferences_.theme_id.clear();
