@@ -57,14 +57,19 @@ bool check_traffic_readout(plainroot_ui_context *context, plainroot_ui_rect_v1 g
     const auto &draw = command.base;
     if (draw.x < graph.x || draw.x >= graph.x + graph.width) continue;
     if (draw.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT && draw.has_clip)
-      label_bottom = draw.clip_y + draw.clip_height;
+      label_bottom = label_bottom < 0 ? draw.clip_y + draw.clip_height
+          : std::min(label_bottom, draw.clip_y + draw.clip_height);
     if (draw.type == PLAINROOT_RENDER_COMMAND_PATH_FILL) {
       plot_top = std::min(plot_top, draw.y);
       ++fills;
     }
   }
-  return require(fills == 2 && label_bottom > graph.y && label_bottom <= plot_top,
-                 "download and upload each fill an area below the visible rate label");
+  if (fills != 2 || label_bottom <= graph.y || label_bottom > plot_top) {
+    std::fprintf(stderr, "Traffic plot has %u fills, label bottom %.1f, plot top %.1f, graph %.1f×%.1f\n",
+                 fills, label_bottom, plot_top, graph.width, graph.height);
+    return false;
+  }
+  return true;
 }
 
 bool check_layout(const char *language, bool rtl, bool enlarged = false) {

@@ -512,3 +512,44 @@ msgstr "הצגת תמונת העטיפה"
 
 msgid "Player"
 msgstr "נגן"
+
+#: src/session_menu.cpp
+#, c-format
+msgid "Unread notifications (%s)"
+msgstr "התראות שלא נקראו (%s)"
+
+#: src/session_menu.cpp
+msgid "Media and shortcuts"
+msgstr "מדיה וקיצורי דרך"
+
+#: src/session_menu.cpp
+msgid "Device status"
+msgstr "מצב המכשיר"
+
+#: src/notification_list.cpp
+msgid "Filter notifications"
+msgstr "סינון התראות"
+
+#: src/notification_list.cpp
+msgid "All"
+msgstr "הכול"
+
+#: src/notification_list.cpp
+msgid "System"
+msgstr "מערכת"
+
+#: src/notification_list.cpp
+msgid "Apps"
+msgstr "יישומים"
+
+#: src/notification_list.cpp
+msgid "Unread"
+msgstr "לא נקראו"
+
+#: src/notification_list.cpp
+msgid "Clear noncritical notifications"
+msgstr "ניקוי התראות שאינן קריטיות"
+
+#: src/notification_list.cpp
+msgid "Mark all read"
+msgstr "סימון הכול כנקרא"

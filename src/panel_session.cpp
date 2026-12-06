@@ -26,7 +26,9 @@
 namespace plainroot::panel {
 namespace {
 
-constexpr uint32_t kBarHeight = 36;
+uint32_t bar_height(uint32_t width, uint32_t height) {
+  return width < 1000 || height < 540 || width >= 1800 ? 48 : 32;
+}
 constexpr unsigned kFocusTimeoutMs = 2000;
 
 }  // namespace
@@ -56,6 +58,7 @@ struct BarSurface {
               const std::string &clock_text, const plainroot_toolkit_font_set *fonts) {
     output_name = output.name;
     width = output.width_logical;
+    height = bar_height(output.width_logical, output.height_logical);
     set_menu_size(output.width_logical, output.height_logical);
     context = create_status_bar_context(plainroot_i18n_language_tag_v1(), fonts);
     if (context == nullptr || !view.build(context, clock_text,
@@ -68,37 +71,37 @@ struct BarSurface {
               surface.session_menu.stop_widget_editing();
             });
           } catch (...) {}
-        }, this) ||
-        !network.build(context, view.network, [](void *data, plainroot_ui_widget *) {
+        }, this, [](void *data, plainroot_ui_widget *button) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
-            surface.popup.close();
-            surface.title_tooltip.close();
-            surface.session_menu.show(surface.window, SessionMenu::Page::network);
+            const auto section = button == surface.view.battery_button ? SessionMenu::Status::battery
+                : button == surface.view.keyboard_layout ? SessionMenu::Status::keyboard : SessionMenu::Status::time;
+            surface.open_panel(button, SessionMenu::Page::status, section);
+          } catch (...) {}
+        }) ||
+        !network.build(context, view.network, [](void *data, plainroot_ui_widget *button) {
+          auto &surface = *static_cast<BarSurface *>(data);
+          try {
+            surface.open_panel(button, SessionMenu::Page::network);
           } catch (...) {}
         }, this) ||
-        !profile.build(context, view.profile, [](void *data, plainroot_ui_widget *) {
+        !profile.build(context, view.profile, [](void *data, plainroot_ui_widget *button) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
-            surface.popup.close();
-            surface.title_tooltip.close();
-            surface.session_menu.show(surface.window, SessionMenu::Page::power_profile);
+            surface.open_panel(button, SessionMenu::Page::power_profile);
           } catch (...) {}
         }, this) ||
-        !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *) {
+        !volume.build(context, view.volume, [](void *data, plainroot_ui_widget *button) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
-            surface.popup.close();
-            surface.title_tooltip.close();
-            surface.session_menu.show(surface.window, SessionMenu::Page::audio);
+            surface.open_panel(button, SessionMenu::Page::audio);
           } catch (...) {}
         }, this) ||
-        !session_menu.build(context, view.session_menu, [](void *data, plainroot_ui_widget *) {
+        !session_menu.build(context, view.session_menu, view.notifications,
+            [](void *data, plainroot_ui_widget *button) {
           auto &surface = *static_cast<BarSurface *>(data);
           try {
-            surface.popup.close();
-            surface.title_tooltip.close();
-            surface.session_menu.show(surface.window);
+            surface.open_panel(button, SessionMenu::Page::notifications);
           } catch (...) {}
         }, [](void *data, SessionAction action) {
           auto &surface = *static_cast<BarSurface *>(data);
@@ -111,9 +114,12 @@ struct BarSurface {
           static_cast<BarSurface *>(data)->leave_keyboard();
         }, [](void *data, const PanelPreferences &preferences) {
           return static_cast<BarSurface *>(data)->session->change_preferences(preferences);
-        }, this, output_name))
+        }, this, output_name, output.output_id))
       return false;
 
+    update_compact();
+    clock_value = clock_text;
+    session_menu.set_status(power_state, keyboard.full_name, clock_value);
     plainroot_toolkit_layer_window_options_v1 options{};
     options.struct_size = sizeof(options);
     options.output_id = output.output_id;
@@ -122,8 +128,8 @@ struct BarSurface {
     options.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP |
                       PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT |
                       PLAINROOT_TOOLKIT_LAYER_ANCHOR_RIGHT;
-    options.height = kBarHeight;
-    options.exclusive_zone = kBarHeight;
+    options.height = height;
+    options.exclusive_zone = height;
     options.keyboard_interactivity = PLAINROOT_TOOLKIT_LAYER_KEYBOARD_NONE;
     options.ui_context = context;
     if (plainroot_ui_context_theme_color_v5(
@@ -179,6 +185,7 @@ struct BarSurface {
               auto &surface = *static_cast<BarSurface *>(data);
               try {
                 surface.tray.ready();
+                surface.session_menu.bar_ready(surface.window);
               } catch (...) {
               }
             }, this) != PLAINROOT_TOOLKIT_RESULT_OK)
@@ -196,6 +203,7 @@ struct BarSurface {
               (old_width < 600) != (surface.width < 600))
             surface.popup.close();
           try {
+            surface.update_compact();
             surface.tray.resize(surface.width);
             if (surface.update_workspaces())
               plainroot_toolkit_window_request_redraw(surface.window);
@@ -212,7 +220,22 @@ struct BarSurface {
 
   void set_menu_size(uint32_t output_width, uint32_t output_height) {
     session_menu.set_available_size(output_width,
-        output_height > kBarHeight ? output_height - kBarHeight : 0);
+        output_height > height ? output_height - height : 0);
+  }
+
+  void open_panel(plainroot_ui_widget *button, SessionMenu::Page page,
+                  SessionMenu::Status section = SessionMenu::Status::time) {
+    popup.close();
+    title_tooltip.close();
+    session_menu.show(button, page, section);
+  }
+
+  void update_compact() {
+    const bool compact = width < 440;
+    view.set_compact(compact);
+    network.set_compact(compact);
+    for (auto *button : {session_menu.button(), session_menu.notification_button(), volume.button()})
+      (void)plainroot_ui_widget_set_minimum_size_v1(button, height == 48 ? 48 : 36, height);
   }
 
   bool enter_keyboard() {
@@ -341,8 +364,14 @@ struct BarSurface {
       return view.title;
     uint8_t profile_visible = 0;
     (void)plainroot_ui_widget_get_visible_v1(view.profile, &profile_visible);
-    for (auto *button : {session_menu.button(), network.button(),
-                         profile_visible ? profile.button() : nullptr}) {
+    uint8_t battery_visible = 0, keyboard_visible = 0;
+    (void)plainroot_ui_widget_get_visible_v1(view.power, &battery_visible);
+    (void)plainroot_ui_widget_get_visible_v1(view.keyboard_layout, &keyboard_visible);
+    for (auto *button : {session_menu.notification_button(), network.button(),
+                         profile_visible ? profile.button() : nullptr,
+                         battery_visible ? view.battery_button : nullptr,
+                         keyboard_visible ? view.keyboard_layout : nullptr,
+                         view.clock, session_menu.button()}) {
       if (!button) continue;
       uint64_t button_id = 0;
       if (id == 0 || (plainroot_ui_widget_get_accessibility_id_v1(button, &button_id) ==
@@ -373,6 +402,7 @@ struct BarSurface {
     bool redraw = false;
     if (title_changed) redraw |= view.set_title(compositor.active_title);
     if (keyboard_changed) {
+      session_menu.set_status(power_state, keyboard.full_name, clock_value);
       const bool updated = view.set_keyboard_label(keyboard.short_name, keyboard.full_name);
       redraw |= updated && visible_keyboard_changed;
     }
@@ -424,6 +454,8 @@ struct BarSurface {
   }
 
   void set_power(PowerState state) {
+    power_state = state;
+    session_menu.set_status(power_state, keyboard.full_name, clock_value);
     if (view.set_power(state)) plainroot_toolkit_window_request_redraw(window);
   }
 
@@ -437,6 +469,8 @@ struct BarSurface {
   }
 
   void set_clock(const std::string &text) {
+    clock_value = text;
+    session_menu.set_status(power_state, keyboard.full_name, clock_value);
     if (plainroot_ui_widget_set_text_v1(
             view.clock, text.data(), static_cast<uint32_t>(text.size())) ==
         PLAINROOT_UI_RESULT_OK)
@@ -458,6 +492,9 @@ struct BarSurface {
   TrayStrip tray;
   WorkspaceStrip workspace_strip;
   CompositorOutput compositor;
+  PowerState power_state;
+  std::string clock_value;
+  uint32_t height = 0;
   KeyboardLayout keyboard;
   std::string output_name;
   uint32_t width = 0;
@@ -517,8 +554,8 @@ PanelSession::~PanelSession() {
 }
 
 bool PanelSession::start() {
-  notification_watch_ = plainroot_notification_history_watch_create_v5(
-      [](void *data, const plainroot_notification_history_entry_v5 *entries, size_t count) {
+  notification_watch_ = plainroot_notification_history_watch_create_v6(
+      [](void *data, const plainroot_notification_history_entry_v6 *entries, size_t count) {
         try {
           static_cast<PanelSession *>(data)->update_notifications(entries, count);
         } catch (...) {
@@ -639,12 +676,12 @@ void PanelSession::update_tray(const std::vector<TrayItem> &items) {
     surface->set_tray(tray_items_);
 }
 
-void PanelSession::update_notifications(const plainroot_notification_history_entry_v5 *entries,
+void PanelSession::update_notifications(const plainroot_notification_history_entry_v6 *entries,
                                         size_t count) {
   std::vector<NotificationEntry> next;
   next.reserve(count);
   for (size_t index = 0; index < count; ++index) {
-    const auto &snapshot = entries[index];
+    const auto &snapshot = entries[index].base;
     const auto &entry = snapshot.base.base;
     std::shared_ptr<const NotificationIcon> icon;
     if (entry.icon.rgba != nullptr) {
@@ -662,7 +699,9 @@ void PanelSession::update_notifications(const plainroot_notification_history_ent
     }
     auto &item = next.emplace_back(NotificationEntry{
         entry.base.id, entry.base.summary, entry.base.body, entry.base.urgency,
-        std::move(icon), snapshot.base.application, {}, snapshot.action_icons != 0});
+        std::move(icon), snapshot.base.application, {}, snapshot.action_icons != 0,
+        entries[index].timestamp, entries[index].style, entries[index].unread != 0,
+        snapshot.base.category, snapshot.base.desktop_entry});
     item.actions.reserve(snapshot.action_count);
     for (size_t index = 0; index < snapshot.action_count; ++index)
       item.actions.push_back({snapshot.actions[index].key, snapshot.actions[index].label});
@@ -753,6 +792,13 @@ bool PanelSession::reconcile_outputs(bool prepare_popups) {
     if (plainroot_toolkit_application_get_output_v1(
             application_, index, &output) != PLAINROOT_TOOLKIT_RESULT_OK)
       return false;
+  }
+  // Crossing a height class needs a new exclusive zone on the layer surface.
+  for (const auto &output : outputs) {
+    const auto surface = surfaces_.find(output.output_id);
+    if (surface != surfaces_.end() &&
+        surface->second->height != bar_height(output.width_logical, output.height_logical))
+      surfaces_.erase(surface);
   }
   StatusBarFonts regular_fonts(nullptr, plainroot_toolkit_font_set_destroy);
   if (!reconcile_output_surfaces(

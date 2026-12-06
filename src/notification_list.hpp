@@ -33,13 +33,19 @@ struct NotificationEntry {
   std::string application;
   std::vector<NotificationAction> actions;
   bool action_icons;
+  uint64_t timestamp;
+  plainroot_notification_style_v1 style;
+  bool unread;
+  std::string category;
+  std::string desktop_entry;
   bool operator==(const NotificationEntry &) const = default;
 };
 
 class NotificationList {
  public:
-  NotificationList(plainroot_toolkit_application *app, plainroot_notification_history_watch *watch)
-      : application_(app), watch_(watch) {}
+  NotificationList(plainroot_toolkit_application *app, plainroot_notification_history_watch *watch,
+                   const std::vector<NotificationEntry> &entries)
+      : application_(app), watch_(watch), entries_(entries) {}
   plainroot_ui_widget *build(plainroot_ui_context *context);
   void attach(plainroot_toolkit_window *window) { window_ = window; }
   void detach();
@@ -83,6 +89,7 @@ class NotificationList {
   std::shared_ptr<FontRequests> font_requests_;
   plainroot_toolkit_application *application_;
   plainroot_notification_history_watch *watch_;
+  const std::vector<NotificationEntry> &entries_;
   plainroot_toolkit_window *window_ = nullptr;
   std::vector<DismissButton> buttons_;
   std::vector<ActionButton> action_buttons_;
@@ -93,6 +100,9 @@ class NotificationList {
   plainroot_ui_context *context_ = nullptr;
   plainroot_ui_widget *root_ = nullptr;
   plainroot_ui_widget *empty_ = nullptr;
+  plainroot_ui_widget *clear_ = nullptr;
+  plainroot_ui_widget *mark_read_ = nullptr;
+  int32_t filter_ = 0;
   plainroot_ui_widget *list_ = nullptr;
 };
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/plainroot/Panel/icons">
+    <file>about.svg</file>
+    <file>appearance.svg</file>
+    <file>clock.svg</file>
+    <file>lock.svg</file>
+    <file>logout.svg</file>
+    <file>menu.svg</file>
+    <file>monitor.svg</file>
+    <file>network-wired.svg</file>
+    <file>notifications-unread.svg</file>
+    <file>notifications.svg</file>
+    <file>power-balanced.svg</file>
+    <file>restart.svg</file>
+    <file>settings.svg</file>
+    <file>shutdown.svg</file>
+    <file>volume-high.svg</file>
+    <file>widgets.svg</file>
+  </gresource>
+</gresources>

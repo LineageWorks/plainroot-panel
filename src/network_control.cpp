@@ -62,6 +62,7 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
   auto *overlay = plainroot_ui_overlay_create_v1(context, 1);
   auto *column = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   auto *plot = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
+  traffic_plot_ = plot;
   auto *center = plainroot_ui_alignment_create_v1(
       context, PLAINROOT_UI_ALIGN_CENTER, PLAINROOT_UI_ALIGN_CENTER, 0);
   rate_label_ = plainroot_ui_label_create_v1(context, "", 0, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
@@ -76,10 +77,28 @@ bool NetworkControl::build(plainroot_ui_context *context, plainroot_ui_widget *g
       plainroot_ui_widget_set_minimum_size_v1(button_, 96, 32) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_button_set_style_v1(button_, PLAINROOT_UI_BUTTON_STYLE_FLAT) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_style_classes_v1(button_, graph_class.data(), graph_class.size()) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_render_callback_v1(button_, [](void *data, const plainroot_ui_rect_v1 *bounds,
+          const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) -> int {
+        const auto &network = *static_cast<const NetworkControl *>(data);
+        if (!network.compact_) return 1;
+        float rgba[4]{};
+        plainroot_ui_context_theme_color_v5(network.bar_context_, PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
+        render::Canvas2D canvas(commands, {bounds->x, bounds->y, bounds->width, bounds->height});
+        draw_icon(canvas, bounds->x + (bounds->width - 24) / 2,
+                  bounds->y + (bounds->height - 24) / 2, {rgba[0], rgba[1], rgba[2], rgba[3]});
+        return canvas.finish();
+      }, this) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_render_callback_v1(plot, [](void *data, const plainroot_ui_rect_v1 *bounds,
           const plainroot_ui_theme_v1 *, plainroot_render_command_list_v2 *commands) -> int {
         return static_cast<const NetworkControl *>(data)->draw_traffic(*bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK;
+}
+
+void NetworkControl::set_compact(bool compact) {
+  compact_ = compact;
+  (void)plainroot_ui_widget_set_minimum_size_v1(button_, compact ? 48 : 96, compact ? 48 : 32);
+  (void)plainroot_ui_widget_set_visible_v1(rate_label_, !compact);
+  (void)plainroot_ui_widget_set_visible_v1(traffic_plot_, !compact);
 }
 
 int NetworkControl::draw_traffic(const plainroot_ui_rect_v1 &bounds,

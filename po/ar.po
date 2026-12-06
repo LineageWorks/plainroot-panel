@@ -512,3 +512,44 @@ msgstr "إظهار صورة الغلاف"
 
 msgid "Player"
 msgstr "المشغّل"
+
+#: src/session_menu.cpp
+#, c-format
+msgid "Unread notifications (%s)"
+msgstr "الإشعارات غير المقروءة (%s)"
+
+#: src/session_menu.cpp
+msgid "Media and shortcuts"
+msgstr "الوسائط والاختصارات"
+
+#: src/session_menu.cpp
+msgid "Device status"
+msgstr "حالة الجهاز"
+
+#: src/notification_list.cpp
+msgid "Filter notifications"
+msgstr "تصفية الإشعارات"
+
+#: src/notification_list.cpp
+msgid "All"
+msgstr "الكل"
+
+#: src/notification_list.cpp
+msgid "System"
+msgstr "النظام"
+
+#: src/notification_list.cpp
+msgid "Apps"
+msgstr "التطبيقات"
+
+#: src/notification_list.cpp
+msgid "Unread"
+msgstr "غير المقروءة"
+
+#: src/notification_list.cpp
+msgid "Clear noncritical notifications"
+msgstr "مسح الإشعارات غير الحرجة"
+
+#: src/notification_list.cpp
+msgid "Mark all read"
+msgstr "وضع علامة مقروء على الكل"

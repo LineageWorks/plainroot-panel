@@ -50,7 +50,7 @@ class PanelSession final {
   void update_power(PowerState state);
   void update_audio(const AudioLevels &levels);
   void update_tray(const std::vector<TrayItem> &items);
-  void update_notifications(const plainroot_notification_history_entry_v5 *entries, size_t count);
+  void update_notifications(const plainroot_notification_history_entry_v6 *entries, size_t count);
   void fail();
 
   plainroot_toolkit_application *application_;

@@ -512,3 +512,44 @@ msgstr "Cover anzeigen"
 
 msgid "Player"
 msgstr "Player"
+
+#: src/session_menu.cpp
+#, c-format
+msgid "Unread notifications (%s)"
+msgstr "Ungelesene Benachrichtigungen (%s)"
+
+#: src/session_menu.cpp
+msgid "Media and shortcuts"
+msgstr "Medien und Verknüpfungen"
+
+#: src/session_menu.cpp
+msgid "Device status"
+msgstr "Gerätestatus"
+
+#: src/notification_list.cpp
+msgid "Filter notifications"
+msgstr "Benachrichtigungen filtern"
+
+#: src/notification_list.cpp
+msgid "All"
+msgstr "Alle"
+
+#: src/notification_list.cpp
+msgid "System"
+msgstr "System"
+
+#: src/notification_list.cpp
+msgid "Apps"
+msgstr "Anwendungen"
+
+#: src/notification_list.cpp
+msgid "Unread"
+msgstr "Ungelesen"
+
+#: src/notification_list.cpp
+msgid "Clear noncritical notifications"
+msgstr "Unkritische Benachrichtigungen löschen"
+
+#: src/notification_list.cpp
+msgid "Mark all read"
+msgstr "Alle als gelesen markieren"

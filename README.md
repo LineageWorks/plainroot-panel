@@ -33,31 +33,35 @@ or performance is limited. The tray shows active application icons.
 Click an icon to activate the application. When more icons are available than
 fit, the More button opens the overflow menu. The process keeps running if the
 last eligible output is disconnected and creates a bar when it returns.
-Below 420 logical units, the tray has a single slot to leave room for the
-graph, clock and system menu.
+On narrow outputs the tray has one slot, and Network uses a compact icon.
+The workspace selector, notification indicator, clock and system menu stay
+reachable. Keyboard layout and power profile remain available in Control Center.
 
-The three-dot system menu follows the clock. It opens a row of Restart, Shut
-down, Log out, and Lock screen buttons. The media card below these buttons shows the most recently opened player
-with media available. Click the speaker to mute or unmute the player. Hover
-over the speaker or focus it with the keyboard to show the volume slider
-beside it. The card displays artwork from the player's MPRIS
-metadata when it supplies a local or HTTPS PNG, JPEG, WebP, or GIF. Use the
-chevron beside the title to hide or show the artwork.
-Playback controls stay on the card. Use **Widget settings** to place the
-separate Player widget on the desktop. The three-column
-shortcut grid follows the card. Appearance, System Monitor, and About each have an
-icon centered above the label. Each session action asks for confirmation and
-initially focuses Cancel. Restart and shutdown use systemd-logind, logout
-exits the current Hyprland instance or ends the compositor's logind session,
-and Lock screen launches `hyprlock` from `PATH`.
+The three-dot menu opens Control Center. The notification bell, audio,
+network, power profile, battery, keyboard layout and clock also open their
+corresponding section. Activating an open section's indicator again closes
+Control Center. The panel uses logical start and end so the shell mirrors
+in Arabic and Hebrew.
 
-The tabs below the shortcut grid show Notifications, Widget settings, Panel settings, Audio, Network, and Power profile.
-The Notifications tab lists unattended notifications that timed out, newest
-first, with their summaries and optional bodies. It updates as notifications
-expire and shares the daemon's in-memory history across displays. The
-three-dot menu button shows a count badge while the list has entries. Use a
-row's close button to remove it from the history. Low-urgency entries use
-the active theme's Info colors.
+Session actions and section tabs stay visible while the selected section
+scrolls. Narrow portrait outputs use a sheet, tablets and short landscape
+outputs can put media and shortcuts alongside the section, and desktop
+outputs use a popup anchored to the bar. The widest layouts give media,
+shortcuts and the active section separate columns. Use **Media and
+shortcuts** to expand these controls in the single-column view.
+
+The media card follows the most recently opened player with media available.
+It supports playback, volume and artwork from MPRIS. Use **Widget settings**
+to place a separate desktop Player. The shortcut grid opens Appearance,
+System Monitor and About. Restart and shutdown use systemd-logind, logout
+ends the compositor session, and Lock screen launches `hyprlock`. The
+confirmation dialog initially focuses Cancel.
+
+Notifications lists live and retained entries from the existing notification
+service. Filter by source or unread state. **Mark all read** clears the
+indicator count, and **Clear noncritical notifications** leaves critical
+entries visible. Active applications can supply notification actions. Expired
+history snapshots contain text and artwork from the original entry.
 
 The Widget settings switches control the running desktop widget host.
 Hiding widgets exits edit mode and
@@ -188,6 +192,12 @@ session with a temporary compositor binding:
       python3 plainroot-panel/tests/keyboard_focus_live_test.py build/plainroot-panel ar
 
 ## Live output and menu checks
+
+The Control Center probe checks indicator switching on one surface,
+click-away dismissal, and Escape in an isolated session:
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session --phone -- \
+      python3 plainroot-panel/tests/control_center_routes_live_test.py build/plainroot-panel en
 
 The title probe checks hover, keyboard focus, and title changes in the
 isolated session. Oversized tooltips get a scroll viewport within the output.

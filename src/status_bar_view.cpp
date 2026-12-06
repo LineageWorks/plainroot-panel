@@ -74,7 +74,8 @@ plainroot_ui_context *create_status_bar_context(const char *language,
 
 bool StatusBarView::build(plainroot_ui_context *context,
                           std::string_view clock_text,
-                          plainroot_ui_button_activated_fn exit_edit_mode, void *data) {
+                          plainroot_ui_button_activated_fn exit_edit_mode, void *data,
+                          plainroot_ui_button_activated_fn open_status) {
   float padding = 8;
   plainroot_ui_context_spacing_v2(context, PLAINROOT_UI_SPACE_2, &padding);
   auto *root = plainroot_ui_padding_create_v1(context, padding, 0, padding, 0, 0);
@@ -99,15 +100,35 @@ bool StatusBarView::build(plainroot_ui_context *context,
   exit_button_ = plainroot_ui_button_create_v1(
       context, exit_label.data(), exit_label.size(), 1, exit_edit_mode, data);
   tray = group();
+  notifications = group();
   volume = group();
   network = group();
   profile = group();
   session_menu = group();
   auto *end_indicators = group();
   title = make_label(context, {});
-  power = power_indicator_.build(context);
+  auto *battery_display = power_indicator_.build(context);
+  power = battery_display;
   keyboard_layout = make_label(context, {});
   clock = make_label(context, clock_text);
+  if (open_status != nullptr) {
+    power = plainroot_ui_overlay_create_v1(context, 0);
+    battery_button = plainroot_ui_button_create_v1(context, "", 0, 0, open_status, data);
+    clock = plainroot_ui_button_create_v1(context, clock_text.data(), clock_text.size(), 0, open_status, data);
+    keyboard_layout = plainroot_ui_button_create_v1(context, "", 0, 0, open_status, data);
+    for (auto *button : {battery_button, keyboard_layout, clock}) {
+      if (!style_class(button, "panel-status") ||
+          plainroot_ui_button_set_style_v1(button, PLAINROOT_UI_BUTTON_STYLE_FLAT) != PLAINROOT_UI_RESULT_OK ||
+          plainroot_ui_widget_set_minimum_size_v1(button, 32, 32) != PLAINROOT_UI_RESULT_OK)
+        return false;
+    }
+    const std::string_view battery_name = _("Battery");
+    if (!add(power, battery_display) || !add(power, battery_button) ||
+        plainroot_ui_widget_set_visible_v1(power, false) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_accessible_name_v1(battery_button, battery_name.data(),
+            battery_name.size()) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
 
   const std::string_view time_name = _("Local time");
   constexpr std::string_view stylesheet = R"(
@@ -115,6 +136,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
     .panel-network-graph { padding: 0px; border-radius: 0px; }
     .panel-volume { padding: 0px; border-radius: 18px; }
     .panel-action-icon { padding: 0px; border-radius: 18px; }
+    .panel-status { padding: 0px 4px; border-radius: 16px; }
     .panel-exit-edit { padding: 0px 12px; border-radius: 16px; }
     @media (max-width: 599px) {
       .panel-bar { gap: var(--plainroot-space-1); }
@@ -145,7 +167,8 @@ bool StatusBarView::build(plainroot_ui_context *context,
          set_widget_editing(false, 0) && add(center, title) &&
          plainroot_ui_widget_set_accessible_name_v1(
              exit_button_, exit_label.data(), exit_label.size()) == PLAINROOT_UI_RESULT_OK &&
-         add(end_indicators, tray) && add(end_indicators, volume) &&
+         add(end_indicators, tray) && add(end_indicators, notifications) &&
+         add(end_indicators, volume) &&
          add(end_indicators, network) && add(end_indicators, profile) && add(end_indicators, power) &&
          add(end_indicators, keyboard_layout) && add(end_indicators, clock) &&
          add(end_indicators, session_menu) &&
@@ -153,6 +176,7 @@ bool StatusBarView::build(plainroot_ui_context *context,
          add(row, end) && add(root, row) &&
          plainroot_ui_widget_set_visible_v1(profile, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(tray, false) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_widget_set_visible_v1(notifications, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(keyboard_layout, false) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_text_direction_v1(clock, PLAINROOT_UI_TEXT_LTR) ==
              PLAINROOT_UI_RESULT_OK &&
@@ -174,8 +198,18 @@ bool StatusBarView::set_widget_editing(bool editing, uint32_t width) {
 }
 
 bool StatusBarView::set_power(PowerState state) {
+  has_battery_ = state.has_battery();
   return power_indicator_.update(state) &&
-      plainroot_ui_widget_set_visible_v1(profile, state.has_battery()) == PLAINROOT_UI_RESULT_OK;
+      plainroot_ui_widget_set_visible_v1(power, has_battery_) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_visible_v1(profile, has_battery_ && !compact_) == PLAINROOT_UI_RESULT_OK;
+}
+
+void StatusBarView::set_compact(bool compact) {
+  compact_ = compact;
+  (void)plainroot_ui_widget_set_visible_v1(keyboard_layout, has_layout_ && !compact_);
+  (void)plainroot_ui_widget_set_visible_v1(profile, has_battery_ && !compact_);
+  for (auto *button : {battery_button, keyboard_layout, clock})
+    if (button) (void)plainroot_ui_widget_set_minimum_size_v1(button, 32, compact_ ? 48 : 32);
 }
 
 bool StatusBarView::set_title(std::string_view window_title) {
@@ -186,10 +220,11 @@ bool StatusBarView::set_title(std::string_view window_title) {
 bool StatusBarView::set_keyboard_label(std::string_view keyboard_short,
                                        std::string_view keyboard_full) {
   const std::string_view layout_name = _("Keyboard layout");
+  has_layout_ = !keyboard_short.empty();
   return plainroot_ui_widget_set_text_v1(keyboard_layout, keyboard_short.data(),
              static_cast<uint32_t>(keyboard_short.size())) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_visible_v1(
-             keyboard_layout, !keyboard_short.empty()) == PLAINROOT_UI_RESULT_OK &&
+             keyboard_layout, has_layout_ && !compact_) == PLAINROOT_UI_RESULT_OK &&
          plainroot_ui_widget_set_accessible_name_v1(
              keyboard_layout, layout_name.data(),
              static_cast<uint32_t>(layout_name.size())) == PLAINROOT_UI_RESULT_OK &&

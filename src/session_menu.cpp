@@ -1,6 +1,5 @@
 #include "session_menu.hpp"
 
-#include "panel_popup.hpp"
 #include "status_bar_view.hpp"
 
 #include <plainroot/i18n/i18n.h>
@@ -18,7 +17,7 @@ namespace plainroot::panel {
 namespace {
 
 constexpr uint32_t menu_width = 440;
-constexpr uint32_t menu_side_gaps = 22;
+constexpr uint32_t menu_side_gaps = 16;
 constexpr uint32_t confirmation_width = 368;
 constexpr uint32_t menu_inset = 12;
 constexpr uint32_t menu_gap = 8;
@@ -101,7 +100,7 @@ bool style_icon(plainroot_ui_widget *button, std::string_view name, float width,
           PLAINROOT_UI_RESULT_OK;
 }
 
-int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action,
+int draw_icon(plainroot_ui_context *context, const ShellIcons &icons, std::optional<SessionAction> action,
               const plainroot_ui_rect_v1 &bounds, plainroot_render_command_list_v2 *commands) {
   using namespace plainroot::render;
   constexpr float size = icon_size;
@@ -112,6 +111,10 @@ int draw_icon(plainroot_ui_context *context, std::optional<SessionAction> action
   float rgba[4]{};
   plainroot_ui_context_theme_color_v5(context, PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
   const Color color{rgba[0], rgba[1], rgba[2], rgba[3]};
+  constexpr std::array session_icons{ShellIcon::restart, ShellIcon::shutdown, ShellIcon::logout,
+      ShellIcon::lock, ShellIcon::appearance, ShellIcon::monitor, ShellIcon::about};
+  const auto icon = action ? session_icons[static_cast<size_t>(*action)] : ShellIcon::menu;
+  if (icons.draw(canvas, icon, x, y, color)) return canvas.finish();
   const auto point = [x, y](float px, float py) -> Point { return {x + px, y + py}; };
   const auto line = [&](float x1, float y1, float x2, float y2) {
     canvas.stroke_line(point(x1, y1), point(x2, y2), color, 2);
@@ -197,7 +200,7 @@ bool add_caption(plainroot_ui_context *context, plainroot_ui_widget *overlay,
   return true;
 }
 
-int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bounds,
+int draw_tab_icons(plainroot_ui_context *context, const ShellIcons &icons, const plainroot_ui_rect_v1 &bounds,
                    float header_height, uint32_t active, plainroot_render_command_list_v2 *commands) {
   using namespace plainroot::render;
   constexpr uint32_t tab_count = static_cast<uint32_t>(SessionMenu::Page::count);
@@ -212,6 +215,9 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
                                                             : PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
     const Color color{rgba[0], rgba[1], rgba[2], rgba[3]};
     const float x = bounds.x + width * (mirrored ? tab_count - 1 - tab : tab) + (width - icon_size) / 2;
+    constexpr std::array tab_icons{ShellIcon::notifications, ShellIcon::widgets, ShellIcon::settings,
+        ShellIcon::audio, ShellIcon::network, ShellIcon::power, ShellIcon::clock};
+    if (icons.draw(canvas, tab_icons[tab], x, y, color)) continue;
     if (tab == 0) {
       Path bell;
       bell.move_to({x + 4.5F, y + 17}).line_to({x + 19.5F, y + 17})
@@ -241,6 +247,14 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
       canvas.stroke_path(wave, color, 1.75F);
     } else if (tab == static_cast<uint32_t>(SessionMenu::Page::network)) {
       NetworkControl::draw_icon(canvas, x, y, color);
+    } else if (tab == static_cast<uint32_t>(SessionMenu::Page::status)) {
+      canvas.fill_ellipse({x + 3, y + 3, 18, 18}, color);
+      float surface[4]{};
+      plainroot_ui_context_theme_color_v5(context, tab == active ? PLAINROOT_UI_COLOR_PRIMARY_V3
+                                                                 : PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3, surface);
+      canvas.fill_ellipse({x + 5, y + 5, 14, 14}, {surface[0], surface[1], surface[2], surface[3]});
+      canvas.stroke_line({x + 12, y + 7}, {x + 12, y + 12}, color, 1.75F);
+      canvas.stroke_line({x + 12, y + 12}, {x + 16, y + 14}, color, 1.75F);
     } else {
       PowerProfileControl::draw_gauge(canvas, x, y, color, PowerMode::balanced);
     }
@@ -252,6 +266,10 @@ int draw_tab_icons(plainroot_ui_context *context, const plainroot_ui_rect_v1 &bo
 
 SessionMenu::~SessionMenu() {
   close();
+  if (backdrop_context_ != nullptr) {
+    plainroot_toolkit_application_unfollow_active_theme_v1(app_, backdrop_context_);
+    plainroot_ui_context_destroy(backdrop_context_);
+  }
   if (popup_context_ != nullptr) {
     plainroot_toolkit_application_unfollow_active_theme_v1(app_, popup_context_);
     plainroot_ui_context_destroy(popup_context_);
@@ -259,11 +277,12 @@ SessionMenu::~SessionMenu() {
 }
 
 bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *group,
-                        plainroot_ui_button_activated_fn open, Activate activate,
+                        plainroot_ui_widget *notifications, plainroot_ui_button_activated_fn open, Activate activate,
                         WidgetSettings::EditorStarted editor_started,
                         PanelSettings::Change change_preferences, void *data,
-                        const std::string &output) {
+                        const std::string &output, uint64_t output_id) {
   output_ = output;
+  output_id_ = output_id;
   bar_context_ = context;
   open_ = open;
   activate_ = activate;
@@ -271,6 +290,11 @@ bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *grou
   change_preferences_ = change_preferences;
   data_ = data;
   button_ = plainroot_ui_button_create_v1(context, "", 0, 0,
+      [](void *data, plainroot_ui_widget *button) {
+        auto &menu = *static_cast<SessionMenu *>(data);
+        menu.open_(menu.data_, button);
+      }, this);
+  notification_button_ = plainroot_ui_button_create_v1(context, "", 0, 0,
       [](void *data, plainroot_ui_widget *button) {
         auto &menu = *static_cast<SessionMenu *>(data);
         menu.open_(menu.data_, button);
@@ -283,23 +307,50 @@ bool SessionMenu::build(plainroot_ui_context *context, plainroot_ui_widget *grou
       context, PLAINROOT_UI_ALIGN_END, PLAINROOT_UI_ALIGN_START, 0);
   badge_ = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
   return style_icon(button_, _("System menu"), 36, 0) &&
+      style_icon(notification_button_, _("Notifications"), 36, 0) &&
+      plainroot_ui_widget_set_render_callback_v1(notification_button_, [](void *data,
+          const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
+          plainroot_render_command_list_v2 *commands) -> int {
+        const auto &menu = *static_cast<SessionMenu *>(data);
+        using namespace plainroot::render;
+        Canvas2D canvas(commands, {bounds->x, bounds->y, bounds->width, bounds->height});
+        const float x = bounds->x + (bounds->width - icon_size) / 2;
+        const float y = bounds->y + (bounds->height - icon_size) / 2;
+        float rgba[4]{};
+        plainroot_ui_context_theme_color_v5(menu.bar_context_, PLAINROOT_UI_COLOR_ON_SURFACE_V3, rgba);
+        const Color ink{rgba[0], rgba[1], rgba[2], rgba[3]};
+        if (menu.bar_icons_.draw(canvas, menu.badge_count_ ? ShellIcon::unread : ShellIcon::notifications,
+                                 x, y, ink)) return canvas.finish();
+        Path bell;
+        bell.move_to({x+5,y+17}).line_to({x+19,y+17}).line_to({x+17,y+14}).line_to({x+17,y+9})
+            .cubic_to({x+17,y+2},{x+7,y+2},{x+7,y+9}).line_to({x+7,y+14}).close();
+        canvas.stroke_path(bell, ink, 1.7F);
+        canvas.stroke_line({x+10,y+21}, {x+14,y+21}, ink, 1.7F);
+        return canvas.finish();
+      }, this) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_render_callback_v1(button_, [](void *data,
           const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
           plainroot_render_command_list_v2 *commands) {
         const auto &menu = *static_cast<SessionMenu *>(data);
-        return draw_icon(menu.bar_context_, std::nullopt, *bounds, commands);
+        return draw_icon(menu.bar_context_, menu.bar_icons_, std::nullopt, *bounds, commands);
       }, this) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_minimum_size_v1(badge_, 1, 1) == PLAINROOT_UI_RESULT_OK &&
-      add(overlay, button_) && add(overlay, inset) && add(inset, anchor) &&
-      add(anchor, badge_) && add(group, overlay) && update_notification_badge();
+      add(overlay, notification_button_) && add(overlay, inset) && add(inset, anchor) &&
+      add(anchor, badge_) && add(notifications, overlay) && add(group, button_) &&
+      plainroot_ui_widget_set_visible_v1(notifications, true) == PLAINROOT_UI_RESULT_OK &&
+      update_notification_badge();
+}
+
+size_t SessionMenu::unread_count() const {
+  return std::ranges::count(history_, true, &NotificationEntry::unread);
 }
 
 bool SessionMenu::update_notification_badge() {
-  const auto count = history_.size();
+  const auto count = unread_count();
   if (count == badge_count_) return true;
   if (count == 0) {
     if (plainroot_ui_widget_clear_badge_v1(badge_) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_accessible_description_v1(button_, nullptr, 0) != PLAINROOT_UI_RESULT_OK)
+        plainroot_ui_widget_set_accessible_description_v1(notification_button_, nullptr, 0) != PLAINROOT_UI_RESULT_OK)
       return false;
   } else {
     std::array<char, 24> number{};
@@ -309,11 +360,11 @@ bool SessionMenu::update_notification_badge() {
       std::snprintf(number.data(), number.size(), "%zu", count);
     const std::string_view label = number.data();
     std::array<char, 128> text{};
-    std::snprintf(text.data(), text.size(), _F("Missed notifications (%s)"), number.data());
+    std::snprintf(text.data(), text.size(), _F("Unread notifications (%s)"), number.data());
     const std::string_view description = text.data();
     if (plainroot_ui_widget_set_badge_v1(badge_, PLAINROOT_UI_BADGE_LABEL, label.data(), label.size(),
             description.data(), description.size()) != PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_widget_set_accessible_description_v1(button_, description.data(),
+        plainroot_ui_widget_set_accessible_description_v1(notification_button_, description.data(),
             description.size()) != PLAINROOT_UI_RESULT_OK)
       return false;
   }
@@ -334,16 +385,36 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
     .panel-media-control:disabled { opacity: 0.38; }
     .panel-app-shortcut { padding: 0px; border-radius: 12px; }
     .notification-info-dismiss { color: var(--plainroot-color-on-info-container); }
+    .notification-danger-dismiss { color: var(--plainroot-color-on-error-container); }
   )";
   // The native popup has fixed bounds and follows the active theme. Keep its
   // insets independent of theme spacing and allow larger captions to scroll.
   auto *root = plainroot_ui_padding_create_v1(
       popup_context_, menu_inset, menu_inset, menu_inset, menu_inset, 0);
-  viewport_ = plainroot_ui_vertical_scroll_area_create_v1(popup_context_, 0, 0, 0);
-  auto *column = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, menu_gap, 0);
+  auto *column = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, menu_gap, 1);
   auto *row = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_HORIZONTAL, menu_gap, 0);
+  auto *body = plainroot_ui_adaptive_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL,
+      PLAINROOT_UI_AXIS_HORIZONTAL, 570, menu_gap, 1);
+  optional_scroll_ = plainroot_ui_vertical_scroll_area_create_v1(popup_context_, 0, 0, 1);
+  optional_ = plainroot_ui_adaptive_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL,
+      PLAINROOT_UI_AXIS_HORIZONTAL, 500, menu_gap, 0);
+  const std::string_view extras = _("Media and shortcuts");
+  options_toggle_ = plainroot_ui_button_create_v1(popup_context_, extras.data(), extras.size(), 0,
+      [](void *data, plainroot_ui_widget *) {
+        auto &menu = *static_cast<SessionMenu *>(data);
+        menu.compact_options_open_ = !menu.compact_options_open_;
+        menu.update_layout();
+        plainroot_toolkit_window_request_redraw(menu.popup_);
+      }, this);
   if (plainroot_ui_context_set_stylesheet_v1(popup_context_, stylesheet.data(), stylesheet.size()) !=
-          PLAINROOT_UI_RESULT_OK || !add(root, viewport_) || !add(viewport_, column) || !add(column, row) ||
+          PLAINROOT_UI_RESULT_OK || !add(root, column) || !add(column, row) ||
+      !add(column, options_toggle_) || !add(column, body) ||
+      plainroot_ui_widget_set_surface_color_role_v1(optional_scroll_,
+          PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3) != PLAINROOT_UI_RESULT_OK ||
+      !add(optional_scroll_, optional_) ||
+      plainroot_ui_scroll_area_set_keyboard_navigation_v1(optional_scroll_, 1) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(options_toggle_, 0, 48) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_button_set_style_v1(options_toggle_, PLAINROOT_UI_BUTTON_STYLE_OUTLINED) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_surface_color_role_v1(root, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3) !=
           PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_widget_set_corner_radius_v1(root, 16) != PLAINROOT_UI_RESULT_OK)
@@ -362,15 +433,34 @@ bool SessionMenu::build_popup(const plainroot_toolkit_font_set *fonts) {
             const plainroot_ui_rect_v1 *bounds, const plainroot_ui_theme_v1 *,
             plainroot_render_command_list_v2 *commands) {
           const auto &binding = *static_cast<ActionButton *>(data);
-          return draw_icon(binding.owner->popup_context_, binding.action, *bounds, commands);
+          return draw_icon(binding.owner->popup_context_, binding.owner->popup_icons_, binding.action, *bounds, commands);
         }, &binding) != PLAINROOT_UI_RESULT_OK || !add(row, button))
       return false;
     if (binding.action == SessionAction::restart) first_action_ = button;
   }
 
-  return add(column, media_.build(popup_context_)) && add_shortcuts(column) && add_tabs(column) &&
-      plainroot_ui_context_set_root_v1(popup_context_, root) == PLAINROOT_UI_RESULT_OK;
+  auto *media = media_.build(popup_context_);
+  auto *shortcuts = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, menu_gap, 1);
+  if (!add(optional_, media) || plainroot_ui_widget_set_flex_v1(media, 1) != PLAINROOT_UI_RESULT_OK ||
+      !add(optional_, shortcuts) || !add_shortcuts(shortcuts) ||
+      !add(body, optional_scroll_) || !add_tabs(body) ||
+      plainroot_ui_context_set_root_v1(popup_context_, root) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  update_layout();
+  return true;
 }
+
+void SessionMenu::update_layout() {
+  if (!popup_context_ || !options_toggle_ || !tabs_) return;
+  const auto wide = available_width_ >= 600 && !(available_height_ >= 540 && available_width_ >= 1000 &&
+                                                available_width_ < 1800);
+  multi_pane_ = wide;
+  (void)plainroot_ui_widget_set_visible_v1(options_toggle_, !wide);
+  (void)plainroot_ui_widget_set_visible_v1(optional_scroll_, wide || compact_options_open_);
+  (void)plainroot_ui_widget_set_flex_v1(optional_scroll_,
+      available_width_ >= 1800 ? 1.35F : wide ? 1.0F : 0.6F);
+}
+
 
 bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
   auto *card = plainroot_ui_card_create_v1(popup_context_, PLAINROOT_UI_CARD_FILLED, 0);
@@ -403,7 +493,7 @@ bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
           auto icon_bounds = *bounds;
           icon_bounds.y += shortcut_top;
           icon_bounds.height = icon_size;
-          return draw_icon(binding.owner->popup_context_, binding.action, icon_bounds, commands);
+          return draw_icon(binding.owner->popup_context_, binding.owner->popup_icons_, binding.action, icon_bounds, commands);
         }, &binding) != PLAINROOT_UI_RESULT_OK || !add(tile, button))
       return false;
   }
@@ -411,7 +501,7 @@ bool SessionMenu::add_shortcuts(plainroot_ui_widget *column) {
 }
 
 bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
-  tabs_ = plainroot_ui_tabs_create_v1(popup_context_, 0);
+  tabs_ = plainroot_ui_tabs_create_v1(popup_context_, 1);
   auto *notifications = notification_list_.build(popup_context_);
   auto *widgets = widget_settings_.build(popup_context_, [](void *data) {
     auto &menu = *static_cast<SessionMenu *>(data);
@@ -421,16 +511,22 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
   auto *settings = panel_settings_.build(popup_context_, preferences_, change_preferences_, data_);
   if (!add(column, tabs_)) return false;
   const std::array<std::string_view, static_cast<size_t>(Page::count)> names{
-      _("Notifications"), _("Widget settings"), _("Panel settings"), _("Audio"), _("Network"), _("Power profile")};
+      _("Notifications"), _("Widget settings"), _("Panel settings"), _("Audio"), _("Network"), _("Power profile"), _("Device status")};
   const std::array content{notifications, widgets, settings, volume_.build_page(popup_context_),
-                           network_.build_page(popup_context_), profile_.build_page(popup_context_)};
+                           network_.build_page(popup_context_), profile_.build_page(popup_context_), build_status()};
   for (size_t index = 0; index < names.size(); ++index) {
     // The labels for these icon-only headers are exposed through accessibility.
     auto *page = plainroot_ui_tab_create_v1(popup_context_, " ", 1);
-    if (plainroot_ui_widget_set_accessible_name_v1(page, names[index].data(), names[index].size()) !=
+    auto *scroll = plainroot_ui_vertical_scroll_area_create_v1(popup_context_, 0, 0, 1);
+    viewports_[index] = scroll;
+    if (!add(scroll, content[index]) ||
+        plainroot_ui_widget_set_surface_color_role_v1(scroll, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3) !=
+            PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_scroll_area_set_keyboard_navigation_v1(scroll, 1) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_accessible_name_v1(page, names[index].data(), names[index].size()) !=
             PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_tooltip_v1(page, names[index].data(), names[index].size()) !=
-            PLAINROOT_UI_RESULT_OK || !add(page, content[index]) || !add(tabs_, page))
+            PLAINROOT_UI_RESULT_OK || !add(page, scroll) || !add(tabs_, page))
       return false;
     pages_[index] = page;
   }
@@ -445,23 +541,112 @@ bool SessionMenu::add_tabs(plainroot_ui_widget *column) {
         active >= menu.pages_.size() ||
         plainroot_ui_widget_bounds_v1(menu.pages_[active], &page) != PLAINROOT_UI_RESULT_OK)
       return 1;
-    return draw_tab_icons(menu.popup_context_, *bounds, page.y - bounds->y, active, commands);
+    return draw_tab_icons(menu.popup_context_, menu.popup_icons_, *bounds, page.y - bounds->y, active, commands);
   }, this) == PLAINROOT_UI_RESULT_OK;
 }
 
-bool SessionMenu::position(plainroot_toolkit_layer_popup_position_v1 &result) const {
+plainroot_ui_widget *SessionMenu::build_status() {
+  status_tabs_ = plainroot_ui_tabs_create_v1(popup_context_, 0);
+  const std::array<std::string_view, 3> sections{_("Local time"), _("Keyboard layout"), _("Battery")};
+  std::array<plainroot_ui_widget *, sections.size()> contents{};
+  for (size_t i = 0; i < sections.size(); ++i) {
+    const auto name = sections[i];
+    auto *tab = plainroot_ui_tab_create_v1(popup_context_, name.data(), name.size());
+    contents[i] = plainroot_ui_box_create_v1(popup_context_, PLAINROOT_UI_AXIS_VERTICAL, menu_gap, 0);
+    if (!add(status_tabs_, tab) || !add(tab, contents[i])) return nullptr;
+  }
+  const auto make_label = [&](Status section, std::string_view message) {
+    auto *label = plainroot_ui_label_create_v1(popup_context_, message.data(), message.size(),
+        PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+    return add(contents[static_cast<size_t>(section)], label) ? label : nullptr;
+  };
+  date_value_ = make_label(Status::time, {});
+  clock_value_ = make_label(Status::time, {});
+  keyboard_value_ = make_label(Status::keyboard, {});
+  battery_unavailable_ = make_label(Status::battery, _("Unavailable"));
+  auto *power = battery_.build(popup_context_);
+  if (!date_value_ || !clock_value_ || !keyboard_value_ || !battery_unavailable_ || !power ||
+      !add(contents[static_cast<size_t>(Status::battery)], power)) return nullptr;
+  (void)plainroot_ui_label_set_typography_v1(clock_value_, PLAINROOT_UI_LABEL_TITLE_LARGE);
+  (void)plainroot_ui_widget_set_text_direction_v1(clock_value_, PLAINROOT_UI_TEXT_LTR);
+  set_status(power_, keyboard_, clock_);
+  return status_tabs_;
+}
+
+void SessionMenu::set_status(PowerState power, std::string_view keyboard, std::string_view clock) {
+  power_ = power;
+  keyboard_ = keyboard;
+  clock_ = clock;
+  if (!popup_context_ || !clock_value_ || !keyboard_value_) return;
+  (void)battery_.update(power_);
+  (void)plainroot_ui_widget_set_visible_v1(battery_unavailable_, !power_.has_battery());
+  const auto layout = keyboard_.empty() ? std::string_view(_("Unavailable")) : std::string_view(keyboard_);
+  (void)plainroot_ui_widget_set_text_v1(keyboard_value_, layout.data(), layout.size());
+  (void)plainroot_ui_widget_set_text_v1(clock_value_, clock_.data(), clock_.size());
+  const std::unique_ptr<GDateTime, decltype(&g_date_time_unref)> now(g_date_time_new_now_local(),
+                                                                   g_date_time_unref);
+  const std::unique_ptr<gchar, decltype(&g_free)> date(
+      now ? g_date_time_format(now.get(), "%A, %x") : nullptr, g_free);
+  if (date) (void)plainroot_ui_widget_set_text_v1(date_value_, date.get(), std::char_traits<char>::length(date.get()));
+  if (popup_) plainroot_toolkit_window_request_redraw(popup_);
+}
+
+SessionMenu::Geometry SessionMenu::geometry() const {
+  const auto usable = available_width_ > menu_side_gaps ? available_width_ - menu_side_gaps : available_width_;
+  auto width = std::min(menu_width, usable);
+  if (available_width_ < 600) width = usable;
+  else if (multi_pane_) width = std::min(available_width_ >= 1800 ? 1120U : 744U, usable);
   const auto height = available_height_ > bottom_gap
-      ? std::min(menu_height, available_height_ - bottom_gap) : menu_height;
-  const auto width = available_width_ > menu_side_gaps
-      ? std::min(menu_width, available_width_ - menu_side_gaps) : menu_width;
-  return panel_popup_position(parent_, button_, width, height, !rtl(), result);
+      ? std::min(menu_height, available_height_ - bottom_gap) : available_height_;
+  const auto spare = available_width_ - width;
+  const auto edge = std::min(spare / 2, menu_side_gaps / 2);
+  const auto left = available_width_ < 1000 ? spare / 2 : rtl() ? edge : spare - edge;
+  return {width, height, static_cast<int32_t>(left)};
+}
+
+bool SessionMenu::create_backdrop() {
+  if (!backdrop_context_) {
+    backdrop_context_ = create_status_bar_context(plainroot_i18n_language_tag_v1());
+    auto *root = plainroot_ui_box_create_v1(backdrop_context_, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+    const auto on_pointer = [](void *data, plainroot_ui_widget *, const plainroot_ui_event_v1 *event,
+                               uint8_t *handled) {
+      if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN) {
+        *handled = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+        static_cast<SessionMenu *>(data)->close();
+      }
+      return PLAINROOT_UI_RESULT_OK;
+    };
+    if (!root || plainroot_ui_widget_set_input_callbacks_v1(root, on_pointer, nullptr, nullptr, this) !=
+                   PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_context_set_root_v1(backdrop_context_, root) != PLAINROOT_UI_RESULT_OK) {
+      if (backdrop_context_) plainroot_ui_context_destroy(std::exchange(backdrop_context_, nullptr));
+      return false;
+    }
+  }
+  plainroot_toolkit_layer_window_options_v1 backdrop{};
+  backdrop.struct_size = sizeof(backdrop);
+  backdrop.output_id = output_id_;
+  backdrop.namespace_name = "org.plainroot.Panel.ControlCenterBackdrop";
+  backdrop.layer = PLAINROOT_TOOLKIT_LAYER_TOP;
+  backdrop.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP | PLAINROOT_TOOLKIT_LAYER_ANCHOR_BOTTOM |
+      PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT | PLAINROOT_TOOLKIT_LAYER_ANCHOR_RIGHT;
+  backdrop.ui_context = backdrop_context_;
+  backdrop.transparent = 1;
+  return plainroot_toolkit_window_create_layer_v1(app_, &backdrop, nullptr, nullptr,
+      &backdrop_, nullptr, 0) == PLAINROOT_TOOLKIT_RESULT_OK;
 }
 
 void SessionMenu::set_available_size(uint32_t width, uint32_t height) {
   if (height == available_height_ && width == available_width_) return;
   available_width_ = width;
   available_height_ = height;
+  update_layout();
   reposition_after_layout();
+}
+
+void SessionMenu::bar_ready(plainroot_toolkit_window *bar) {
+  bar_icons_.load(bar, rtl(), true);
+  plainroot_toolkit_window_request_redraw(bar);
 }
 
 bool SessionMenu::prepare(const plainroot_toolkit_font_set *fonts) {
@@ -472,28 +657,54 @@ bool SessionMenu::prepare(const plainroot_toolkit_font_set *fonts) {
   return false;
 }
 
-void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
-  if (popup_ != nullptr || !prepare()) return;
-  parent_ = parent;
-  opener_ = button_;
-  if (page == Page::audio) opener_ = volume_.button();
-  if (page == Page::network) opener_ = network_.button();
-  if (page == Page::power_profile) opener_ = profile_.button();
+void SessionMenu::show(plainroot_ui_widget *anchor, Page page, Status section) {
+  if (popup_ != nullptr) {
+    if (opener_ == anchor) {
+      close();
+      return;
+    }
+    opener_ = anchor;
+    if (page == Page::status)
+      (void)plainroot_ui_tabs_set_active_v1(status_tabs_, static_cast<uint32_t>(section));
+    select_page(page);
+    return;
+  }
+  if (!prepare()) return;
+  if (page == Page::status)
+    (void)plainroot_ui_tabs_set_active_v1(status_tabs_, static_cast<uint32_t>(section));
+  opener_ = anchor;
+  compact_options_open_ = false;
+  update_layout();
   media_.sync();
   profile_.sync_page();
   network_.refresh_links();
   network_.sync_page();
   volume_.sync_page();
-  (void)plainroot_ui_tabs_set_active_v1(tabs_, static_cast<uint32_t>(page));
-  plainroot_toolkit_layer_popup_options_v1 options{};
+  const auto bounds = geometry();
+  plainroot_toolkit_layer_window_options_v1 options{};
   options.struct_size = sizeof(options);
-  options.grab = 1;
+  options.output_id = output_id_;
+  options.namespace_name = "org.plainroot.Panel.ControlCenter";
+  options.layer = PLAINROOT_TOOLKIT_LAYER_OVERLAY;
+  options.anchors = PLAINROOT_TOOLKIT_LAYER_ANCHOR_TOP | PLAINROOT_TOOLKIT_LAYER_ANCHOR_LEFT;
+  options.width = bounds.width;
+  options.height = bounds.height;
+  options.margins[3] = bounds.left;
+  options.keyboard_interactivity = PLAINROOT_TOOLKIT_LAYER_KEYBOARD_EXCLUSIVE;
+  options.transparent = 1;
   options.ui_context = popup_context_;
-  if (!position(options.position) || plainroot_toolkit_window_create_layer_popup_v1(
-          parent, &options, [](void *data, plainroot_toolkit_window *) {
+  const plainroot_toolkit_shortcut_v1 escape{sizeof(escape), "panel.control-center.close", nullptr,
+      PLAINROOT_TOOLKIT_KEY_ESCAPE, 0, 0,
+      [](void *data, plainroot_toolkit_application *, plainroot_toolkit_window *, const char *) {
+        static_cast<SessionMenu *>(data)->close();
+      }, this};
+  if (!bounds.width || !bounds.height || !create_backdrop() ||
+      plainroot_toolkit_window_create_layer_v1(app_, &options,
+          [](void *data, plainroot_toolkit_window *) {
             static_cast<SessionMenu *>(data)->close();
             return 1;
-          }, this, &popup_, nullptr, 0) != PLAINROOT_TOOLKIT_RESULT_OK) {
+          }, this, &popup_, nullptr, 0) != PLAINROOT_TOOLKIT_RESULT_OK ||
+      plainroot_toolkit_window_set_shortcuts_v1(popup_, &escape, 1) != PLAINROOT_TOOLKIT_RESULT_OK) {
     close();
     return;
   }
@@ -501,6 +712,7 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
           [](void *data, plainroot_toolkit_window *window) {
             auto &menu = *static_cast<SessionMenu *>(data);
             if (menu.popup_ != window) return;
+            menu.popup_icons_.load(window, rtl(), false);
             menu.media_.attach(window);
             menu.notification_list_.attach(window);
             (void)menu.notification_list_.update(menu.history_);
@@ -508,21 +720,31 @@ void SessionMenu::show(plainroot_toolkit_window *parent, Page page) {
     close();
     return;
   }
-  (void)plainroot_ui_scroll_area_set_offset_v1(viewport_, 0, 0);
   panel_settings_.refresh(preferences_);
   widget_settings_.attach(popup_, tabs_);
-  auto *focus = first_action_;
+  select_page(page);
+}
+
+void SessionMenu::select_page(Page page) {
+  compact_options_open_ = false;
+  update_layout();
+  const auto index = static_cast<size_t>(page);
+  (void)plainroot_ui_tabs_set_active_v1(tabs_, index);
+  (void)plainroot_ui_scroll_area_set_offset_v1(viewports_[index], 0, 0);
+  auto *focus = opener_ == button_ ? first_action_ : tabs_;
   if (page == Page::audio) focus = volume_.first_control();
   if (page == Page::power_profile) {
     focus = profile_.selected();
     if (!focus) focus = tabs_;
   }
+  if (page == Page::status) focus = status_tabs_;
   if (page == Page::network) {
     focus = network_.first_control();
     if (!focus) focus = tabs_;
   }
-  (void)plainroot_ui_widget_accessibility_perform_action_v1(focus,
+  (void)plainroot_ui_widget_accessibility_perform_action_v1(focus ? focus : tabs_,
       PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  plainroot_toolkit_window_request_redraw(popup_);
 }
 
 void SessionMenu::media_changed() {
@@ -565,7 +787,7 @@ void SessionMenu::preferences_changed() {
 }
 
 void SessionMenu::notifications_changed(plainroot_toolkit_window *bar) {
-  if (badge_count_ != history_.size() && update_notification_badge())
+  if (badge_count_ != unread_count() && update_notification_badge())
     plainroot_toolkit_window_request_redraw(bar);
   if (popup_ != nullptr && notification_list_.update(history_, &notification_focus_)) {
     plainroot_toolkit_window_request_redraw(popup_);
@@ -594,14 +816,17 @@ void SessionMenu::close() {
   notification_focus_ = nullptr;
   notification_list_.detach();
   confirmation_.reset();
-  parent_ = nullptr;
+  popup_icons_ = {};
   if (popup_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(popup_, nullptr));
+  if (backdrop_ != nullptr) plainroot_toolkit_window_destroy(std::exchange(backdrop_, nullptr));
 }
 
 bool SessionMenu::reposition() {
-  plainroot_toolkit_layer_popup_position_v1 geometry{};
-  return position(geometry) && plainroot_toolkit_layer_popup_reposition_v1(popup_, &geometry) ==
-      PLAINROOT_TOOLKIT_RESULT_OK;
+  const auto bounds = geometry();
+  const std::array<int32_t, 4> margins{0, 0, 0, bounds.left};
+  return bounds.width && bounds.height &&
+      plainroot_toolkit_layer_window_set_bounds_v1(popup_, bounds.width, bounds.height, margins.data()) ==
+          PLAINROOT_TOOLKIT_RESULT_OK;
 }
 
 void SessionMenu::reposition_after_layout() {

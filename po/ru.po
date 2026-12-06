@@ -512,3 +512,44 @@ msgstr "Показать обложку"
 
 msgid "Player"
 msgstr "Проигрыватель"
+
+#: src/session_menu.cpp
+#, c-format
+msgid "Unread notifications (%s)"
+msgstr "Непрочитанные уведомления (%s)"
+
+#: src/session_menu.cpp
+msgid "Media and shortcuts"
+msgstr "Медиа и ярлыки"
+
+#: src/session_menu.cpp
+msgid "Device status"
+msgstr "Состояние устройства"
+
+#: src/notification_list.cpp
+msgid "Filter notifications"
+msgstr "Фильтр уведомлений"
+
+#: src/notification_list.cpp
+msgid "All"
+msgstr "Все"
+
+#: src/notification_list.cpp
+msgid "System"
+msgstr "Система"
+
+#: src/notification_list.cpp
+msgid "Apps"
+msgstr "Приложения"
+
+#: src/notification_list.cpp
+msgid "Unread"
+msgstr "Непрочитанные"
+
+#: src/notification_list.cpp
+msgid "Clear noncritical notifications"
+msgstr "Удалить некритические уведомления"
+
+#: src/notification_list.cpp
+msgid "Mark all read"
+msgstr "Отметить все как прочитанные"

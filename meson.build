@@ -19,7 +19,7 @@ i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 image_dep = dependency('plainroot-image')
 core_dep = dependency('plainroot-core', version: '>= 0.3.0')
 plugins_client_dep = dependency('plainroot-plugins-client', version: '>= 0.1.3')
-notifications_dep = dependency('plainroot-notifications', version: '>= 0.8.0')
+notifications_dep = dependency('plainroot-notifications', version: '>= 0.9.0')
 notifications_ui_dep = dependency('plainroot-notifications-ui', version: '>= 0.6.0')
 glib_dep = dependency('glib-2.0', version: '>= 2.66')
 system_info_dep = dependency('plainroot-system-info', version: '>= 0.1.0')
@@ -61,10 +61,17 @@ configuration_sources = [
   'src/panel_monitor_selection.cpp',
 ]
 
+shell_icons = import('gnome').compile_resources(
+  'plainroot-panel-icons', 'artwork/shell-icons.gresource.xml',
+  source_dir: 'artwork', c_name: 'plainroot_panel_icons')
+install_data('artwork/CREDITS.md',
+  install_dir: get_option('datadir') / 'doc' / 'plainroot-panel' / 'artwork')
+
 executable(
   'plainroot-panel',
   configuration_sources,
   protocol_sources,
+  shell_icons,
   [
     'src/audio_volume_provider.cpp',
     'src/main.cpp',
@@ -86,6 +93,7 @@ executable(
     'src/power_indicator.cpp',
     'src/session_actions.cpp',
     'src/session_menu.cpp',
+    'src/shell_icons.cpp',
     'src/status_bar_view.cpp',
     'src/status_notifier_watcher.cpp',
     'src/status_notifier_host.cpp',

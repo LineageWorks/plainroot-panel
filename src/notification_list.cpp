@@ -154,8 +154,9 @@ bool NotificationList::add_actions(plainroot_ui_widget *text, const Notification
           PLAINROOT_UI_RESULT_OK) return false;
     }
     if (!add(group, button)) return false;
-    if (entry.urgency == PLAINROOT_NOTIFICATION_LOW) {
-      constexpr std::string_view color_class = "notification-info-dismiss";
+    if (entry.style != PLAINROOT_NOTIFICATION_STYLE_NORMAL) {
+      const std::string_view color_class = entry.style == PLAINROOT_NOTIFICATION_STYLE_INFO
+          ? "notification-info-dismiss" : "notification-danger-dismiss";
       if (plainroot_ui_widget_set_style_classes_v1(button, color_class.data(), color_class.size()) !=
           PLAINROOT_UI_RESULT_OK) return false;
     }
@@ -235,10 +236,12 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
                                                 std::vector<Texture> &textures,
                                                 std::vector<ActionButton> &actions) {
   auto *row = plainroot_ui_list_item_create_v1(context_, 0);
-  const bool info = entry.urgency == PLAINROOT_NOTIFICATION_LOW;
+  const bool info = entry.style == PLAINROOT_NOTIFICATION_STYLE_INFO;
+  const bool danger = entry.style == PLAINROOT_NOTIFICATION_STYLE_DANGER;
   const std::string_view summary = entry.summary.empty() ? _("Notification") : std::string_view(entry.summary);
-  const uint32_t on_info = PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5;
-  const uint32_t title_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_V3};
+  const uint32_t title_color = info ? uint32_t{PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5}
+      : danger ? uint32_t{PLAINROOT_UI_COLOR_ON_ERROR_CONTAINER_V3} : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_V3};
+  const uint32_t secondary = info || danger ? title_color : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3};
   auto *text = plainroot_ui_box_create_v1(context_, PLAINROOT_UI_AXIS_VERTICAL, 4, 1);
   auto *title = plainroot_ui_label_create_v1(context_, summary.data(), summary.size(),
       title_color, 0);
@@ -250,10 +253,24 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
   const bool has_application = !entry.application.empty() && entry.application != summary;
   if (has_application) {
     auto *label = plainroot_ui_label_create_v1(context_, entry.application.data(),
-        entry.application.size(), info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3}, 0);
+        entry.application.size(), secondary, 0);
     if (!add(text, label) || plainroot_ui_label_set_typography_v1(label,
             PLAINROOT_UI_LABEL_LABEL_SMALL) != PLAINROOT_UI_RESULT_OK)
       return nullptr;
+  }
+
+  if (entry.timestamp) {
+    const std::unique_ptr<GDateTime, decltype(&g_date_time_unref)> date(
+        g_date_time_new_from_unix_local(entry.timestamp), g_date_time_unref);
+    const std::unique_ptr<gchar, decltype(&g_free)> formatted(
+        date ? g_date_time_format(date.get(), "%x %X") : nullptr, g_free);
+    if (formatted) {
+      const std::string_view timestamp = formatted.get();
+      auto *label = plainroot_ui_label_create_v1(context_, timestamp.data(), timestamp.size(), secondary, 0);
+      if (!add(text, label) || plainroot_ui_label_set_typography_v1(label,
+              PLAINROOT_UI_LABEL_LABEL_SMALL) != PLAINROOT_UI_RESULT_OK)
+        return nullptr;
+    }
   }
 
   bool has_body = false;
@@ -271,8 +288,8 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
       } upload{window_, &textures};
       plainroot_notification_body_view_v1 options{};
       options.struct_size = sizeof(options);
-      options.text_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3};
-      options.link_color = info ? on_info : uint32_t{PLAINROOT_UI_COLOR_PRIMARY_V3};
+      options.text_color = secondary;
+      options.link_color = info || danger ? title_color : uint32_t{PLAINROOT_UI_COLOR_PRIMARY_V3};
       options.link_activated = [](void *, const char *uri, uint32_t length) {
         if (plainroot_notification_body_open_link_v1(uri, length) != PLAINROOT_NOTIFICATIONS_OK)
           g_warning("Could not open notification link");
@@ -307,15 +324,18 @@ plainroot_ui_widget *NotificationList::add_entry(plainroot_ui_widget *list,
         if (button != list.buttons_.end())
           (void)plainroot_notification_history_dismiss_v1(list.watch_, button->id);
       }, this);
-  if (!add(row, close) || plainroot_ui_widget_set_accessible_description_v1(
+  if (!add(row, close) ||
+      plainroot_ui_widget_set_minimum_size_v1(close, 48, 48) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_accessible_description_v1(
           close, summary.data(), summary.size()) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
-  constexpr std::string_view info_close = "notification-info-dismiss";
-  if (info && (plainroot_ui_widget_set_surface_color_role_v1(row, PLAINROOT_UI_COLOR_INFO_CONTAINER_V5) !=
-                  PLAINROOT_UI_RESULT_OK ||
-              plainroot_ui_widget_set_style_classes_v1(close, info_close.data(), info_close.size()) !=
-                  PLAINROOT_UI_RESULT_OK))
-    return nullptr;
+  if (info || danger) {
+    const auto surface = info ? uint32_t{PLAINROOT_UI_COLOR_INFO_CONTAINER_V5} : uint32_t{PLAINROOT_UI_COLOR_ERROR_CONTAINER_V3};
+    const std::string_view style = info ? "notification-info-dismiss" : "notification-danger-dismiss";
+    if (plainroot_ui_widget_set_surface_color_role_v1(row, surface) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_widget_set_style_classes_v1(close, style.data(), style.size()) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  }
   return close;
 }
 
@@ -330,7 +350,43 @@ plainroot_ui_widget *NotificationList::build(plainroot_ui_context *context) {
   const std::string_view caption = _("No notifications");
   auto *label = plainroot_ui_label_create_v1(context, caption.data(), caption.size(),
                                             PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0);
-  return add(root_, empty_) && add(empty_, label) &&
+  auto *tools = plainroot_ui_wrap_create_v1(context, 8, 8, 0);
+  const std::string_view filter_name = _("Filter notifications");
+  auto *filter = plainroot_ui_dropdown_create_v1(context, filter_name.data(), filter_name.size(), 0,
+      [](void *data, plainroot_ui_widget *widget) {
+        auto &list = *static_cast<NotificationList *>(data);
+        int32_t selected = 0;
+        uint32_t has_value = 0;
+        if (plainroot_ui_dropdown_get_value_v1(widget, &selected, &has_value) !=
+                PLAINROOT_UI_RESULT_OK || !has_value) return;
+        list.filter_ = selected;
+        if (list.update(list.entries_)) plainroot_toolkit_window_request_redraw(list.window_);
+      }, this);
+  const std::array<std::string_view, 4> filters{_("All"), _("System"), _("Apps"), _("Unread")};
+  for (size_t i = 0; i < filters.size(); ++i)
+    if (!add(filter, plainroot_ui_list_box_option_create_v1(
+            context, filters[i].data(), filters[i].size(), i, 0))) return nullptr;
+  const std::string_view clear = _("Clear noncritical notifications");
+  const std::string_view read = _("Mark all read");
+  clear_ = plainroot_ui_button_create_v1(context, clear.data(), clear.size(), 0,
+      [](void *data, plainroot_ui_widget *) {
+        auto &list = *static_cast<NotificationList *>(data);
+        (void)plainroot_notification_history_clear_v1(list.watch_);
+      }, this);
+  mark_read_ = plainroot_ui_button_create_v1(context, read.data(), read.size(), 0,
+      [](void *data, plainroot_ui_widget *) {
+        auto &list = *static_cast<NotificationList *>(data);
+        (void)plainroot_notification_history_mark_read_v1(list.watch_);
+      }, this);
+  for (auto *control : {filter, mark_read_, clear_}) {
+    if (!add(tools, control) ||
+        plainroot_ui_widget_set_minimum_size_v1(control, 0, 48) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  }
+  (void)plainroot_ui_dropdown_set_value_v1(filter, filter_);
+  return add(root_, tools) && add(root_, empty_) && add(empty_, label) &&
+      plainroot_ui_widget_set_visible_v1(clear_, false) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_visible_v1(mark_read_, false) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_widget_set_minimum_size_v1(empty_, 0, 128) == PLAINROOT_UI_RESULT_OK
       ? root_ : nullptr;
 }
@@ -338,6 +394,22 @@ plainroot_ui_widget *NotificationList::build(plainroot_ui_context *context) {
 bool NotificationList::update(std::span<const NotificationEntry> entries,
                               plainroot_ui_widget **next_focus) {
   if (window_ == nullptr) return false;
+  const bool can_clear = std::ranges::any_of(entries, [](const auto &entry) {
+    return entry.urgency != PLAINROOT_NOTIFICATION_CRITICAL;
+  });
+  (void)plainroot_ui_widget_set_visible_v1(clear_, can_clear);
+  (void)plainroot_ui_widget_set_visible_v1(mark_read_, std::ranges::any_of(entries, &NotificationEntry::unread));
+  const auto match = [this](const auto &entry) {
+    const bool system = entry.desktop_entry.empty() &&
+        (entry.category.starts_with("device.") || entry.category.starts_with("network.") ||
+         entry.category.starts_with("system.") || entry.application.empty());
+    switch (filter_) {
+      case 1: return system;
+      case 2: return !system;
+      case 3: return entry.unread;
+      default: return true;
+    }
+  };
   std::vector<DismissButton> buttons;
   std::vector<ActionButton> actions;
   std::vector<Texture> textures;
@@ -350,10 +422,11 @@ bool NotificationList::update(std::span<const NotificationEntry> entries,
   textures.reserve(texture_limit);
   retired_.reserve(retired_.size() + std::max(texture_limit, textures_.size()));
   plainroot_ui_widget *next = nullptr;
-  if (!entries.empty()) {
+  if (std::ranges::any_of(entries, match)) {
     next = plainroot_ui_list_create_v1(context_, 0);
     if (next == nullptr) return false;
     for (const auto &entry : entries) {
+      if (!match(entry)) continue;
       auto *close = add_entry(next, entry, textures, actions);
       if (close == nullptr) {
         plainroot_ui_widget_destroy_subtree_v1(next);
@@ -391,7 +464,7 @@ bool NotificationList::update(std::span<const NotificationEntry> entries,
   action_buttons_ = std::move(actions);
   retire_unused(textures_, textures);
   textures_ = std::move(textures);
-  return plainroot_ui_widget_set_visible_v1(empty_, entries.empty()) == PLAINROOT_UI_RESULT_OK;
+  return plainroot_ui_widget_set_visible_v1(empty_, buttons_.empty()) == PLAINROOT_UI_RESULT_OK;
 }
 
 }  // namespace plainroot::panel
