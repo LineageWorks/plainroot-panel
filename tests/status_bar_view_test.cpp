@@ -101,8 +101,10 @@ bool check_layout(const char *language, bool rtl, bool enlarged = false) {
     return false;
   };
   const auto before = [rtl](plainroot_ui_rect_v1 first, plainroot_ui_rect_v1 second) {
-    return rtl ? first.x >= second.x + second.width
-               : first.x + first.width <= second.x;
+    // Adjacent fractional font advances can round differently at the same edge.
+    constexpr float edge_roundoff = 0.001F;
+    return rtl ? first.x + edge_roundoff >= second.x + second.width
+               : first.x + first.width <= second.x + edge_roundoff;
   };
   if (!layout(1366)) return false;
   const float natural_title_width = bounds(view.title).width;
