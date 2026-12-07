@@ -1,7 +1,9 @@
 # plainroot-panel
 
 PlainrootDE's top status bar uses one themed Wayland layer surface on each
-enabled output and reserves 36 logical units of work area. The local
+enabled output. It reserves 32 logical units on standard outputs and 48 on
+outputs under 1000 units wide, under 540 units tall, or at least 1800 units
+wide. The local
 clock follows the selected locale and uses 24-hour time by default. Hyprland
 and compositors that expose `ext_workspace_manager_v1` supply nearby workspaces and workspace
 switching. On compact outputs, the active workspace opens the workspace menu

@@ -30,14 +30,21 @@ def wait_for(predicate, message):
 def check_bar(process, output):
     assert process.poll() is None, "panel stopped before mapping a bar"
     monitor = monitors().get(output)
-    if not monitor or monitor["reserved"] != [0, 36, 0, 0]:
+    if not monitor:
+        return None
+    width, height = monitor["width"], monitor["height"]
+    if monitor["transform"] % 2 == 1:
+        width, height = height, width
+    width, height = width / monitor["scale"], height / monitor["scale"]
+    expected = 48 if width < 1000 or height < 540 or width >= 1800 else 32
+    if monitor["reserved"] != [0, expected, 0, 0]:
         return None
     by_output = json.loads(hypr("-j", "layers"))
     layers = by_output.get(output, {}).get("levels", {}).get("2", [])
     bars = [layer for layer in layers if layer.get("namespace") == "org.plainroot.Panel"]
     assert len(bars) <= 1, f"duplicate bar on {output}"
     if bars:
-        assert bars[0]["y"] == monitor["y"] and bars[0]["h"] == 36
+        assert bars[0]["y"] == monitor["y"] and bars[0]["h"] == expected
         return bars[0]
     return None
 
@@ -68,7 +75,7 @@ def main():
             for _ in range(2):
                 assert hypr("output", "create", "headless", output).strip() == "ok"
                 bar = wait_for(lambda: check_bar(process, output),
-                               "one 36px bar must map on the new output")
+                               "one correctly sized bar must map on the new output")
                 assert bar["pid"] == process.pid
                 assert all(monitors()[name]["reserved"] == item["reserved"]
                            for name, item in initial_outputs.items())
@@ -84,21 +91,28 @@ def main():
 
         configuration.write_text('return { monitors = "all" }\n', encoding="utf-8")
         assert hypr("output", "create", "headless", output).strip() == "ok"
+        assert hypr("eval",
+                    f'hl.monitor({{output="{output}", mode="1800x1080@60", position="auto", scale=1}})').strip() == "ok"
+        wait_for(lambda: (monitor := monitors().get(output, {})).get("width") == 1800
+                 and monitor["height"] == 1080 and monitor["scale"] == 1,
+                 "virtual output did not apply the reference mode")
         process = subprocess.Popen([executable, "--config", configuration])
         try:
             for name in (*initial_outputs, output):
                 bar = wait_for(lambda: check_bar(process, name),
                                f"all-output configuration must map one bar on {name}")
                 assert bar["pid"] == process.pid
+            assert check_bar(process, output)["h"] == 48
             result = hypr("eval",
-                          f'hl.monitor({{output="{output}", mode="preferred", position="auto", scale=1.5}})')
+                          f'hl.monitor({{output="{output}", mode="1800x1080@60", position="auto", scale=1.5}})')
             if result.strip() != "ok":
-                result = hypr("keyword", "monitor", f"{output},preferred,auto,1.5")
+                result = hypr("keyword", "monitor", f"{output},1800x1080@60,auto,1.5")
             assert result.strip() == "ok", result
             wait_for(lambda: monitors().get(output, {}).get("scale") == 1.5,
                      "virtual output did not apply fractional scale")
-            wait_for(lambda: check_bar(process, output),
-                     "fractional scaling changed the 36px reservation")
+            fractional = wait_for(lambda: check_bar(process, output),
+                                  "fractional scaling did not apply the logical work-area reservation")
+            assert fractional["h"] == 32
 
             assert hypr("output", "remove", output).strip() == "ok"
             wait_for(lambda: output not in monitors(), "second output was not removed")
