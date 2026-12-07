@@ -194,6 +194,15 @@ session with a temporary compositor binding:
 
 ## Live output and menu checks
 
+The widget picker probe uses PyGObject for accessible menu activation and
+Pillow for screen captures. It requires the Editor virtual pointer fixture
+under `PLAINROOT_CONSUMERS_BUILD_ROOT`. The optional final argument selects
+the widget daemon's locale.
+
+    PLAINROOT_DEBUG_EXIT_SESSION_ON_APP_EXIT=1 just debug-session \
+      --agent-project plainroot-panel --laptop --daemons settingsd -- \
+      python3 -B plainroot-panel/tests/widget_picker_live_test.py build/plainroot-panel ar
+
 The Control Center probe checks indicator switching on one surface,
 click-away dismissal, and Escape in an isolated session:
 

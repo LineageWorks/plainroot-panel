@@ -7,7 +7,63 @@ import socket
 import subprocess
 import sys
 
+from gi.repository import Gio, GLib
+
 from hyprland_live_test import hypr, screenshot, select_workspace, wait_for
+
+
+class AccessiblePicker:
+    def __init__(self):
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        args = GLib.Variant("(ssv)", ("org.a11y.Status", "IsEnabled",
+                                     GLib.Variant("b", True)))
+        bus.call_sync("org.a11y.Bus", "/org/a11y/bus",
+                      "org.freedesktop.DBus.Properties", "Set", args, None,
+                      Gio.DBusCallFlags.NONE, 3000, None)
+        address, = bus.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus",
+                                 "GetAddress", None, None,
+                                 Gio.DBusCallFlags.NONE, 3000, None).unpack()
+        flags = (Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
+                 Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION)
+        self.connection = Gio.DBusConnection.new_for_address_sync(
+            address, flags, None, None)
+
+    def _call(self, node, interface, method, parameters=None):
+        return self.connection.call_sync(
+            *node, interface, method, parameters, None,
+            Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
+
+    def _find(self, node, label, roles):
+        interface = "org.a11y.atspi.Accessible"
+        try:
+            role = self._call(node, interface, "GetRoleName")
+            if role in roles and self._call(
+                    node, "org.freedesktop.DBus.Properties", "Get",
+                    GLib.Variant("(ss)", (interface, "Name"))) == label:
+                return node
+            children = self._call(node, interface, "GetChildren")
+        except GLib.Error:
+            return None
+        for child in children:
+            result = self._find(child, label, roles)
+            if result:
+                return result
+        return None
+
+    def activate(self, label, roles):
+        registry = ("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")
+
+        def find():
+            for app in self._call(registry, "org.a11y.atspi.Accessible", "GetChildren"):
+                node = self._find(app, label, roles)
+                if node:
+                    return node
+            return None
+
+        node = wait_for(find,
+                        f"{label} did not appear in the accessibility tree")
+        assert self._call(node, "org.a11y.atspi.Action", "DoAction",
+                          GLib.Variant("(i)", (0,))), f"{label} could not be activated"
 
 
 def main():
@@ -17,6 +73,7 @@ def main():
     if not runtime or runtime != os.environ.get("PLAINROOT_DEBUG_SESSION_RUNTIME_DIR"):
         raise SystemExit("Run this probe inside an isolated PlainrootDE debug session.")
 
+    picker = AccessiblePicker()
     build = Path(sys.argv[1]).resolve()
     source = Path(__file__).resolve().parents[1]
     locale = sys.argv[2] if len(sys.argv) == 3 else "en"
@@ -62,9 +119,6 @@ def main():
     def click(x, y):
         subprocess.run([pointer, str(x), str(y), str(width), str(height)], check=True)
 
-    def menu_pixels():
-        return screenshot(output).crop((width - 350, 282, width - 24, 470)).tobytes()
-
     def drag(x, y, to_x, to_y):
         path = Path(runtime) / "picker-test-pointer"
         path.unlink(missing_ok=True)
@@ -96,13 +150,9 @@ def main():
             previous_submap = json.loads(hypr("-j", "submap"))
             normal_workspace_strip = workspace_pixels()
             call("SetWidgetsEnabled", "false")
-            desktop = menu_pixels()
-            click(width - 26, 18)
-            wait_for(lambda: menu_pixels() != desktop, "the system menu did not appear")
-            notifications = menu_pixels()
-            click(width - 8 - round(min(440, width - 22) * 0.69), 257)
-            wait_for(lambda: menu_pixels() != notifications, "the widget settings tab did not appear")
-            click(width - 185, 444)
+            picker.activate("System menu", {"button", "push button"})
+            picker.activate("Widget settings", {"page tab", "button", "push button"})
+            picker.activate("Clock", {"button", "push button"})
             wait_for(lambda: len(widgets()) == 1, "Clock was not placed from its preview")
             first = widgets()[0]
             assert first["output"] == output and first["id"] == "clock", first
