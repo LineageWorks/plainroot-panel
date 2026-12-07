@@ -155,6 +155,24 @@ struct Fixture {
   unsigned commits = 0;
 };
 
+int poll_result = -1;
+
+int observe_poll(GPollFD *descriptors, guint count, gint timeout) {
+  poll_result = g_poll(descriptors, count, timeout);
+  return poll_result;
+}
+
+void check_idle_poll() {
+  auto *context = g_main_context_default();
+  const auto previous_poll = g_main_context_get_poll_func(context);
+  g_main_context_set_poll_func(context, observe_poll);
+  g_main_context_iteration(context, false);
+  poll_result = -1;
+  g_main_context_iteration(context, false);
+  g_main_context_set_poll_func(context, previous_poll);
+  g_assert_cmpint(poll_result, ==, 0);
+}
+
 void check_provider() {
   Fixture fixture;
   CompositorState state;
@@ -167,6 +185,7 @@ void check_provider() {
   g_assert_nonnull(fixture.workspace_manager);
   g_assert_nonnull(fixture.toplevel_manager);
   g_assert_true(state.outputs.empty());
+  check_idle_poll();
 
   auto *first_group = fixture.group(fixture.first);
   auto *second_group = fixture.group(fixture.second);

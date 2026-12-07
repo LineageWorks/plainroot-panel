@@ -94,6 +94,7 @@ struct WaylandCompositorProvider::Connection {
     GSource base;
     Connection *connection;
     void *poll_tag;
+    GIOCondition registered_events;
   };
 
   static const wl_registry_listener registry_events;
@@ -171,8 +172,9 @@ bool WaylandCompositorProvider::Connection::start() {
   source = reinterpret_cast<DisplaySource *>(
       g_source_new(&source_functions, sizeof(DisplaySource)));
   source->connection = this;
+  source->registered_events = G_IO_IN;
   source->poll_tag = g_source_add_unix_fd(
-      &source->base, wl_display_get_fd(display), G_IO_IN);
+      &source->base, wl_display_get_fd(display), source->registered_events);
   g_source_set_name(&source->base, "plainroot-panel Wayland compositor state");
   return g_source_attach(&source->base, nullptr) != 0;
 }
@@ -180,8 +182,12 @@ bool WaylandCompositorProvider::Connection::start() {
 bool WaylandCompositorProvider::Connection::flush() {
   const bool sent = wl_display_flush(display) >= 0;
   if (!sent && errno != EAGAIN) return false;
-  g_source_modify_unix_fd(&source->base, source->poll_tag,
-      static_cast<GIOCondition>(G_IO_IN | (sent ? 0 : G_IO_OUT)));
+  const auto events = static_cast<GIOCondition>(G_IO_IN | (sent ? 0 : G_IO_OUT));
+  if (events != source->registered_events) {
+    // Modifying the registration wakes the GLib main context.
+    g_source_modify_unix_fd(&source->base, source->poll_tag, events);
+    source->registered_events = events;
+  }
   return true;
 }
 
